@@ -1,0 +1,75 @@
+# IDEs e Editores
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+
+# Claude Code
+.claude/
+CLAUDE.md
+
+# Sistema Operacional
+.DS_Store
+Thumbs.db
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+.env
+
+# Java/Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+
+# Node.js
+node_modules/
+npm-debug.log
+yarn-error.log
+.pnpm-debug.log
+.next/
+out/
+dist/
+
+# Logs
+*.log
+logs/
+
+# Temporários
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+
+# Build
+build/
+.gradle/
+
+# Coverage
+coverage/
+.nyc_output/
+simulacao_visual/
+
+# api keys
+config.properties
+demo-d3/
+/docs
+
+# Environment variables
+.env
+
+package-lock.json
+/scripts
