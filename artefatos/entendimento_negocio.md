@@ -19,7 +19,7 @@
 
 <div align="center">
   <sub>Figura X - Representação Visual da Matriz de Risco</sub>
-  <img src="./assets/matriz.png" alt="Matriz de Risco">
+  <img src="../assets/entendimento_negocio/matriz.png" alt="Matriz de Risco">
   <sub>Fonte - Elaborado pelos autores (2026)</sub>
 </div>
 
@@ -31,18 +31,18 @@
 
 | **#** | **Risco** | **Causa** | **Impacto** | **P** | **I** | **Classificação** | **Justificativa** |
 | :---: | :-------- | :-------- | :---------- | :---: | :---: | :---------------: | :---------------- |
-| 1 | Formulação incorreta da rentabilidade | Simplificação da receita, como o uso isolado da receita transacional | Decisões financeiras distorcidas | 3 | 4 | Alto | Nem todas as fontes de receita são consideradas no modelo |
-| 2 | Representação inadequada da perda esperada | Uso direto da probabilidade padrão | Subestimação do risco | 3 | 4 | Alto | A PD isolada não captura completamente o comportamento de perda |
+| 1 | Formulação incorreta da rentabilidade | Simplificação da receita, como o uso isolado da receita transacional | Decisões financeiras distorcidas | 4 | 4 | Crítico | Nem todas as fontes de receita são consideradas no modelo |
+| 2 | Representação inadequada da perda esperada | Uso direto da probabilidade padrão | Subestimação do risco | 3 | 5 | Alto | A PD isolada não captura completamente o comportamento de perda |
 | 3 | Incompatibilidade com políticas do banco | Restrições incompletas ou mal formalizadas | Solução inviável | 5 | 5 | Crítico | Regras reais de concessão podem não estar totalmente modeladas |
-| 4 | Má modelagem da relação entre limite e risco | Aproximação linear de uma relação complexa | Decisões incorretas | 3 | 4 | Alto | A relação real entre limite concedido e risco é não linear |
-| 5 | Uso incorreto da capacidade de pagamento | Indicador imperfeito do comportamento financeiro | Alavancagem incorreta | 3 | 4 | Alto | A variável utilizada pode não refletir a realidade do cliente |
-| 6 | Modelo não considera dinâmica temporal | Formulação estática do problema | Decisões desatualizadas | 4 | 3 | Alto | O crédito é dinâmico e o comportamento da carteira muda no tempo |
+| 4 | Má modelagem da relação entre limite e risco | Aproximação linear de uma relação complexa | Decisões incorretas | 5 | 3 | Alto | A relação real entre limite concedido e risco é não linear |
+| 5 | Uso incorreto da capacidade de pagamento | Indicador imperfeito do comportamento financeiro | Alavancagem incorreta | 4 | 5 | Alto | A variável utilizada pode não refletir a realidade do cliente |
+| 6 | Modelo não considera dinâmica temporal | Formulação estática do problema | Decisões desatualizadas | 5 | 2 | Médio | O crédito é dinâmico e o comportamento da carteira muda no tempo |
 | 7 | Viés na distribuição de limites | Otimização favorece determinados perfis | Distorção da carteira | 3 | 3 | Médio | Pode gerar concentração excessiva em grupos específicos |
-| 8 | Problema de escalabilidade | Complexidade computacional elevada | Não aplicável em produção | 3 | 3 | Médio | A solução pode ter dificuldade para operar em larga escala |
-| 9 | Dificuldade de integração técnica | Dependência de sistemas legados, APIs internas e requisitos de arquitetura | Atraso ou inviabilização da implantação | 5 | 5 | Crítico | A solução pode exigir adaptações técnicas complexas para se conectar ao ambiente operacional do banco |
-| 10 | Desalinhamento com métricas do banco | Uso de métricas diferentes das praticadas internamente | Avaliação incorreta | 3 | 4 | Alto | O banco pode operar com múltiplos indicadores e critérios próprios |
-| 11 | Baixa explicabilidade da solução | Critérios matemáticos pouco transparentes para áreas de negócio | Resistência à adoção | 3 | 4 | Alto | Uma solução pouco explicável tende a gerar baixa confiança e dificuldade de validação interna |
-| 12 | Problemas de governança e qualidade de dados | Bases incompletas, inconsistentes ou mal documentadas | Decisões enviesadas ou instáveis | 5 | 5 | Crítico | A solução depende diretamente da qualidade dos dados para produzir recomendações confiáveis |
+| 8 | Problema de escalabilidade | Complexidade computacional elevada | Não aplicável em produção | 2 | 3 | Baixo | A solução pode ter dificuldade para operar em larga escala |
+| 9 | Dificuldade de integração técnica | Dependência de sistemas legados, APIs internas e requisitos de arquitetura | Atraso ou inviabilização da implantação | 5 | 4 | Alto | A solução pode exigir adaptações técnicas complexas para se conectar ao ambiente operacional do banco |
+| 10 | Desalinhamento com métricas do banco | Uso de métricas diferentes das praticadas internamente | Avaliação incorreta | 2 | 5 | Médio | O banco pode operar com múltiplos indicadores e critérios próprios |
+| 11 | Baixa explicabilidade da solução | Critérios matemáticos pouco transparentes para áreas de negócio | Resistência à adoção | 4 | 2 | Médio | Uma solução pouco explicável tende a gerar baixa confiança e dificuldade de validação interna |
+| 12 | Problemas de governança e qualidade de dados | Bases incompletas, inconsistentes ou mal documentadas | Decisões enviesadas ou instáveis | 4 | 3 | Médio | A solução depende diretamente da qualidade dos dados para produzir recomendações confiáveis |
 
 ### 2.3. Análise dos principais riscos
 
@@ -59,10 +59,10 @@
 | **#** | **Oportunidade** | **Benefício esperado** | **P** | **I** | **Classificação** | **Justificativa** |
 | :---: | :--------------- | :--------------------- | :---: | :---: | :---------------: | :---------------- |
 | 1 | Melhoria na precisão da concessão de crédito | Definições de limite mais aderentes ao perfil do cliente | 4 | 4 | Crítico | O uso de critérios quantitativos tende a tornar a decisão mais consistente e gerar benefício relevante para a qualidade da concessão |
-| 2 | Aumento da rentabilidade ajustada ao risco | Melhor equilíbrio entre retorno financeiro e exposição à inadimplência | 4 | 5 | Crítico | A otimização permite incorporar simultaneamente objetivos de retorno e controle de risco, com alto potencial de impacto econômico |
-| 3 | Padronização da tomada de decisão | Redução de variações excessivas entre análises semelhantes | 4 | 4 | Crítico | A aplicação de um modelo estruturado reduz dispersões de critério e fortalece a consistência operacional |
-| 4 | Maior transparência e auditabilidade das decisões de crédito | Facilidade para justificar, revisar e acompanhar os critérios utilizados | 3 | 4 | Alto | Regras explícitas e critérios formais tornam o processo mais rastreável, auditável e alinhado à governança |
-| 5 | Maior escalabilidade do processo de aprovação | Capacidade de operar em maior volume com eficiência | 4 | 4 | Crítico | Soluções automatizadas e analíticas favorecem decisões rápidas e replicáveis em larga escala |
+| 2 | Aumento da rentabilidade ajustada ao risco | Melhor equilíbrio entre retorno financeiro e exposição à inadimplência | 5 | 5 | Crítico | A otimização permite incorporar simultaneamente objetivos de retorno e controle de risco, com alto potencial de impacto econômico |
+| 3 | Padronização da tomada de decisão | Redução de variações excessivas entre análises semelhantes | 4 | 5 | Alto | A aplicação de um modelo estruturado reduz dispersões de critério e fortalece a consistência operacional |
+| 4 | Maior transparência e auditabilidade das decisões de crédito | Facilidade para justificar, revisar e acompanhar os critérios utilizados | 3 | 4 | Médio | Regras explícitas e critérios formais tornam o processo mais rastreável, auditável e alinhado à governança |
+| 5 | Maior escalabilidade do processo de aprovação | Capacidade de operar em maior volume com eficiência | 5 | 3 | Alto | Soluções automatizadas e analíticas favorecem decisões rápidas e replicáveis em larga escala |
 
 ## 3. Canvas da Proposta de Valor
 ... ESCREVER AQUI...
