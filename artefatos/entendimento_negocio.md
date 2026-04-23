@@ -23,7 +23,30 @@
   <sub>Fonte - Elaborado pelos autores (2026)</sub>
 </div>
 
+### 2.2. Identificação dos riscos
 
+<div align="center">
+<sub>Tabela X - Identificação dos Riscos</sub>
+</div>
+
+| **#** | **Risco** | **Causa** | **Impacto** | **P** | **I** | **Classificação** | **Justificativa** |
+| :---: | :-------- | :-------- | :---------- | :---: | :---: | :---------------: | :---------------- |
+| 1 | Formulação incorreta da rentabilidade | Simplificação da receita, como o uso isolado da receita transacional | Decisões financeiras distorcidas | 3 | 4 | Alto | Nem todas as fontes de receita são consideradas no modelo |
+| 2 | Representação inadequada da perda esperada | Uso direto da probabilidade padrão | Subestimação do risco | 3 | 4 | Alto | A PD isolada não captura completamente o comportamento de perda |
+| 3 | Incompatibilidade com políticas do banco | Restrições incompletas ou mal formalizadas | Solução inviável | 5 | 5 | Crítico | Regras reais de concessão podem não estar totalmente modeladas |
+| 4 | Má modelagem da relação entre limite e risco | Aproximação linear de uma relação complexa | Decisões incorretas | 3 | 4 | Alto | A relação real entre limite concedido e risco é não linear |
+| 5 | Uso incorreto da capacidade de pagamento | Indicador imperfeito do comportamento financeiro | Alavancagem incorreta | 3 | 4 | Alto | A variável utilizada pode não refletir a realidade do cliente |
+| 6 | Modelo não considera dinâmica temporal | Formulação estática do problema | Decisões desatualizadas | 4 | 3 | Alto | O crédito é dinâmico e o comportamento da carteira muda no tempo |
+| 7 | Viés na distribuição de limites | Otimização favorece determinados perfis | Distorção da carteira | 3 | 3 | Médio | Pode gerar concentração excessiva em grupos específicos |
+| 8 | Problema de escalabilidade | Complexidade computacional elevada | Não aplicável em produção | 3 | 3 | Médio | A solução pode ter dificuldade para operar em larga escala |
+| 9 | Dificuldade de integração | Diferença entre modelo acadêmico e sistema real | Não implementação | 5 | 5 | Crítico | Os sistemas do banco podem exigir adaptações relevantes |
+| 10 | Desalinhamento com métricas do banco | Uso de métricas diferentes das praticadas internamente | Avaliação incorreta | 3 | 4 | Alto | O banco pode operar com múltiplos indicadores e critérios próprios |
+| 11 | Baixa explicabilidade da solução | Critérios matemáticos pouco transparentes para áreas de negócio | Resistência à adoção | 3 | 4 | Alto | Uma solução pouco explicável tende a gerar baixa confiança e dificuldade de validação interna |
+| 12 | Problemas de governança e qualidade de dados | Bases incompletas, inconsistentes ou mal documentadas | Decisões enviesadas ou instáveis | 5 | 5 | Crítico | A solução depende diretamente da qualidade dos dados para produzir recomendações confiáveis |
+
+### 2.3. Análise dos principais riscos
+
+&emsp; Os riscos mais críticos identificados estão relacionados à implementação prática, à aderência ao negócio e à confiabilidade dos dados utilizados pela solução. Mesmo uma formulação matematicamente consistente pode se tornar inviável caso não incorpore adequadamente as políticas internas do banco, as regras operacionais da concessão e os critérios efetivamente usados no processo decisório. Nesse sentido, destacam-se a incompatibilidade com políticas do banco, a dificuldade de integração com sistemas internos e os problemas de governança e qualidade de dados, já que todos podem comprometer a aplicação real e a confiabilidade do modelo. Além disso, a baixa explicabilidade da solução pode dificultar sua aceitação pelas áreas de negócio, risco e compliance, reduzindo a probabilidade de implementação mesmo diante de resultados tecnicamente promissores.
 
 ## 3. Canvas da Proposta de Valor
 ... ESCREVER AQUI...
