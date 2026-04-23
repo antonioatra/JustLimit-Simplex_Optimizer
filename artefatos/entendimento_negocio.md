@@ -48,6 +48,22 @@
 
 &emsp; Os riscos mais críticos identificados estão relacionados à implementação prática, à aderência ao negócio e à confiabilidade dos dados utilizados pela solução. Mesmo uma formulação matematicamente consistente pode se tornar inviável caso não incorpore adequadamente as políticas internas do banco, as regras operacionais da concessão e os critérios efetivamente usados no processo decisório. Nesse sentido, destacam-se a incompatibilidade com políticas do banco, a dificuldade de integração com sistemas internos e os problemas de governança e qualidade de dados, já que todos podem comprometer a aplicação real e a confiabilidade do modelo. Além disso, a baixa explicabilidade da solução pode dificultar sua aceitação pelas áreas de negócio, risco e compliance, reduzindo a probabilidade de implementação mesmo diante de resultados tecnicamente promissores.
 
+### 2.4. Oportunidades
+
+&emsp; Apesar dos riscos identificados, a solução também apresenta oportunidades relevantes para o parceiro, tanto do ponto de vista operacional quanto estratégico. A adoção de um modelo de otimização voltado à definição de limites de crédito pode contribuir para decisões mais consistentes, maior padronização e melhor equilíbrio entre risco e retorno.
+
+<div align="center">
+<sub>Tabela X - Oportunidades da Solução</sub>
+</div>
+
+| **#** | **Oportunidade** | **Benefício esperado** | **P** | **I** | **Classificação** | **Justificativa** |
+| :---: | :--------------- | :--------------------- | :---: | :---: | :---------------: | :---------------- |
+| 1 | Melhoria na precisão da concessão de crédito | Definições de limite mais aderentes ao perfil do cliente | 4 | 4 | Crítico | O uso de critérios quantitativos tende a tornar a decisão mais consistente e gerar benefício relevante para a qualidade da concessão |
+| 2 | Aumento da rentabilidade ajustada ao risco | Melhor equilíbrio entre retorno financeiro e exposição à inadimplência | 4 | 5 | Crítico | A otimização permite incorporar simultaneamente objetivos de retorno e controle de risco, com alto potencial de impacto econômico |
+| 3 | Padronização da tomada de decisão | Redução de variações excessivas entre análises semelhantes | 4 | 4 | Crítico | A aplicação de um modelo estruturado reduz dispersões de critério e fortalece a consistência operacional |
+| 4 | Redução da subjetividade em políticas de crédito | Maior transparência e repetibilidade no processo decisório | 3 | 4 | Alto | Regras explícitas e critérios formais tornam a concessão mais previsível, auditável e alinhada à governança |
+| 5 | Maior escalabilidade do processo de aprovação | Capacidade de operar em maior volume com eficiência | 4 | 4 | Crítico | Soluções automatizadas e analíticas favorecem decisões rápidas e replicáveis em larga escala |
+
 ## 3. Canvas da Proposta de Valor
 ... ESCREVER AQUI...
 
