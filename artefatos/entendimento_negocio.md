@@ -61,7 +61,7 @@
 | 1 | Melhoria na precisão da concessão de crédito | Definições de limite mais aderentes ao perfil do cliente | 4 | 4 | Crítico | O uso de critérios quantitativos tende a tornar a decisão mais consistente e gerar benefício relevante para a qualidade da concessão |
 | 2 | Aumento da rentabilidade ajustada ao risco | Melhor equilíbrio entre retorno financeiro e exposição à inadimplência | 4 | 5 | Crítico | A otimização permite incorporar simultaneamente objetivos de retorno e controle de risco, com alto potencial de impacto econômico |
 | 3 | Padronização da tomada de decisão | Redução de variações excessivas entre análises semelhantes | 4 | 4 | Crítico | A aplicação de um modelo estruturado reduz dispersões de critério e fortalece a consistência operacional |
-| 4 | Redução da subjetividade em políticas de crédito | Maior transparência e repetibilidade no processo decisório | 3 | 4 | Alto | Regras explícitas e critérios formais tornam a concessão mais previsível, auditável e alinhada à governança |
+| 4 | Maior transparência e auditabilidade das decisões de crédito | Facilidade para justificar, revisar e acompanhar os critérios utilizados | 3 | 4 | Alto | Regras explícitas e critérios formais tornam o processo mais rastreável, auditável e alinhado à governança |
 | 5 | Maior escalabilidade do processo de aprovação | Capacidade de operar em maior volume com eficiência | 4 | 4 | Crítico | Soluções automatizadas e analíticas favorecem decisões rápidas e replicáveis em larga escala |
 
 ## 3. Canvas da Proposta de Valor
