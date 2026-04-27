@@ -65,9 +65,282 @@
 | 5 | Maior escalabilidade do processo de aprovação | Capacidade de operar em maior volume com eficiência | 5 | 3 | Alto | Soluções automatizadas e analíticas favorecem decisões rápidas e replicáveis em larga escala |
 
 ## 3. Canvas da Proposta de Valor
-... ESCREVER AQUI...
+&emsp; O Value Proposition Canvas é uma ferramenta estratégica que permite estruturar o alinhamento entre as necessidades do cliente e a proposta de valor da solução (OSTERWALDER; PIGNEUR; SMITH, 2014). No contexto deste projeto, o cliente não é o Banco Pan de forma genérica, mas os decisores internos responsáveis pela definição e validação da política de crédito — incluindo times de Políticas de Crédito, Data Science e Estratégia.
+
+&emsp; A análise busca compreender como a solução proposta complementa os processos já existentes no banco, que utilizam modelos avançados (incluindo abordagens não lineares), introduzindo uma camada adicional de decisão estruturada, interpretável e baseada em otimização.
+
+&emsp; Nesse contexto, a proposta não substitui os modelos atuais, mas atua como um mecanismo de apoio à decisão, permitindo validação cruzada, simulação de cenários e análise explícita do trade-off entre risco e retorno. Dessa forma, contribui para aumentar a robustez, a confiabilidade e a transparência das decisões de concessão de crédito.
+
+<div align="center">
+  <sub>Figura 3 - Value Proposition Canvas</sub>
+  <img src="../assets/entendimento_negocio/canvas.png" alt="Value Proposition Canvas">
+  <sub>Fonte - Elaborado pelos autores (2026)</sub>
+</div>
+
+### Perfil do Cliente
+
+#### Tarefas do Cliente
+
+&emsp; As tarefas podem ser organizadas em três dimensões:
+
+##### Tarefas Operacionais:
+- Definir limites pré-aprovados de crédito por cliente;
+
+- Avaliar risco de inadimplência a partir de scores internos e externos;
+
+- Analisar capacidade de pagamento (incluindo delta_capacidade_pagamento);
+
+- Filtrar clientes inelegíveis (flag_filtro);
+
+- Validar decisões de concessão (double check);
+
+- Monitorar indicadores de inadimplência (física e financeira);
+
+- Acompanhar métricas de utilização do crédito (target de 70–80%).
+
+##### Tarefas Táticas:
+- Balancear risco e retorno da carteira;
+
+- Definir regras de alavancagem por perfil de cliente;
+
+- Ajustar parâmetros de concessão (ex: teto de limite configurável, com referência de até R$25.000);
+
+- Controlar volume total de crédito ofertado;
+
+- Maximizar conversão (score_propensao_contrato);
+
+- Garantir aderência às políticas internas.
+
+##### Tarefas Estratégicas:
+- Maximizar rentabilidade da carteira (ex: interchange ~1,75%);
+
+- Controlar inadimplência em níveis aceitáveis;
+
+- Expandir acesso ao crédito com responsabilidade;
+
+- Garantir consistência e escalabilidade da política de crédito;
+
+- Sustentar governança e rastreabilidade das decisões.
+
+
+#### Dores
+
+- Tomada de decisão parcialmente baseada em heurísticas e validações manuais;
+
+- Dificuldade em equilibrar simultaneamente risco, retorno e volume de crédito;
+
+- Falta de padronização entre diferentes decisões e analistas;
+
+- Limites ofertados desalinhados com a capacidade de pagamento;
+
+- Oferta de crédito para clientes com baixa propensão de contratação;
+
+- Subutilização do crédito concedido (abaixo do target de 70–80%);
+
+- Dificuldade em integrar múltiplas variáveis simultaneamente:
+
+  - probabilidade de inadimplência (PD);
+
+  - capacidade de pagamento;
+
+  - propensão de contratação;
+
+  - políticas de limite e alavancagem;
+
+- Aumento da inadimplência física e financeira da carteira;
+
+- Perda de receita por subalocação de limites;
+
+- Elevada carga cognitiva no processo de decisão;
+
+- Baixa explicabilidade e rastreabilidade das decisões.
+
+&emsp; Considerando que pequenas variações na concessão de crédito podem gerar impactos significativos na inadimplência e rentabilidade da carteira, decisões subótimas acumuladas resultam em perdas financeiras relevantes.
+
+
+#### Ganhos
+
+- Redução do tempo médio de decisão;
+
+- Padronização e consistência da política de crédito;
+
+- Melhor alinhamento entre limite e capacidade de pagamento;
+
+- Melhor balanceamento entre risco e retorno;
+
+- Aumento da eficiência na alocação de crédito;
+
+- Maior transparência e explicabilidade das decisões;
+
+- Capacidade de simular cenários e ajustar parâmetros dinamicamente;
+
+- Base estruturada para melhoria contínua da política.
+
+##### Ganhos Mensuráveis:
+- Redução da inadimplência da carteira, medida por:
+
+  - Inadimplência física: proporção de clientes com atraso (over30mob3) sobre os concedidos;
+
+  - Inadimplência financeira: média ponderada do atraso (over30mob3) pelo valor concedido;
+
+- Aumento da receita esperada por cliente:
+
+  Receita ≈ 0,75 × 0,0175 × Limite;
+
+- Aumento da taxa de utilização do crédito (aproximação de 70–80%);
+
+- Aumento da taxa de conversão de clientes;
+
+- Redução da variabilidade entre decisões operacionais;
+
+- Possibilidade de comparação direta com a política atual (baseline), evidenciando ganhos incrementais em rentabilidade e redução de risco;
+
+- Avaliação da solução baseada em:
+
+  - testes de sanidade conceitual;
+
+  - respeito às restrições de risco e capacidade;
+
+  - comparação com a política atual (baseline).
+
+
+### Proposta de Valor
+
+#### Produtos e Serviços
+
+- Modelo de otimização linear/inteira para definição de limites de crédito;
+
+- Motor de decisão que:
+
+  - seleciona clientes elegíveis;
+
+  - define limites ótimos por cliente ou cluster;
+
+- Interface (dashboard) com:
+
+  - ajuste dinâmico de parâmetros (ex: teto de limite, restrições de risco);
+
+  - execução do modelo;
+
+  - visualização de impacto (risco vs retorno);
+
+- Integração com dados de:
+
+  - score interno e probabilidade de inadimplência;
+
+  - múltiplas fontes de score para segmentação e análise;
+
+  - capacidade de pagamento;
+
+  - propensão de contratação;
+
+  - histórico de comportamento;
+
+- Incorporação da propensão de contratação (score_propensao_contrato) como fator de conversão esperada;
+
+- Utilização da capacidade de pagamento líquida (delta_capacidade_pagamento), refletindo a disponibilidade real de crédito;
+
+- Definição de limites máximos dinâmicos, podendo variar por perfil de cliente;
+
+- Consideração de cenários onde a decisão ótima é não ofertar crédito;
+
+- Output explicável, detalhando os critérios da decisão.
+
+&emsp; A solução não substitui o decisor, mas qualifica e estrutura sua decisão com base em critérios quantitativos, permitindo análise de sensibilidade e exploração da fronteira eficiente risco-retorno.
+
+
+#### Aliviadores de Dores
+
+- Consolidação de todas as variáveis relevantes em um único modelo;
+
+- Complementação de abordagens existentes com uma camada adicional de otimização matemática estruturada;
+
+- Garantia de respeito simultâneo a múltiplas restrições:
+
+  - risco;
+
+  - capacidade de pagamento;
+
+  - políticas de crédito;
+
+- Capacidade de redefinir a elegibilidade de clientes, permitindo decisões de não oferta mesmo para perfis inicialmente elegíveis;
+
+- Filtragem automática de clientes inelegíveis;
+
+- Redução de inconsistência entre decisões;
+
+- Diminuição da sobrecarga cognitiva;
+
+- Aumento da rastreabilidade e justificativa técnica;
+
+- Possibilidade de testar diferentes cenários de política de crédito de forma estruturada.
+
+
+#### Criadores de Ganho
+
+- Complementação de decisões baseadas em modelos avançados com uma abordagem estruturada, interpretável e orientada por otimização;
+
+- Maximização da receita esperada com controle de risco;
+
+- Uso eficiente de variáveis-chave:
+
+  - probabilidade de inadimplência;
+
+  - propensão de contratação;
+
+  - capacidade de pagamento;
+
+- Ajuste dinâmico de alavancagem por perfil de cliente, com maior exposição para clientes de menor risco e maior restrição para perfis mais arriscados;
+
+- Análise da fronteira risco-retorno, permitindo identificar decisões eficientes sob diferentes níveis de tolerância a risco;
+
+- Base para evolução futura do modelo;
+
+- Aumento da robustez e escalabilidade da política de crédito, com possibilidade de aplicação em grandes volumes de clientes.
+
+
+### Contribuição Direta da Solução
+
+- **Redução de riscos:** controle da inadimplência e exposição da carteira;
+
+- **Facilitação da decisão:** recomendações objetivas, explicáveis e comparáveis com a política atual;
+
+- **Melhoria do desempenho operacional:** alocação eficiente de crédito;
+
+- **Melhoria do desempenho gerencial:** maior controle, consistência, rastreabilidade e suporte à análise de cenários.
+
+
+### Impactos Organizacionais
+
+**Dimensões Internas**
+- Eficiência operacional;
+
+- Padronização do processo decisório;
+
+- Redução de variabilidade entre analistas;
+
+- Melhoria na governança da política de crédito;
+
+- Capacidade de análise quantitativa de políticas (simulação e sensibilidade).
+
+**Dimensões Externas**
+- Inclusão financeira responsável;
+
+- Redução do risco de superendividamento;
+
+- Melhoria da experiência do cliente final;
+
+- Fortalecimento da estratégia digital do banco.
+
+### Síntese do Encaixe
+
+&emsp; O encaixe entre o Perfil do Cliente e o Mapa de Valor ocorre na medida em que a solução ataca diretamente a principal vulnerabilidade identificada: a dificuldade de definir limites de crédito ótimos em um cenário com múltiplas variáveis, restrições e trade-offs entre risco e retorno.
+
+&emsp; Ao estruturar a decisão por meio de um modelo de otimização que integra probabilidade de inadimplência, capacidade de pagamento e propensão de contratação, a solução complementa processos já suportados por modelos existentes, adicionando uma camada estruturada de análise, validação e comparação. Com isso, contribui para decisões mais consistentes, interpretáveis e robustas.
+
 
 ## 4. Análise Financeiro do Projeto
 ... ESCREVER AQUI...
 
 ## 5. Referências
+OSTERWALDER, Alexander; PIGNEUR, Yves; SMITH, Alan. Value Proposition Design: How to Create Products and Services Customers Want. Hoboken: Wiley, 2014.
