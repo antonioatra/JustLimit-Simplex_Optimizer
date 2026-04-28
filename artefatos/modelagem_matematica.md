@@ -142,3 +142,53 @@ O modelo de otimização tem como objetivo determinar, de forma matemática e si
 **Oferecer flexibilidade operacional ao time de políticas**, permitindo que parâmetros como teto de limite por perfil de renda, multiplicador de alavancagem por faixa de risco e piso de rentabilidade mínima sejam configuráveis antes de cada execução, adaptando o modelo às diferentes estratégias e ciclos de crédito do banco sem necessidade de reformulação matemática.
 
 
+
+## 6) Restrições que impactam a solução ótima
+
+### Restrição 1 — Controle de inadimplência física da carteira
+
+$$\frac{\sum_{i} PD_i \cdot x_i}{\sum_{i} x_i} \leq \text{InadFis}_{\text{base}}$$
+
+A inadimplência física mede a proporção média de clientes inadimplentes na carteira, em outras palavras, de cada 100 clientes que receberem oferta e contratarem, quantos têm probabilidade de não pagar. O baseline $\text{InadFis}_{\text{base}}$ é calculado a partir dos dados históricos da base: $\text{over30mob3} / n_{\text{concedidos}}$, ou seja, o número de clientes que atrasaram mais de 30 dias nas três primeiras parcelas dividido pelo total de clientes que contrataram o produto.
+
+Esta restrição impacta diretamente a solução ótima porque impede que o modelo selecione indiscriminadamente clientes de alto risco mesmo que, individualmente, ainda apresentem retorno esperado positivo. Sem ela, o modelo tenderia a incluir qualquer cliente com $(u \cdot r_{ic} - PD_i) > 0$, o que poderia elevar a inadimplência média da carteira acima do nível aceito pelo banco. Quando a restrição está ativa, ou seja, quando ela efetivamente limita a solução, o modelo é forçado a priorizar clientes de menor risco, mesmo que isso implique renunciar a alguma receita marginal de clientes mais arriscados.
+
+
+### Restrição 2 — Controle de inadimplência financeira da carteira
+
+$$\frac{\sum_{i} PD_i \cdot z_i}{\sum_{i} z_i} \leq \text{InadFin}_{\text{base}}$$
+
+A inadimplência financeira mede a proporção do volume total de crédito concedido que está exposta ao risco de inadimplência, ponderando a probabilidade de default de cada cliente pelo limite que ele recebeu. O baseline $\text{InadFin}_{\text{base}}$ é calculado como $\sum(\text{over30mob3} \times L_{\text{concedido}}) / \sum(L_{\text{concedido}})$, a média ponderada pelo limite dos clientes que inadimpliram na carteira atual.
+
+Esta restrição complementa a inadimplência física e tem impacto diferente na solução ótima. Enquanto a restrição física controla *quantos* clientes inadimplentes há na carteira, a restrição financeira controla *quanto em reais* está exposto ao risco. Sem ela, o modelo poderia, mesmo respeitando o limite de inadimplência física, concentrar limites muito elevados em clientes de alto risco, pois individualmente cada um deles passaria no filtro de quantidade. A restrição financeira evita exatamente esse comportamento, impedindo que a otimização de limite amplifique a exposição a clientes arriscados. A combinação das duas restrições garante controle simultâneo sobre a dimensão quantitativa e financeira do risco da carteira.
+
+
+### Restrição 3 — Limite mínimo e máximo por cliente
+
+$$200 \leq L_i \leq L_{\max,i}$$
+
+O piso de R\$200 é uma restrição de política interna do banco: ofertas abaixo desse valor não têm viabilidade operacional e não são percebidas como atrativas pelo cliente, inviabilizando qualquer uso real do produto. O teto $L_{\max,i}$ é parametrizável e varia por perfil de renda, clientes de renda mais elevada podem receber limites maiores, refletindo sua maior capacidade de endividamento responsável. Esta restrição delimita o espaço de busca do modelo para cada cliente individualmente, garantindo que a solução encontrada seja operacionalmente viável e compatível com a política de crédito vigente.
+
+
+### Restrição 4 — Discretização do limite
+
+$$L_i = 50 \cdot k_i, \quad k_i \in \mathbb{Z}, \quad 4 \leq k_i \leq 500$$
+
+O banco opera com limites expressos em múltiplos de R\$50 por razões operacionais, valores como R\$1.350 ou R\$2.275 criam complexidade desnecessária tanto na comunicação quanto nos sistemas internos. Esta restrição garante que todos os limites sugeridos pelo modelo sejam valores redondos e operacionalmente padronizados. Na prática, o modelo pode ser resolvido com $L_i$ contínuo e o resultado arredondado para o múltiplo de R\$50 mais próximo que respeite todas as demais restrições, o que preserva a linearidade sem perda significativa de qualidade da solução.
+
+
+### Restrição 5 — Alavancagem dinâmica por perfil de risco
+
+$$L_i \leq \alpha_i \cdot CP_i$$
+
+Onde $CP_i$ é o `delta_capacidade_pagamento` do cliente $i$ e $\alpha_i$ é um multiplicador configurável que varia inversamente com o risco do cliente. Esta restrição garante que o limite concedido seja compatível com a capacidade real de pagamento do cliente, evitando superendividamento. O multiplicador $\alpha_i$ é dinâmico e reflete um princípio fundamental da política de crédito do banco: clientes de menor risco (PD baixo) podem receber limites maiores em relação à sua capacidade de pagamento, pois a probabilidade de uso irresponsável é menor, enquanto clientes de maior risco (PD alto) têm seu limite mais restrito em relação à mesma capacidade. Isso significa que dois clientes com a mesma capacidade de pagamento podem receber limites diferentes dependendo de seus respectivos perfis de risco, o que é economicamente correto e desejável.
+
+
+### Restrição 6 — Pré-filtragem por flag de restrição de negócio
+
+$$x_i = 0 \quad \forall\ i\ \text{tal que}\ \text{flag\_filtro}_i = 1$$
+
+Clientes com `flag_filtro = 1` apresentam restrições de negócio que impedem a concessão de crédito independentemente de qualquer análise de risco ou rentabilidade, por exemplo, clientes inadimplentes em outros produtos do banco, clientes em processos de renegociação ou clientes que não atendem a critérios regulatórios mínimos. Esses clientes são excluídos da base antes da execução do modelo, o que equivale a forçar $x_i = 0$ para eles. Embora tecnicamente simples, esta restrição tem impacto relevante na solução ao reduzir a população elegível, concentrando a otimização nos clientes para os quais a oferta é de fato viável, e garantindo que o modelo opere em conformidade com as políticas internas e regulatórias do banco.
+
+
+
