@@ -7,7 +7,59 @@
 &emsp; Nesse cenário, a definição de limites de crédito precisa equilibrar retorno financeiro, controle de risco e adequação à capacidade de pagamento do cliente, respeitando restrições operacionais, regulatórias e estratégicas. Além disso, o setor financeiro brasileiro vem avançando rapidamente na digitalização dos processos de concessão e monitoramento de crédito, impulsionado pelo uso intensivo de dados e pela evolução dos modelos preditivos. Assim, soluções robustas, explicáveis e aderentes ao negócio tornam-se diferenciais competitivos relevantes para instituições como o Banco Pan.
 
 ## 1. Matriz de avaliação de valor - Oceano Azul
-...ESCREVER AQUI...
+
+&emsp;  A matriz de avaliação de valor é uma ferramenta da estratégia do Oceano Azul, desenvolvida por W. Chan Kim e Renée Mauborgne, utilizada para comparar uma solução com outras alternativas existentes no mercado. Ela permite visualizar quais atributos são mais valorizados pelos usuários e como cada proposta entrega valor em relação a esses aspectos. Em vez de competir apenas aprimorando os mesmos pontos já disputados por todos, a matriz possibilita identificar oportunidades para reduzir, eliminar, elevar ou criar fatores de valor, buscando um posicionamento mais claro e diferenciado.
+
+###### Comparação
+
+&emsp; Para a construção da matriz, foram comparadas três alternativas: *prática tradicional*, *regras fixas* e *solução proposta*. As duas primeiras representam abordagens já existentes no contexto interno do Banco PAN, enquanto a solução proposta busca aprimorar essas práticas por meio de uma abordagem mais estruturada e otimizada.
+
+&emsp; A prática tradicional corresponde a uma abordagem empírica, na qual as decisões são baseadas em regras heurísticas e no julgamento analítico manual, sem uma função objetivo formalizada. Esse método apresenta alto grau de subjetividade e pode ser difícil de escalar. Já as regras fixas consistem no mapeamento de faixas de score para faixas de limite previamente definidas. Embora essa abordagem seja mais sistemática, ela não considera múltiplas variáveis simultaneamente nem otimiza o retorno da carteira. Por sua vez, a solução proposta utiliza um modelo de programação linear que maximiza o retorno esperado da carteira, respeitando restrições de inadimplência física e financeira, capacidade de pagamento, limite mínimo de R$ 200,00 e valores múltiplos de R$ 50,00.
+
+###### Atributos
+
+&emsp; Os atributos escolhidos para a matriz foram: assertividade do limite, controle de risco, personalização, transparência, escalabilidade, retorno ajustado ao risco, capacidade de pagamento e consistência da decisão. A assertividade do limite foi selecionada porque o objetivo é oferecer o limite mais adequado para cada cliente. Um limite muito baixo pode frustrar o cliente e reduzir a conversão, enquanto um limite muito alto pode elevar a inadimplência e comprometer a carteira. O controle de risco foi incluído por sua importância na manutenção da inadimplência física e financeira dentro das metas estabelecidas. A personalização foi considerada relevante para permitir que cada cliente seja atendido de forma individualizada ou a partir de grupos bem definidos.
+
+&emsp; A transparência foi escolhida porque os times internos do Banco PAN precisam compreender, utilizar e, quando necessário, ajustar a lógica da solução. A escalabilidade foi incluída por estar relacionada à capacidade de integração e aplicação da solução no ambiente interno do banco. O retorno ajustado ao risco foi considerado porque a função objetivo permite maximizar o retorno esperado levando em conta a probabilidade de inadimplência como custo. A capacidade de pagamento foi escolhida porque não se deve oferecer um limite superior ao que o cliente consegue pagar. Assim, clientes com menor risco tendem a apresentar maior potencial de alavancagem, desde que respeitada sua capacidade financeira. Por fim, a consistência da decisão foi incluída por refletir o grau de padronização e estabilidade das decisões ao longo do tempo, evitando variações indevidas entre clientes com perfis semelhantes.
+
+<div align="center">
+
+| Atributo | Prática tradicional | Regras fixas | Solução proposta |
+|:---:|:---:|:---:|:---:|
+| Assertividade do limite | 2 | 3 | 4 |
+| Controle de risco | 2 | 3 | 5 |
+| Personalização | 1 | 3 | 5 |
+| Transparência | 2 | 4 | 4 |
+| Escalabilidade | 2 | 4 | 5 |
+| Retorno ajustado ao risco | 2 | 3 | 5 |
+| Capacidade de pagamento | 2 | 4 | 5 |
+| Consistência da decisão | 2 | 4 | 5 |
+
+</div>
+
+&emsp; A *prática tradicional* recebeu, em geral, notas mais baixas devido à sua natureza empírica. A ausência de uma função objetivo formal e a dependência de julgamento humano reduzem a assertividade do limite e o controle de risco. Além disso, essa abordagem apresenta baixa escalabilidade e consistência, uma vez que decisões podem variar conforme o analista responsável.
+
+&emsp; A abordagem baseada em *regras fixas* apresenta melhoria em relação à prática tradicional, principalmente nos atributos de transparência, escalabilidade e capacidade de pagamento. Isso ocorre porque os critérios são claros e facilmente aplicáveis em larga escala. No entanto, essa abordagem ainda possui limitações importantes, como baixa personalização e incapacidade de otimizar simultaneamente múltiplos fatores, o que impacta diretamente o retorno ajustado ao risco.
+
+&emsp; A *solução proposta* apresenta as maiores notas na maioria dos atributos, pois utiliza um modelo de otimização que considera simultaneamente diversas variáveis relevantes para a decisão. A assertividade do limite é elevada, uma vez que o modelo busca encontrar o valor mais adequado para cada cliente dentro das restrições definidas. O controle de risco também é maximizado, já que o modelo respeita limites de inadimplência física e financeira. A personalização é superior, pois a decisão pode ser feita de forma individualizada ou segmentada de maneira mais refinada.
+
+&emsp; Além disso, a solução apresenta alta escalabilidade, pois pode ser integrada aos sistemas internos do banco e aplicada a grandes volumes de dados. O retorno ajustado ao risco é diretamente otimizado pela função objetivo do modelo, representando um dos principais diferenciais da proposta. Por fim, a consistência da decisão é elevada, uma vez que o modelo segue regras matemáticas bem definidas, reduzindo variações indevidas entre clientes com perfis semelhantes.
+
+###### Reduzir
+
+&emsp; A solução proposta reduz significativamente a subjetividade presente na tomada de decisão, além de diminuir o retrabalho analítico necessário para definir limites manualmente. Também reduz a exposição desnecessária ao risco, ao evitar concessões desalinhadas com a capacidade de pagamento e o perfil de inadimplência dos clientes.
+
+###### Eliminar
+
+&emsp; A proposta elimina a dependência de decisões puramente empíricas e a utilização de critérios inconsistentes ao longo do processo. Além disso, elimina a concessão padronizada de limites sem segmentação adequada, substituindo essas práticas por uma abordagem estruturada e orientada por dados.
+
+###### Aumentar
+
+&emsp; A solução aumenta a assertividade na definição dos limites, o controle da inadimplência e a eficiência da carteira de crédito. Também eleva o nível de utilização de dados na tomada de decisão, permitindo uma melhor adequação entre o limite concedido e o perfil de cada cliente, além de aumentar a governança sobre as políticas de crédito.
+
+###### Criar
+
+&emsp; A proposta cria uma lógica estruturada de otimização matemática para a definição de limites de crédito, permitindo o balanceamento simultâneo entre risco e retorno. Também cria uma abordagem integrada que considera restrições de negócio, metas de inadimplência e capacidade de pagamento, proporcionando uma tomada de decisão mais consistente, escalável e alinhada aos objetivos estratégicos do Banco PAN.
 
 ## 2. Matriz de risco
 
