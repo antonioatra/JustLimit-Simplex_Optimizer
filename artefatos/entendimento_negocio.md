@@ -12,9 +12,11 @@
 
 ###### Comparação
 
-&emsp; Para a construção da matriz, foram comparadas três alternativas: *prática tradicional*, *regras fixas* e *solução proposta*. As duas primeiras representam abordagens já existentes no contexto interno do Banco PAN, enquanto a solução proposta busca aprimorar essas práticas por meio de uma abordagem mais estruturada e otimizada.
+&emsp; Para a construção da matriz, foram consideradas três alternativas: *prática tradicional*, *regras fixas* e *solução proposta*. As duas primeiras representam baselines analíticos simplificados, utilizados para fins de comparação conceitual. No contexto real do Banco PAN, a definição de limites já é suportada por modelos avançados, incluindo abordagens não lineares, com alta capacidade preditiva. Nesse cenário, a solução proposta não busca substituir esses modelos, mas atuar como uma camada complementar de decisão, permitindo validação cruzada, simulação de cenários e análise explícita do trade-off entre risco e retorno.
 
-&emsp; A prática tradicional corresponde a uma abordagem empírica, na qual as decisões são baseadas em regras heurísticas e no julgamento analítico manual, sem uma função objetivo formalizada. Esse método apresenta alto grau de subjetividade e pode ser difícil de escalar. Já as regras fixas consistem no mapeamento de faixas de score para faixas de limite previamente definidas. Embora essa abordagem seja mais sistemática, ela não considera múltiplas variáveis simultaneamente nem otimiza o retorno da carteira. Por sua vez, a solução proposta utiliza um modelo de programação linear que maximiza o retorno esperado da carteira, respeitando restrições de inadimplência física e financeira, capacidade de pagamento, limite mínimo de R$ 200,00 e valores múltiplos de R$ 50,00.
+&emsp; A prática tradicional corresponde a uma abordagem empírica, baseada em julgamento analítico e heurísticas, sem formalização de função objetivo. Já as regras fixas consistem no mapeamento de faixas de score para limites pré-definidos, oferecendo maior padronização, porém limitada capacidade de capturar múltiplas variáveis simultaneamente.
+
+&emsp; A solução proposta utiliza um modelo de programação linear que maximiza o retorno esperado da carteira, respeitando restrições explícitas de inadimplência física e financeira, capacidade de pagamento (delta líquido em 30 dias), políticas de limite (mínimo de R$ 200,00 e múltiplos de R$ 50,00) e controle de risco. Seu diferencial está na capacidade de explicitar restrições, simular cenários e permitir comparação direta com políticas existentes, contribuindo para maior transparência, robustez e governança.
 
 ###### Atributos
 
@@ -37,31 +39,31 @@
 
 </div>
 
-&emsp; A prática tradicional apresenta desempenho limitado em praticamente todos os atributos. A ausência de uma função objetivo formal compromete diretamente o retorno ajustado ao risco (nota 1), uma vez que não há otimização explícita do resultado da carteira. O controle de risco (nota 2) também é fragilizado, pois depende de julgamentos subjetivos, sujeitos a inconsistências. A personalização (nota 1) é praticamente inexistente de forma estruturada, e a escalabilidade (nota 2) é baixa, dada a dependência de análise manual.
+###### Justificativa da avaliação
 
-&emsp; A abordagem de regras fixas representa uma evolução, especialmente em termos de transparência e escalabilidade (nota 4), devido à simplicidade e clareza dos critérios. No entanto, sua limitação estrutural impede a consideração simultânea de múltiplas variáveis, o que reduz significativamente o retorno ajustado ao risco (nota 2). A personalização (nota 3) é apenas parcial, restrita a segmentações amplas, e o controle de risco (nota 3) permanece subótimo por não incorporar uma otimização global da carteira.
+&emsp; A prática tradicional apresenta baixo desempenho na maioria dos atributos, pois depende de julgamentos subjetivos e não incorpora formalmente múltiplas variáveis ou objetivos de otimização. Como baseline simplificado, evidencia limitações em escalabilidade, consistência e controle de risco.
 
-&emsp; A solução proposta apresenta desempenho superior na maioria dos atributos. O retorno ajustado ao risco (nota 5) é maximizado diretamente pela função objetivo do modelo, representando o principal diferencial competitivo. O controle de risco (nota 5) é garantido por restrições explícitas de inadimplência, alinhadas às exigências do negócio. A personalização (nota 5) é elevada, permitindo decisões individualizadas ou segmentações mais refinadas.
+&emsp; A abordagem de regras fixas representa uma evolução em termos de padronização, transparência e escalabilidade. No entanto, sua limitação estrutural impede a otimização simultânea de múltiplos fatores, reduzindo sua capacidade de maximizar retorno ajustado ao risco e de capturar nuances individuais dos clientes.
 
-&emsp; A transparência (nota 4), embora elevada, não atinge o nível máximo devido à complexidade inerente ao modelo matemático, que pode exigir conhecimento técnico para interpretação completa. Ainda assim, supera significativamente a prática tradicional. A escalabilidade (nota 5) é alta, uma vez que o modelo pode ser integrado aos sistemas do banco e aplicado em larga escala.
+&emsp; A solução proposta apresenta ganhos relevantes em atributos específicos, especialmente controle explícito de risco, personalização, consistência e retorno ajustado ao risco. Seu principal diferencial está na capacidade de explicitar restrições, estruturar o problema de decisão e permitir análise de trade-offs, complementando os modelos existentes no banco. Além disso, viabiliza a comparação direta com a política atual (baseline), permitindo avaliar ganhos incrementais em rentabilidade e controle de inadimplência.
 
-&emsp; A consistência da decisão (nota 5) é garantida pela formalização matemática do problema, eliminando variações subjetivas. Por fim, a aderência à capacidade de pagamento (nota 5) é assegurada por restrições explícitas, evitando concessões inadequadas e contribuindo para a sustentabilidade da carteira.
+&emsp; A transparência, embora elevada, não é máxima devido à necessidade de interpretação técnica do modelo, posicionando-se entre a simplicidade das regras fixas e a opacidade parcial de modelos não lineares.
 
 ###### Reduzir
 
-&emsp; A solução proposta reduz significativamente a subjetividade presente na tomada de decisão, além de diminuir o retrabalho analítico necessário para definir limites manualmente. Também reduz a exposição desnecessária ao risco, ao evitar concessões desalinhadas com a capacidade de pagamento e o perfil de inadimplência dos clientes.
+&emsp; A solução proposta reduz a dependência de heurísticas simplificadas e regras rígidas presentes em abordagens menos estruturadas, ao mesmo tempo em que melhora a padronização e a consistência das decisões no contexto do Banco PAN. Além disso, reduz o retrabalho analítico ao permitir simulação estruturada de cenários e avaliação quantitativa de políticas de crédito.
 
 ###### Eliminar
 
-&emsp; A proposta elimina a dependência de decisões puramente empíricas e a utilização de critérios inconsistentes ao longo do processo. Além disso, elimina a concessão padronizada de limites sem segmentação adequada, substituindo essas práticas por uma abordagem estruturada e orientada por dados.
+&emsp; A proposta reduz a dependência de decisões puramente empíricas e mitiga a utilização de critérios inconsistentes presentes em abordagens menos estruturadas. Além disso, reduz a concessão padronizada de limites sem segmentação adequada, ao incorporar múltiplas variáveis relevantes de forma integrada e orientada por dados.
 
 ###### Aumentar
 
-&emsp; A solução aumenta a assertividade na definição dos limites, o controle da inadimplência e a eficiência da carteira de crédito. Também eleva o nível de utilização de dados na tomada de decisão, permitindo uma melhor adequação entre o limite concedido e o perfil de cada cliente, além de aumentar a governança sobre as políticas de crédito.
+&emsp; A solução aumenta a assertividade na definição dos limites, o controle da inadimplência e a eficiência da carteira de crédito. Também eleva a capacidade de análise estruturada na tomada de decisão, permitindo melhor adequação entre o limite concedido e o perfil do cliente. No contexto do Banco PAN, contribui para maior governança e consistência, ao possibilitar validação cruzada e análise quantitativa das políticas existentes.
 
 ###### Criar
 
-&emsp; A proposta cria uma lógica estruturada de otimização matemática para a definição de limites de crédito, permitindo o balanceamento simultâneo entre risco e retorno. Também cria uma abordagem integrada que considera restrições de negócio, metas de inadimplência e capacidade de pagamento, proporcionando uma tomada de decisão mais consistente, escalável e alinhada aos objetivos estratégicos do Banco PAN.
+&emsp; A proposta cria uma lógica estruturada de otimização matemática para a definição de limites de crédito, permitindo o balanceamento simultâneo entre risco e retorno. Além disso, cria uma camada adicional de validação e comparação com políticas existentes, possibilitando simulação de cenários e avaliação incremental de desempenho da carteira. Também introduz uma abordagem integrada que explicita e estrutura restrições de negócio, metas de inadimplência e capacidade de pagamento dentro de um modelo formal de decisão, fortalecendo a transparência, a governança e a escalabilidade.
 
 ## 2. Matriz de risco
 
