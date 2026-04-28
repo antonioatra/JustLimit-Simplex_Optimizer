@@ -31,19 +31,21 @@
 | Personalização | 1 | 3 | 5 |
 | Transparência | 2 | 4 | 4 |
 | Escalabilidade | 2 | 4 | 5 |
-| Retorno ajustado ao risco | 2 | 3 | 5 |
+| Retorno ajustado ao risco | 1 | 2 | 5 |
 | Capacidade de pagamento | 2 | 4 | 5 |
 | Consistência da decisão | 2 | 4 | 5 |
 
 </div>
 
-&emsp; A *prática tradicional* recebeu, em geral, notas mais baixas devido à sua natureza empírica. A ausência de uma função objetivo formal e a dependência de julgamento humano reduzem a assertividade do limite e o controle de risco. Além disso, essa abordagem apresenta baixa escalabilidade e consistência, uma vez que decisões podem variar conforme o analista responsável.
+&emsp; A prática tradicional apresenta desempenho limitado em praticamente todos os atributos. A ausência de uma função objetivo formal compromete diretamente o retorno ajustado ao risco (nota 1), uma vez que não há otimização explícita do resultado da carteira. O controle de risco (nota 2) também é fragilizado, pois depende de julgamentos subjetivos, sujeitos a inconsistências. A personalização (nota 1) é praticamente inexistente de forma estruturada, e a escalabilidade (nota 2) é baixa, dada a dependência de análise manual.
 
-&emsp; A abordagem baseada em *regras fixas* apresenta melhoria em relação à prática tradicional, principalmente nos atributos de transparência, escalabilidade e capacidade de pagamento. Isso ocorre porque os critérios são claros e facilmente aplicáveis em larga escala. No entanto, essa abordagem ainda possui limitações importantes, como baixa personalização e incapacidade de otimizar simultaneamente múltiplos fatores, o que impacta diretamente o retorno ajustado ao risco.
+&emsp; A abordagem de regras fixas representa uma evolução, especialmente em termos de transparência e escalabilidade (nota 4), devido à simplicidade e clareza dos critérios. No entanto, sua limitação estrutural impede a consideração simultânea de múltiplas variáveis, o que reduz significativamente o retorno ajustado ao risco (nota 2). A personalização (nota 3) é apenas parcial, restrita a segmentações amplas, e o controle de risco (nota 3) permanece subótimo por não incorporar uma otimização global da carteira.
 
-&emsp; A *solução proposta* apresenta as maiores notas na maioria dos atributos, pois utiliza um modelo de otimização que considera simultaneamente diversas variáveis relevantes para a decisão. A assertividade do limite é elevada, uma vez que o modelo busca encontrar o valor mais adequado para cada cliente dentro das restrições definidas. O controle de risco também é maximizado, já que o modelo respeita limites de inadimplência física e financeira. A personalização é superior, pois a decisão pode ser feita de forma individualizada ou segmentada de maneira mais refinada.
+&emsp; A solução proposta apresenta desempenho superior na maioria dos atributos. O retorno ajustado ao risco (nota 5) é maximizado diretamente pela função objetivo do modelo, representando o principal diferencial competitivo. O controle de risco (nota 5) é garantido por restrições explícitas de inadimplência, alinhadas às exigências do negócio. A personalização (nota 5) é elevada, permitindo decisões individualizadas ou segmentações mais refinadas.
 
-&emsp; Além disso, a solução apresenta alta escalabilidade, pois pode ser integrada aos sistemas internos do banco e aplicada a grandes volumes de dados. O retorno ajustado ao risco é diretamente otimizado pela função objetivo do modelo, representando um dos principais diferenciais da proposta. Por fim, a consistência da decisão é elevada, uma vez que o modelo segue regras matemáticas bem definidas, reduzindo variações indevidas entre clientes com perfis semelhantes.
+&emsp; A transparência (nota 4), embora elevada, não atinge o nível máximo devido à complexidade inerente ao modelo matemático, que pode exigir conhecimento técnico para interpretação completa. Ainda assim, supera significativamente a prática tradicional. A escalabilidade (nota 5) é alta, uma vez que o modelo pode ser integrado aos sistemas do banco e aplicado em larga escala.
+
+&emsp; A consistência da decisão (nota 5) é garantida pela formalização matemática do problema, eliminando variações subjetivas. Por fim, a aderência à capacidade de pagamento (nota 5) é assegurada por restrições explícitas, evitando concessões inadequadas e contribuindo para a sustentabilidade da carteira.
 
 ###### Reduzir
 
