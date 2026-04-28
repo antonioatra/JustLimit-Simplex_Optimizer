@@ -37,7 +37,8 @@
 
 #### **Persona: Laura Alencar**
 
-**Função:** Cientista de Dados de Crédito
+**Função:** Cientista de Dados de Crédito.
+
 **Meta:** Garantir que o modelo de otimização entregue decisões matematicamente próximas do ótimo, explicáveis e auditáveis, respeitando as restrições de risco da carteira.
 
 > ⚠️ **Importante:** Laura **não é a persona usuária direta do frontend**. Ela não interage com a interface gerada para o gestor de políticas e sua relação com o sistema acontece de forma indireta, sendo afetada pelos resultados analíticos produzidos. As user stories a seguir representam **necessidades técnicas e analíticas** que a solução precisa atender para que Laura, enquanto responsável pela manutenção e uso do modelo como benchmark, consiga validar a coerência das decisões geradas e justificar tecnicamente os outputs.
@@ -51,7 +52,8 @@
 
 #### **Persona: Ricardo Almeida**
 
-**Função:** Gestor de Políticas de Crédito
+**Função:** Gestor de Políticas de Crédito.
+
 **Meta:** Utilizar o frontend do sistema para interagir com a solução de otimização de crédito, gerar limites recomendados, aplicar regras de política, validar restrições de capacidade de pagamento e comparar os resultados com a estratégia atual antes da tomada de decisão.
 
 | ID       | Descrição da História (User Story)                                                                                                                                 | Critérios de Aceite                                                                                                                                                  | Indicador de Sucesso (KPI)                                                 |
@@ -65,7 +67,8 @@
 
 #### **Persona: Antonio Santanna**
 
-**Função:** Cliente Correntista Elegível ao Cartão de Crédito
+**Função:** Cliente Correntista Elegível ao Cartão de Crédito.
+
 **Meta:** Receber uma oferta de cartão de crédito pré-aprovado com limite compatível com sua renda, perfil de risco e capacidade de pagamento real. De forma que o produto não subestime seu perfil de bom pagador, nem o exponha a alavancagem excessiva.
 
 > ⚠️ **Importante:** Antonio **não é a persona usuária da solução**. Ele não interage com o frontend nem com qualquer parte do sistema desenvolvido, sua relação com a solução é **totalmente indireta**, sendo o destinatário final das ofertas de crédito geradas pelo modelo de otimização. As user stories a seguir representam **necessidades do cliente final** que a lógica do modelo precisa atender para que as ofertas resultantes sejam coerentes. Embora Antonio nunca veja a interface, o sucesso da solução depende diretamente de quão bem o modelo captura e respeita suas necessidades reais.
