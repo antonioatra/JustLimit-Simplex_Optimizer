@@ -153,7 +153,9 @@
 
 - Elevada carga cognitiva no processo de decisão;
 
-- Baixa explicabilidade e rastreabilidade das decisões.
+- Baixa explicabilidade e rastreabilidade das decisões;
+
+- Necessidade recorrente de interpretação e explicação dos resultados dos modelos avançados pelo time de Data Science para o time de Políticas de Crédito, devido à complexidade e menor transparência das abordagens não lineares.
 
 &emsp; Considerando que pequenas variações na concessão de crédito podem gerar impactos significativos na inadimplência e rentabilidade da carteira, decisões subótimas acumuladas resultam em perdas financeiras relevantes.
 
@@ -305,7 +307,7 @@
 
 - **Facilitação da decisão:** recomendações objetivas, explicáveis e comparáveis com a política atual;
 
-- **Melhoria do desempenho operacional:** alocação eficiente de crédito;
+- **Melhoria do desempenho operacional:** suporte estruturado à decisão por meio de validação cruzada e análise comparativa com políticas existentes;
 
 - **Melhoria do desempenho gerencial:** maior controle, consistência, rastreabilidade e suporte à análise de cenários.
 
