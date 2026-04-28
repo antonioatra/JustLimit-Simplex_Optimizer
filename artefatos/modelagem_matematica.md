@@ -8,6 +8,7 @@
 [4. Formulação matemática da tomada de decisão](#4-formulação-matemática-da-tomada-de-decisão)  
 [5. Objetivo do modelo](#5-objetivo-do-modelo)  
 [6. Restrições que impactam a solução ótima](#6-restrições-que-impactam-a-solução-ótima)  
+[7. Análise crítica do modelo: limitações e sensibilidade](#7-análise-crítica-do-modelo-limitações-e-sensibilidade)  
 
 
 ## 1) Contexto do problema de otimização
@@ -198,5 +199,13 @@ $$x_i = 0 \quad \forall\ i\ \text{tal que}\ \text{flag\_filtro}_i = 1$$
 
 Clientes com `flag_filtro = 1` apresentam restrições de negócio que impedem a concessão de crédito independentemente de qualquer análise de risco ou rentabilidade, por exemplo, clientes inadimplentes em outros produtos do banco, clientes em processos de renegociação ou clientes que não atendem a critérios regulatórios mínimos. Esses clientes são excluídos da base antes da execução do modelo, o que equivale a forçar $x_i = 0$ para eles. Embora tecnicamente simples, esta restrição tem impacto relevante na solução ao reduzir a população elegível, concentrando a otimização nos clientes para os quais a oferta é de fato viável, e garantindo que o modelo opere em conformidade com as políticas internas e regulatórias do banco.
 
+
+## 7) Análise crítica do modelo: limitações e sensibilidade
+
+A primeira limitação está nos dados de inadimplência: `over30mob3` só é observada para clientes que receberam crédito sob a política atual, sem contrafactual para os rejeitados, e cobre apenas as três primeiras parcelas. Os baselines $\text{InadFis}_{\text{base}}$ e $\text{InadFin}_{\text{base}}$ herdam esse viés e ancoram a nova carteira à fronteira de risco da política antiga.
+
+A segunda é uma hipótese estrutural da função objetivo: receita e perda são proporcionais a $z_i$, com $u = 0{,}75$ fixo. Como a utilização sobe com o limite ofertado e a inadimplência cresce de forma não linear quando o limite excede a capacidade de pagamento, o modelo superestima o retorno marginal de aumentar $L_i$ próximo do ponto de equilíbrio $u \cdot r_{ic} = PD_i$.
+
+A sensibilidade a $u$ torna o efeito concreto: em $u = 0{,}80$, a receita por real de limite sobe para $0{,}014$ e clientes com $PD_i$ entre $0{,}013125$ e $0{,}014$ passam a integrar a carteira ótima; em $u = 0{,}70$, cai para $0{,}01225$ e clientes com $PD_i$ entre $0{,}01225$ e $0{,}013125$ saem da seleção. A fronteira de aprovação se desloca apenas com a recalibração de $u$, o que recomenda testar cenários otimista e pessimista antes de fechar a política de oferta.
 
 
