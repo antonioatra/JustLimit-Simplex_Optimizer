@@ -107,3 +107,24 @@ $$z_i \geq 0$$
 
 O funcionamento dessas restrições é direto: quando $x_i = 0$, a primeira restrição força $z_i \leq 0$ e a quarta garante $z_i \geq 0$, logo $z_i = 0$, nenhum limite é concedido. Quando $x_i = 1$, a primeira e a terceira restrição se tornam $z_i \leq L_i$ e $z_i \geq L_i$, forçando $z_i = L_i$, o limite é exatamente o valor decidido pelo modelo. Dessa forma, $z_i$ captura o limite efetivamente concedido ao cliente $i$, com linearidade garantida.
 
+
+## 4) Formulação matemática da tomada de decisão
+
+### Função objetivo
+
+$$\max Z = \sum_{i} z_i \cdot P\_contrato_i \cdot \left( u \cdot r_{ic} - PD_i \right)$$
+
+A função objetivo busca maximizar a soma das contribuições líquidas esperadas de todos os clientes da carteira. Para entender sua construção, é útil decompô-la em suas partes:
+
+**O termo $u \cdot r_{ic}$** representa a receita esperada por unidade de limite concedido. $r_{ic} = 0{,}0175$ é a taxa fixa de interchange, a receita que o banco obtém a cada transação realizada com o cartão, cobrada sobre o valor da compra. $u = 0{,}75$ é a taxa de utilização esperada do limite, fixada no ponto central do intervalo operacional de 70% a 80%: representa a proporção do limite disponível que o cliente efetivamente utiliza em transações. O produto $u \cdot r_{ic} = 0{,}75 \times 0{,}0175 = 0{,}013125$ é, portanto, a receita de interchange esperada por real de limite concedido.
+
+**O termo $PD_i$** representa a perda esperada por unidade de limite concedido. É a probabilidade de inadimplência do cliente $i$ no produto cartão, derivada do `pd_produto`. Em termos econômicos, se um cliente tem $PD_i = 0{,}05$ e recebe um limite de R\$1.000, a perda esperada pela instituição é de R\$50, independentemente de qualquer receita gerada. O modelo trata essa perda como proporcional ao limite concedido, o que é uma simplificação necessária para manter a linearidade.
+
+**O termo $(u \cdot r_{ic} - PD_i)$** é o retorno líquido esperado por real de limite concedido para o cliente $i$. Quando positivo, o cliente contribui para o lucro da carteira; quando negativo, o cliente gera prejuízo líquido. Esse valor varia entre clientes, clientes de baixo risco têm $PD_i$ pequeno, tornando o retorno líquido próximo de $u \cdot r_{ic}$; clientes de alto risco têm $PD_i$ elevado, podendo tornar o retorno líquido negativo.
+
+**O termo $P\_contrato_i$** é a probabilidade de o cliente aceitar a oferta e contratar o cartão, derivada do `score_propensao_contrato`. Ele escala todo o retorno líquido esperado: um cliente com retorno líquido alto mas propensão de contratação baixa contribui pouco para o objetivo, pois é improvável que a receita se materialize. Esse fator é fundamental para que o modelo não desperdice limite em clientes que dificilmente vão contratar o produto.
+
+**O termo $z_i$** é o limite efetivamente concedido ao cliente $i$ (variável de decisão). Ele amplifica todos os efeitos acima: um limite maior aumenta tanto a receita esperada quanto a perda esperada, de forma proporcional.
+
+Em síntese, a função objetivo premia clientes com alta probabilidade de contratar, alto volume de uso esperado e baixo risco de inadimplência, alocando a eles os maiores limites possíveis. Clientes com perfil oposto, baixa propensão de contratação e alto risco, são penalizados naturalmente, podendo ter $x_i = 0$ na solução ótima.
+
