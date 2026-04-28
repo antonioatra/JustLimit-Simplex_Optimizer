@@ -65,3 +65,45 @@ Representa o limite de crédito que foi efetivamente ofertado ao cliente na deci
 **`score_generico_1` e `score_generico_2`**
 São scores de crédito genéricos fornecidos por bureaus de crédito externos, como a Serasa. Diferentemente do `score_interno`, que é treinado especificamente para o produto cartão com dados do próprio banco, os scores genéricos refletem o comportamento de crédito do cliente no mercado de forma ampla, considerando múltiplos produtos e instituições. No contexto deste projeto, esses scores têm uso secundário: podem ser utilizados em análises exploratórias e na definição de restrições segmentadas, mas não entram diretamente na função objetivo, pois o `pd_produto`, derivado do `score_interno`, já captura de forma mais precisa o risco específico do produto cartão.
 
+
+## 3) Definição das variáveis de decisão
+
+O modelo de otimização possui duas variáveis de decisão por cliente $i$, que juntas definem a estratégia de oferta de crédito para cada indivíduo da base.
+
+
+### Variável $L_i$ — Limite de crédito ofertado
+
+$$L_i \in \{200, 250, 300, \ldots, L_{\max,i}\}$$
+
+$L_i$ representa o valor do limite de crédito pré-aprovado a ser ofertado ao cliente $i$, expresso em reais. Esta é a variável contínua do modelo — embora, na prática, seja restrita a valores discretos múltiplos de R\$50, conforme exigência operacional do banco. O limite mínimo é R\$200, abaixo do qual a oferta não é realizada por política interna. O teto máximo $L_{\max,i}$ é parametrizável e varia por perfil de renda do cliente, com valor padrão de R\$25.000.
+
+A escolha de $L_i$ determina diretamente tanto a receita potencial quanto a perda esperada: um limite maior gera mais receita de interchange (pois há mais crédito disponível para uso) mas também aumenta a exposição financeira ao risco de inadimplência. O modelo precisa encontrar, para cada cliente, o valor de $L_i$ que maximiza a contribuição líquida para o objetivo global da carteira.
+
+
+### Variável $x_i$ — Decisão de oferta
+
+$$x_i \in \{0, 1\}$$
+
+$x_i$ é uma variável binária que representa a decisão de ofertar ou não o cartão de crédito ao cliente $i$. Quando $x_i = 1$, o cliente recebe uma oferta com limite $L_i$; quando $x_i = 0$, o cliente não recebe oferta e sua contribuição para o objetivo é nula.
+
+Na prática, o valor de $x_i$ é determinado pelo próprio processo de otimização, não por uma regra pré-definida. O modelo irá naturalmente atribuir $x_i = 1$ a clientes cuja inclusão na carteira aumenta o valor da função objetivo, ou seja, clientes com retorno esperado positivo, e $x_i = 0$ a clientes que reduziriam o valor do objetivo ou que, embora individualmente lucrativos, pressionariam as restrições de inadimplência a ponto de comprometer a seleção de clientes ainda melhores.
+
+
+### Variável auxiliar $z_i$ — Linearização
+
+Como $L_i$ é uma variável contínua e $x_i$ é uma variável binária, o produto $L_i \cdot x_i$ que aparece na função objetivo cria não-linearidade. Para preservar a estrutura de programação linear do modelo, introduz-se a variável auxiliar:
+
+$$z_i = L_i \cdot x_i$$
+
+Com as seguintes restrições de linearização (método big-M):
+
+$$z_i \leq L_{\max,i} \cdot x_i$$
+
+$$z_i \leq L_i$$
+
+$$z_i \geq L_i - L_{\max,i} \cdot (1 - x_i)$$
+
+$$z_i \geq 0$$
+
+O funcionamento dessas restrições é direto: quando $x_i = 0$, a primeira restrição força $z_i \leq 0$ e a quarta garante $z_i \geq 0$, logo $z_i = 0$, nenhum limite é concedido. Quando $x_i = 1$, a primeira e a terceira restrição se tornam $z_i \leq L_i$ e $z_i \geq L_i$, forçando $z_i = L_i$, o limite é exatamente o valor decidido pelo modelo. Dessa forma, $z_i$ captura o limite efetivamente concedido ao cliente $i$, com linearidade garantida.
+
