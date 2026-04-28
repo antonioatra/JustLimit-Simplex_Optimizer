@@ -128,3 +128,17 @@ A função objetivo busca maximizar a soma das contribuições líquidas esperad
 
 Em síntese, a função objetivo premia clientes com alta probabilidade de contratar, alto volume de uso esperado e baixo risco de inadimplência, alocando a eles os maiores limites possíveis. Clientes com perfil oposto, baixa propensão de contratação e alto risco, são penalizados naturalmente, podendo ter $x_i = 0$ na solução ótima.
 
+
+## 5) Objetivo do modelo
+
+O modelo de otimização tem como objetivo determinar, de forma matemática e sistemática, quais clientes correntistas elegíveis devem receber oferta de cartão de crédito e qual deve ser o limite pré-aprovado de cada um. Para isso, os objetivos específicos são:
+
+**Maximizar a receita líquida esperada da carteira**, considerando simultaneamente a probabilidade real de cada cliente contratar o produto, a receita de interchange gerada pelo uso do cartão e a perda esperada por inadimplência, substituindo a atual definição empírica de limites por uma decisão baseada em evidências quantitativas.
+
+**Individualizar a decisão de concessão**, encontrando para cada cliente o limite que otimiza sua contribuição esperada para a carteira, respeitando seu perfil de risco e capacidade financeira, ao invés de aplicar faixas genéricas de limite por segmento, como ocorre em abordagens mais simplificadas.
+
+**Controlar a qualidade da carteira resultante**, garantindo que a inadimplência esperada da nova carteira, tanto em termos de quantidade de clientes inadimplentes quanto de volume financeiro exposto, não supere os níveis históricos da carteira atual, evitando que a maximização de receita ocorra à custa de um deterioramento inaceitável do risco.
+
+**Oferecer flexibilidade operacional ao time de políticas**, permitindo que parâmetros como teto de limite por perfil de renda, multiplicador de alavancagem por faixa de risco e piso de rentabilidade mínima sejam configuráveis antes de cada execução, adaptando o modelo às diferentes estratégias e ciclos de crédito do banco sem necessidade de reformulação matemática.
+
+
