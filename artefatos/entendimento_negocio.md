@@ -70,6 +70,12 @@
 
 &emsp; A análise busca compreender como a solução proposta complementa os processos já existentes, introduzindo uma camada adicional de decisão estruturada, interpretável e baseada em otimização, capaz de apoiar validação, comparação e análise de trade-offs entre risco e retorno. Nesse contexto, a proposta não substitui os modelos atuais, mas atua como mecanismo de apoio à decisão — permitindo simulação de cenários, validação cruzada e análise explícita entre risco e retorno.
 
+<div align="center">
+  <sub>Figura X - Value Proposition Canvas</sub>
+  <img src="../assets/entendimento_negocio/canvas.png" alt="Canvas">
+  <sub>Fonte - Elaborado pelos autores (2026)</sub>
+</div>
+
 ### Perfil do Cliente
 
 #### Tarefas do Cliente
