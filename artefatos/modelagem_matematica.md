@@ -202,10 +202,12 @@ Clientes com `flag_filtro = 1` apresentam restrições de negócio que impedem a
 
 ## 7) Análise crítica do modelo: limitações e sensibilidade
 
-A primeira limitação está nos dados de inadimplência: `over30mob3` só é observada para clientes que receberam crédito sob a política atual, sem contrafactual para os rejeitados, e cobre apenas as três primeiras parcelas. Os baselines $\text{InadFis}_{\text{base}}$ e $\text{InadFin}_{\text{base}}$ herdam esse viés e ancoram a nova carteira à fronteira de risco da política antiga.
+A primeira limitação está nos dados de inadimplência: `over30mob3` só é observada para clientes aprovados pela política atual e cobre apenas as três primeiras parcelas, então $\text{InadFis}_{\text{base}}$ e $\text{InadFin}_{\text{base}}$ herdam esse viés e ancoram a nova carteira à fronteira de risco da política antiga.
 
-A segunda é uma hipótese estrutural da função objetivo: receita e perda são proporcionais a $z_i$, com $u = 0{,}75$ fixo. Como a utilização sobe com o limite ofertado e a inadimplência cresce de forma não linear quando o limite excede a capacidade de pagamento, o modelo superestima o retorno marginal de aumentar $L_i$ próximo do ponto de equilíbrio $u \cdot r_{ic} = PD_i$.
+A segunda aparece no próprio dataset: parte dos clientes elegíveis tem `delta_capacidade_pagamento` negativo (`-125` na linha do exemplo), o que torna a Restrição 5 ($L_i \leq \alpha_i \cdot CP_i$) incompatível com o piso de R\$200 da Restrição 3. Para esses casos, o modelo só permanece factível se eles forem excluídos antes via `flag_filtro`, terceirizando para a pré-filtragem uma decisão que deveria emergir da otimização.
 
-A sensibilidade a $u$ torna o efeito concreto: em $u = 0{,}80$, a receita por real de limite sobe para $0{,}014$ e clientes com $PD_i$ entre $0{,}013125$ e $0{,}014$ passam a integrar a carteira ótima; em $u = 0{,}70$, cai para $0{,}01225$ e clientes com $PD_i$ entre $0{,}01225$ e $0{,}013125$ saem da seleção. A fronteira de aprovação se desloca apenas com a recalibração de $u$, o que recomenda testar cenários otimista e pessimista antes de fechar a política de oferta.
+A terceira é uma hipótese estrutural da função objetivo: receita e perda são proporcionais a $z_i$, com $u = 0{,}75$ fixo. Como a utilização sobe com o limite ofertado e a inadimplência cresce de forma não linear quando o limite excede a capacidade de pagamento, o modelo superestima o retorno marginal de aumentar $L_i$ próximo do ponto de equilíbrio $u \cdot r_{ic} = PD_i$.
+
+A sensibilidade a $u$ torna o efeito concreto: em $u = 0{,}80$, a receita por real de limite sobe para $0{,}014$ e clientes com $PD_i$ entre $0{,}013125$ e $0{,}014$ entram na carteira ótima; em $u = 0{,}70$, cai para $0{,}01225$ e clientes com $PD_i$ entre $0{,}01225$ e $0{,}013125$ saem. A fronteira de aprovação se desloca apenas com a recalibração de $u$, o que recomenda testar cenários otimista e pessimista antes de fechar a política.
 
 
