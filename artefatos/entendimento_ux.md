@@ -77,3 +77,22 @@
 | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------- |
 | **US07** | **Como** cliente correntista elegível, **quero** receber uma oferta de limite proporcional à minha renda e capacidade de pagamento, **para** que o cartão agregue valor ao meu planejamento financeiro sem comprometer meu orçamento. | • Limite ofertado proporcional ao `delta_capacidade_pagamento`.<br>• Multiplicador de alavancagem coerente com o perfil de risco do cliente.<br>• Limite dentro do intervalo permitido (≥ R$200, ≤ R$25.000, múltiplos de R$50).<br>• Oferta utilizando até 70%-80% da capacidade estimada. | **Adequação da Oferta:** % de ofertas dentro da faixa esperada de utilização (70%-80%) sobre a capacidade de pagamento.          |
 | **US08** | **Como** cliente correntista elegível com bom histórico, **quero** que minha oferta reconheça meu perfil de menor risco, **para** que eu receba condições compatíveis com clientes de bom pagamento e não ofertas genéricas.          | • Multiplicador de alavancagem maior para clientes com `score_interno` mais alto.<br>• Diferenciação efetiva entre faixas de score na oferta final.<br>                                                                                                                                     | **Reconhecimento de Perfil:** correlação positiva entre `score_interno` e limite ofertado, com taxa de aceite acima do baseline. |
+
+
+## 3. Jornada do Usuário
+
+&emsp; Um mapa da jornada do usuário é uma representação estruturada que descreve as etapas, experiências, emoções e interações que um indivíduo percorre ao utilizar um sistema ou tomar decisões dentro de um determinado contexto. Essa ferramenta permite compreender a perspectiva do usuário ao longo do processo, evidenciando suas necessidades, dificuldades e oportunidades de melhoria. Dessa forma, a jornada do usuário contribui para o desenvolvimento de soluções mais eficientes, centradas no usuário e alinhadas aos objetivos do negócio.
+
+&emsp; No contexto deste projeto, foi elaborada a jornada do usuário com base na persona Ricardo Almeida, gestor de políticas de crédito do Banco PAN, cuja principal responsabilidade é definir e ajustar estratégias de concessão de crédito, equilibrando risco e retorno. A jornada representa sua rotina de análise, decisão e acompanhamento da carteira de crédito, permitindo identificar pontos de ineficiência e oportunidades de melhoria que podem ser resolvidas por meio da solução proposta.
+
+<div align="center"> 
+
+<sub>Figura X - Jornada do Usuário Ricardo Almeida</sub>
+
+<img src="../assets/entendimento_ux/jornada-usuario.png">
+
+<sup>Fonte: Material produzido pelos autores (2026)</sup>
+
+</div>
+
+&emsp; Com a jornada do usuário definida a partir de cada etapa, é possível identificar que o processo de tomada de decisão no contexto de crédito ainda apresenta limitações relacionadas à fragmentação de dados, à baixa capacidade preditiva e à dependência de análises manuais. Esses fatores impactam diretamente a eficiência e a agilidade das decisões, especialmente considerando o contexto de análise e concessão de crédito, no qual o tempo é um fator crítico e a rapidez na avaliação influencia diretamente a experiência do cliente e os resultados do negócio. A solução proposta atua ao transformar esse cenário em um fluxo mais integrado, automatizado e orientado a dados, permitindo decisões mais ágeis, assertivas e confiáveis. Dessa forma, contribui não apenas para a melhoria da eficiência operacional, mas também para uma concessão de crédito mais precisa, segura e alinhada às necessidades dos clientes.
