@@ -8,7 +8,7 @@
 
 ## 1. Matriz de avaliação de valor - Oceano Azul
 
-&emsp;  A matriz de avaliação de valor é uma ferramenta da estratégia do Oceano Azul, desenvolvida por W. Chan Kim e Renée Mauborgne, utilizada para comparar uma solução com outras alternativas existentes no mercado. Ela permite visualizar quais atributos são mais valorizados pelos usuários e como cada proposta entrega valor em relação a esses aspectos. Em vez de competir apenas aprimorando os mesmos pontos já disputados por todos, a matriz possibilita identificar oportunidades para reduzir, eliminar, elevar ou criar fatores de valor, buscando um posicionamento mais claro e diferenciado.
+&emsp; Segundo W. Chan Kim e Renée Mauborgne, a matriz de avaliação de valor é utilizada para comparar uma solução com outras alternativas existentes no mercado. Ela permite visualizar quais atributos são mais valorizados pelos usuários e como cada proposta entrega valor em relação a esses aspectos. Em vez de competir apenas aprimorando os mesmos pontos já disputados por todos, a matriz possibilita identificar oportunidades para reduzir, eliminar, elevar ou criar fatores de valor, buscando um posicionamento mais claro e diferenciado.
 
 ###### Comparação
 
