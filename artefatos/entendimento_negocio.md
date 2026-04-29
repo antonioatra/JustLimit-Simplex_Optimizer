@@ -41,29 +41,101 @@
 
 ###### Justificativa da avaliação
 
-&emsp; A prática tradicional apresenta baixo desempenho na maioria dos atributos, pois depende de julgamentos subjetivos e não incorpora formalmente múltiplas variáveis ou objetivos de otimização. Como baseline simplificado, evidencia limitações em escalabilidade, consistência e controle de risco.
+&emsp; A avaliação foi realizada atributo a atributo, considerando a capacidade de cada abordagem em resolver o problema de definição de limites de crédito.
 
-&emsp; A abordagem de regras fixas representa uma evolução em termos de padronização, transparência e escalabilidade. No entanto, sua limitação estrutural impede a otimização simultânea de múltiplos fatores, reduzindo sua capacidade de maximizar retorno ajustado ao risco e de capturar nuances individuais dos clientes.
+**Assertividade do limite**  
+- Prática tradicional (2): definição baseada em julgamento não sistemático, sem garantia de adequação consistente ao perfil do cliente.  
+- Regras fixas (3): melhora por padronização, mas limitada por faixas rígidas de score.  
+- Solução proposta (4): otimização permite ajuste mais preciso, condicionado à qualidade dos inputs.
 
-&emsp; A solução proposta apresenta ganhos relevantes em atributos específicos, especialmente controle explícito de risco, personalização, consistência e retorno ajustado ao risco. Seu principal diferencial está na capacidade de explicitar restrições, estruturar o problema de decisão e permitir análise de trade-offs, complementando os modelos existentes no banco. Além disso, viabiliza a comparação direta com a política atual (baseline), permitindo avaliar ganhos incrementais em rentabilidade e controle de inadimplência.
+**Controle de risco**  
+- Prática tradicional (2): ausência de controle explícito da inadimplência.  
+- Regras fixas (3): controle indireto via thresholds de score.  
+- Solução proposta (5): restrições explícitas de inadimplência física e financeira no modelo.
 
-&emsp; A transparência, embora elevada, não é máxima devido à necessidade de interpretação técnica do modelo, posicionando-se entre a simplicidade das regras fixas e a opacidade parcial de modelos não lineares.
+**Personalização**  
+- Prática tradicional (1): baixa escalabilidade e ausência de critério estruturado por cliente.  
+- Regras fixas (3): segmentação por faixas, com baixa granularidade.  
+- Solução proposta (5): definição por cliente ou cluster (mínimo de 100 clusters), considerando múltiplas variáveis.
+
+**Transparência**  
+- Prática tradicional (2): lógica implícita e não documentada.  
+- Regras fixas (4): regras claras e auditáveis.  
+- Solução proposta (4): modelo explicável, porém exige interpretação técnica.
+
+**Escalabilidade**  
+- Prática tradicional (2): limitada por dependência humana.  
+- Regras fixas (4): altamente escalável via automação simples.  
+- Solução proposta (5): escalável com automação e consistência sob múltiplas restrições.
+
+**Retorno ajustado ao risco**  
+- Prática tradicional (1): ausência de função objetivo estruturada.  
+- Regras fixas (2): controle indireto, sem otimização explícita.  
+- Solução proposta (5): maximização do retorno esperado incorporando inadimplência como custo.
+
+**Capacidade de pagamento**  
+- Prática tradicional (2): considerada de forma inconsistente.  
+- Regras fixas (4): incorporada via regras, sem integração completa.  
+- Solução proposta (5): restrição explícita via delta_capacidade_pagamento.
+
+**Consistência da decisão**  
+- Prática tradicional (2): alta variabilidade entre analistas.  
+- Regras fixas (4): decisões padronizadas.  
+- Solução proposta (5): decisões padronizadas e otimizadas globalmente.
 
 ###### Reduzir
 
-&emsp; A solução proposta reduz a dependência de heurísticas simplificadas e regras rígidas presentes em abordagens menos estruturadas, ao mesmo tempo em que melhora a padronização e a consistência das decisões no contexto do Banco PAN. Além disso, reduz o retrabalho analítico ao permitir simulação estruturada de cenários e avaliação quantitativa de políticas de crédito.
+&emsp; A solução reduz limitações observadas nos atributos avaliados:
+
+- Redução da variabilidade entre decisões (Consistência da decisão);  
+- Redução de limites desalinhados ao perfil do cliente (Assertividade do limite e Capacidade de pagamento);  
+- Redução da subutilização do crédito (Retorno ajustado ao risco);  
+- Redução da dificuldade de integração de múltiplas variáveis (Personalização e Controle de risco).  
 
 ###### Eliminar
 
-&emsp; A proposta reduz a dependência de decisões puramente empíricas e mitiga a utilização de critérios inconsistentes presentes em abordagens menos estruturadas. Além disso, reduz a concessão padronizada de limites sem segmentação adequada, ao incorporar múltiplas variáveis relevantes de forma integrada e orientada por dados.
+&emsp; A solução elimina práticas estruturais presentes nas abordagens menos desenvolvidas:
+
+- Eliminação de decisões sem função objetivo explícita (relacionado a Retorno ajustado ao risco);  
+- Eliminação de concessão de crédito sem restrição formal de capacidade de pagamento (Capacidade de pagamento);  
+- Eliminação de decisões não documentadas ou não comparáveis (Transparência e Consistência);  
+- Eliminação da ausência de base quantitativa para validação entre áreas (Consistência e Transparência).  
 
 ###### Aumentar
 
-&emsp; A solução aumenta a assertividade na definição dos limites, o controle da inadimplência e a eficiência da carteira de crédito. Também eleva a capacidade de análise estruturada na tomada de decisão, permitindo melhor adequação entre o limite concedido e o perfil do cliente. No contexto do Banco PAN, contribui para maior governança e consistência, ao possibilitar validação cruzada e análise quantitativa das políticas existentes.
+&emsp; A solução eleva o desempenho em atributos críticos:
+
+- Aumento do controle explícito de risco (Controle de risco);  
+- Aumento da consistência e padronização das decisões (Consistência da decisão);  
+- Aumento da transparência comparativa entre estratégias (Transparência);  
+- Aumento da adequação entre limite e perfil do cliente (Assertividade do limite e Capacidade de pagamento);  
+- Aumento da eficiência da carteira (Retorno ajustado ao risco).  
 
 ###### Criar
 
-&emsp; A proposta cria uma lógica estruturada de otimização matemática para a definição de limites de crédito, permitindo o balanceamento simultâneo entre risco e retorno. Além disso, cria uma camada adicional de validação e comparação com políticas existentes, possibilitando simulação de cenários e avaliação incremental de desempenho da carteira. Também introduz uma abordagem integrada que explicita e estrutura restrições de negócio, metas de inadimplência e capacidade de pagamento dentro de um modelo formal de decisão, fortalecendo a transparência, a governança e a escalabilidade.
+&emsp; A solução introduz novos elementos de valor não presentes nas alternativas:
+
+- Criação de uma função objetivo explícita risco–retorno (Retorno ajustado ao risco);  
+- Criação de uma camada estruturada de validação entre áreas (Transparência e Consistência);  
+- Criação de simulação de cenários como ferramenta decisória (Escalabilidade e Transparência);  
+- Criação de integração formal de múltiplas variáveis em um único modelo (Personalização e Controle de risco);  
+- Criação de comparação direta com baseline operacional (Transparência).  
+
+###### Diferenciação da solução
+
+&emsp; A solução proposta não se limita a melhorar incrementalmente os atributos existentes, mas altera estruturalmente a curva de valor em dimensões críticas.
+
+&emsp; O principal deslocamento ocorre em:
+
+- **Retorno ajustado ao risco (1 → 2 → 5)**: introdução de função objetivo explícita, inexistente nas alternativas;  
+- **Personalização (1 → 3 → 5)**: evolução de decisão genérica para otimização por cliente ou cluster;  
+- **Consistência da decisão (2 → 4 → 5)**: eliminação de variabilidade não controlada e introdução de coerência global via modelo;  
+
+&emsp; Além disso, a solução cria um novo eixo de valor:
+
+- **Comparabilidade e validação estruturada de políticas**, inexistente nas abordagens tradicionais.
+
+&emsp; Dessa forma, a proposta não apenas compete nos mesmos atributos, mas redefine o espaço de decisão ao tornar explícitos os trade-offs entre risco, retorno e volume, criando um posicionamento diferenciado em relação às alternativas analisadas.
 
 ## 2. Matriz de risco
 
