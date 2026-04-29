@@ -41,37 +41,48 @@ A base de dados contém informações de diferentes safras de clientes correntis
 **`pd_produto`**
 Representa a probabilidade de inadimplência do cliente no produto cartão de crédito, derivada do `score_interno`. Na prática bancária, o padrão é trabalhar com probabilidades de default (PD) específicas por produto, pois um mesmo cliente pode ser excelente pagador no crédito consignado, cujas parcelas são descontadas diretamente em folha, e apresentar risco elevado no cartão de crédito, produto sem garantia e de uso discricionário. Por essa razão, o `pd_produto` é a variável mais adequada para representar o risco no contexto deste projeto, sendo utilizado diretamente como parâmetro de perda esperada na função objetivo.
 
-
 **`score_interno`**
-É o score de crédito desenvolvido internamente pelo banco, treinado com dados históricos de clientes que utilizaram o produto cartão. Trata-se do output de um modelo de machine learning cujo objetivo é discriminar a probabilidade de inadimplência no produto, ou seja, é a fonte a partir da qual o `pd_produto` é calibrado. No contexto do modelo de otimização, o `score_interno` não é utilizado diretamente como variável, mas sua importância destaca-se na garantia da qualidade e a especificidade do `pd_produto` para o produto cartão, diferenciando-o dos scores genéricos de mercado disponíveis na base.
-
+É o score de crédito desenvolvido internamente pelo banco, treinado com dados históricos de clientes que utilizaram o produto cartão. Trata-se do output de um modelo de machine learning cujo objetivo é discriminar a probabilidade de inadimplência no produto, ou seja, é a fonte a partir da qual o `pd_produto` é calibrado. No contexto do modelo de otimização, o `score_interno` não é utilizado diretamente como variável, mas sua importância é fundamental, é ele que garante a qualidade e a especificidade do `pd_produto` para o produto cartão, diferenciando-o dos scores genéricos de mercado disponíveis na base.
+ 
+Vale notar que o `score_interno` está expresso em escala ordinal de centenas e não representa diretamente uma probabilidade. A conversão para `pd_produto` no intervalo $[0, 1]$ já é realizada pelo banco via calibração isotônica, que ajusta uma função monótona sobre as taxas de inadimplência observadas por faixa de score. Essa etapa de calibração é prévia à otimização e seu resultado é o campo `pd_produto`, que já entra no modelo como probabilidade calibrada.
+ 
 
 **`score_propensao_contrato`**
-Representa a probabilidade de o cliente aceitar e contratar o produto cartão de crédito caso receba uma oferta. Trata-se de um score interno desenvolvido pelo banco para estimar a conversão de ofertas em contratos efetivos. Sua inclusão na função objetivo é fundamental para tornar o modelo economicamente realista: sem essa variável, o modelo assumiria que todo cliente ofertado necessariamente contrataria o produto, superestimando o retorno esperado. Na prática, a receita esperada de um cliente só se materializa se ele de fato contratar o cartão, de modo que o retorno de cada cliente deve ser ponderado pela sua probabilidade real de conversão.
-
+Representa a propensão do cliente a aceitar e contratar o produto cartão de crédito caso receba uma oferta. Trata-se de um score interno desenvolvido pelo banco para estimar a conversão de ofertas em contratos efetivos. Sua inclusão na função objetivo é fundamental para tornar o modelo economicamente realista, sem essa variável, o modelo assumiria que todo cliente ofertado necessariamente contrataria o produto, superestimando o retorno esperado. Na prática, a receita esperada de um cliente só se materializa se ele de fato contratar o cartão, de modo que o retorno de cada cliente deve ser ponderado pela sua probabilidade real de conversão.
+ 
+Por estar expresso em escala ordinal de centenas o `score_propensao_contrato` não representa diretamente uma probabilidade e precisa ser convertido para o intervalo $[0, 1]$ antes de entrar no modelo como parâmetro $P\_contrato_i$. A abordagem adotada é a calibração isotônica: ajusta-se uma função monótona não-decrescente sobre as taxas de contratação históricas observadas por faixa de score, mapeando cada valor de score para a probabilidade de contratação correspondente naquela faixa. Essa abordagem preserva a ordenação original do score, clientes com score maior continuam tendo maior probabilidade de contratar, e produz probabilidades realistas ancoradas nos dados históricos, sem assumir nenhuma forma funcional paramétrica para a relação entre score e probabilidade.
+ 
 
 **`delta_capacidade_pagamento`**
 É uma estimativa interna da capacidade de pagamento líquida do cliente, calculada como a capacidade de pagamento bruta deduzindo os saldos de dívidas ainda abertas em um horizonte de 30 dias. Diferentemente da capacidade de pagamento bruta, que considera apenas a renda disponível, o `delta_capacidade_pagamento` reflete o quanto o cliente efetivamente ainda suporta de novo endividamento no momento da oferta. Essa variável não entra na função objetivo, mas é utilizada como parâmetro nas restrições de alavancagem do modelo, garantindo que o limite sugerido seja compatível com a real capacidade financeira do cliente naquele momento.
+ 
+Um ponto relevante observado na base é a presença de valores negativos para essa variável, o que indica que o cliente já está comprometido além da sua capacidade de pagamento no horizonte de 30 dias, suas dívidas abertas superam a capacidade bruta disponível. Para esses clientes, a restrição de alavancagem $L_i \leq \alpha_i \cdot CP_i$ se tornaria infactível para qualquer valor de limite, já que o lado direito seria negativo enquanto o limite mínimo é R\$200. O tratamento adotado é a exclusão desses clientes na etapa de pré-filtragem, antes da execução do modelo, pela mesma lógica aplicada ao `flag_filtro`, a oferta de novo crédito a um cliente em estresse financeiro de curto prazo agravaria o risco sem perspectiva de retorno, sendo economicamente incoerente independentemente do score de crédito.
 
 
+ 
 **`flag_filtro`**
 É um indicador binário que sinaliza clientes com restrição de negócio para concessão de crédito, por exemplo, clientes em situação de inadimplência em outros produtos do banco, clientes em processo de renegociação de dívidas ou clientes que não atendem a critérios regulatórios mínimos. Clientes com `flag_filtro = 1` são excluídos da base antes da execução do modelo de otimização, pois a concessão de crédito para esses clientes é vedada por política interna independentemente do retorno esperado. Essa pré-filtragem não faz parte do problema de otimização em si, mas é uma etapa necessária para garantir que o modelo opere apenas sobre a população elegível.
-
-
+ 
+ 
 **`over30mob3`**
 Indica se o cliente registrou atraso superior a 30 dias nas três primeiras parcelas após a contratação do cartão, sendo uma variável binária (1 = inadimpliu, 0 = não inadimpliu). Essa variável não é utilizada diretamente na otimização, mas desempenha papel fundamental na calibração das restrições de controle de inadimplência: a partir dela, calculam-se os baselines históricos de inadimplência física e financeira da carteira atual, que servem como limites máximos que a nova carteira otimizada não pode ultrapassar. Por representar um evento passado observado, seu uso é livre de qualquer risco de vazamento de dados.
+ 
 
-
+ 
 **`renda_estimada` e `fx_idade`**
-São estimativas internas de renda e faixa etária dos clientes, respectivamente. No modelo de otimização, essas variáveis têm dois usos complementares. O primeiro é a definição do teto máximo de limite por perfil de renda (`L_max,i`): clientes de renda mais elevada podem receber tetos maiores, enquanto clientes de renda mais baixa têm tetos mais conservadores. O segundo uso é a segmentação em clusters para ganho de eficiência computacional, junto ao score interno, renda estimada e faixa etária são as principais dimensões de agrupamento dos clientes em perfis homogêneos.
+São estimativas internas de renda e faixa etária dos clientes, respectivamente. No modelo de otimização, essas variáveis têm dois usos complementares. O primeiro é a definição do teto máximo de limite por perfil de renda (`L_max,i`), clientes de renda mais elevada podem receber tetos maiores, enquanto clientes de renda mais baixa têm tetos mais conservadores. O segundo uso é a segmentação em clusters para ganho de eficiência computacional, junto ao score interno, renda estimada e faixa etária são as principais dimensões de agrupamento dos clientes em perfis homogêneos.
+ 
 
-
+ 
 **`limite_ofertado`**
 Representa o limite de crédito que foi efetivamente ofertado ao cliente na decisão de políticas anterior à execução do modelo. Essa variável não é utilizada como insumo do modelo de otimização, fazê-lo configuraria uma forma de vazamento de dados, pois o limite anterior pode ter sido definido com base em informações não disponíveis no momento da nova decisão. Contudo, ela é fundamental para a etapa de avaliação dos resultados, a comparação entre o limite sugerido pelo modelo e o `limite_ofertado` histórico é o principal critério de validação utilizado pelos líderes executivos do time de Data Science do banco para avaliar a qualidade da solução proposta.
+ 
 
-
+ 
 **`score_generico_1` e `score_generico_2`**
-São scores de crédito genéricos fornecidos por bureaus de crédito externos, como a Serasa. Diferentemente do `score_interno`, que é treinado especificamente para o produto cartão com dados do próprio banco, os scores genéricos refletem o comportamento de crédito do cliente no mercado de forma ampla, considerando múltiplos produtos e instituições. No contexto deste projeto, esses scores têm uso secundário: podem ser utilizados em análises exploratórias e na definição de restrições segmentadas, mas não entram diretamente na função objetivo, pois o `pd_produto`, derivado do `score_interno`, já captura de forma mais precisa o risco específico do produto cartão.
+São scores de crédito genéricos fornecidos por bureaus de crédito externos, como a Serasa. Diferentemente do `score_interno`, que é treinado especificamente para o produto cartão com dados do próprio banco, os scores genéricos refletem o comportamento de crédito do cliente no mercado de forma ampla, considerando múltiplos produtos e instituições. No contexto deste projeto, esses scores têm uso secundário, podem ser utilizados em análises exploratórias e na definição de restrições segmentadas, mas não entram diretamente na função objetivo, pois o `pd_produto` — derivado do `score_interno`, já captura de forma mais precisa o risco específico do produto cartão.
+ 
+Assim como os demais scores da base, `score_generico_1` e `score_generico_2` estão expressos em escala ordinal de centenas e não representam probabilidades diretamente. Caso sejam utilizados em análises auxiliares que exijam comparabilidade com outras variáveis do modelo, devem ser normalizados previamente, recomenda-se a calibração isotônica sobre a taxa de inadimplência observada por faixa de score, que preserva a ordenação e produz valores interpretáveis como probabilidades sem assumir nenhuma forma funcional paramétrica.
 
 
 ## 3) Definição das variáveis de decisão
@@ -141,13 +152,13 @@ Em síntese, a função objetivo premia clientes com alta probabilidade de contr
 
 O modelo de otimização tem como objetivo determinar, de forma matemática e sistemática, quais clientes correntistas elegíveis devem receber oferta de cartão de crédito e qual deve ser o limite pré-aprovado de cada um. Para isso, os objetivos específicos são:
 
-**Maximizar a receita líquida esperada da carteira**, considerando simultaneamente a probabilidade real de cada cliente contratar o produto, a receita de interchange gerada pelo uso do cartão e a perda esperada por inadimplência, substituindo a atual definição empírica de limites por uma decisão baseada em evidências quantitativas.
+**Maximizar a receita líquida esperada da carteira**, considerando simultaneamente a probabilidade real de cada cliente contratar o produto, a receita de interchange gerada pelo uso do cartão e a perda esperada por inadimplência.
 
 **Individualizar a decisão de concessão**, encontrando para cada cliente o limite que otimiza sua contribuição esperada para a carteira, respeitando seu perfil de risco e capacidade financeira, ao invés de aplicar faixas genéricas de limite por segmento, como ocorre em abordagens mais simplificadas.
 
 **Controlar a qualidade da carteira resultante**, garantindo que a inadimplência esperada da nova carteira, tanto em termos de quantidade de clientes inadimplentes quanto de volume financeiro exposto, não supere os níveis históricos da carteira atual, evitando que a maximização de receita ocorra à custa de um deterioramento inaceitável do risco.
 
-**Oferecer flexibilidade operacional ao time de políticas**, permitindo que parâmetros como teto de limite por perfil de renda, multiplicador de alavancagem por faixa de risco e piso de rentabilidade mínima sejam configuráveis antes de cada execução, adaptando o modelo às diferentes estratégias e ciclos de crédito do banco sem necessidade de reformulação matemática.
+**Oferecer flexibilidade operacional ao time de políticas**, permitindo que parâmetros como teto de limite por perfil de renda e multiplicador de alavancagem por faixa de risco sejam configuráveis antes de cada execução, adaptando o modelo às diferentes estratégias e ciclos de crédito do banco sem necessidade de reformulação matemática.
 
 
 
@@ -155,7 +166,7 @@ O modelo de otimização tem como objetivo determinar, de forma matemática e si
 
 ### Restrição 1 — Controle de inadimplência física da carteira
 
-$$\frac{\sum_{i} PD_i \cdot x_i}{\sum_{i} x_i} \leq \text{InadFis}_{\text{base}}$$
+$$\sum_{i} PD_i \cdot x_i \leq \text{InadFis}_{\text{base}} \cdot \sum_{i} x_i$$
 
 A inadimplência física mede a proporção média de clientes inadimplentes na carteira, em outras palavras, de cada 100 clientes que receberem oferta e contratarem, quantos têm probabilidade de não pagar. O baseline $\text{InadFis}_{\text{base}}$ é calculado a partir dos dados históricos da base: $\text{over30mob3} / n_{\text{concedidos}}$, ou seja, o número de clientes que atrasaram mais de 30 dias nas três primeiras parcelas dividido pelo total de clientes que contrataram o produto.
 
@@ -164,7 +175,7 @@ Esta restrição impacta diretamente a solução ótima porque impede que o mode
 
 ### Restrição 2 — Controle de inadimplência financeira da carteira
 
-$$\frac{\sum_{i} PD_i \cdot z_i}{\sum_{i} z_i} \leq \text{InadFin}_{\text{base}}$$
+$$\sum_{i} PD_i \cdot z_i \leq \text{InadFin}_{\text{base}} \cdot \sum_{i} z_i$$
 
 A inadimplência financeira mede a proporção do volume total de crédito concedido que está exposta ao risco de inadimplência, ponderando a probabilidade de default de cada cliente pelo limite que ele recebeu. O baseline $\text{InadFin}_{\text{base}}$ é calculado como $\sum(\text{over30mob3} \times L_{\text{concedido}}) / \sum(L_{\text{concedido}})$, a média ponderada pelo limite dos clientes que inadimpliram na carteira atual.
 
@@ -182,21 +193,23 @@ O piso de R\$200 é uma restrição de política interna do banco: ofertas abaix
 
 $$L_i = 50 \cdot k_i, \quad k_i \in \mathbb{Z}, \quad 4 \leq k_i \leq 500$$
 
-O banco opera com limites expressos em múltiplos de R\$50 por razões operacionais, valores como R\$1.350 ou R\$2.275 criam complexidade desnecessária tanto na comunicação quanto nos sistemas internos. Esta restrição garante que todos os limites sugeridos pelo modelo sejam valores redondos e operacionalmente padronizados. Na prática, o modelo pode ser resolvido com $L_i$ contínuo e o resultado arredondado para o múltiplo de R\$50 mais próximo que respeite todas as demais restrições, o que preserva a linearidade sem perda significativa de qualidade da solução.
+O banco opera com limites expressos em múltiplos de R\$50 por razões operacionais, valores como R\$1.350 ou R\$2.275 criam complexidade desnecessária tanto na comunicação quanto nos sistemas internos. Esta restrição garante que todos os limites sugeridos pelo modelo sejam valores redondos e operacionalmente padronizados. Na prática, o modelo pode ser resolvido com $L_i$ contínuo e o resultado arredondado para o múltiplo de R\$50 imediatamente inferior, garantindo que todas as demais restrições, em especial o teto de limite por perfil de renda e a restrição de alavancagem, sejam respeitadas. A perda em relação ao ótimo contínuo é de no máximo R\$50 por cliente, o que é marginal e aceitável para os fins do modelo.
 
 
 ### Restrição 5 — Alavancagem dinâmica por perfil de risco
-
+ 
 $$L_i \leq \alpha_i \cdot CP_i$$
-
-Onde $CP_i$ é o `delta_capacidade_pagamento` do cliente $i$ e $\alpha_i$ é um multiplicador configurável que varia inversamente com o risco do cliente. Esta restrição garante que o limite concedido seja compatível com a capacidade real de pagamento do cliente, evitando superendividamento. O multiplicador $\alpha_i$ é dinâmico e reflete um princípio fundamental da política de crédito do banco: clientes de menor risco (PD baixo) podem receber limites maiores em relação à sua capacidade de pagamento, pois a probabilidade de uso irresponsável é menor, enquanto clientes de maior risco (PD alto) têm seu limite mais restrito em relação à mesma capacidade. Isso significa que dois clientes com a mesma capacidade de pagamento podem receber limites diferentes dependendo de seus respectivos perfis de risco, o que é economicamente correto e desejável.
-
+ 
+Onde $CP_i$ é o `delta_capacidade_pagamento` do cliente $i$ e $\alpha_i$ é um multiplicador configurável que varia inversamente com o risco do cliente. Esta restrição garante que o limite concedido seja compatível com a capacidade real de pagamento do cliente, evitando superendividamento. O multiplicador $\alpha_i$ é dinâmico e reflete um princípio fundamental da política de crédito do banco, clientes de menor risco (PD baixo) podem receber limites maiores em relação à sua capacidade de pagamento, pois a probabilidade de uso irresponsável é menor, enquanto clientes de maior risco (PD alto) têm seu limite mais restrito em relação à mesma capacidade. Isso significa que dois clientes com a mesma capacidade de pagamento podem receber limites diferentes dependendo de seus respectivos perfis de risco.
+ 
+Esta restrição pressupõe que $CP_i > 0$. Clientes com `delta_capacidade_pagamento` $\leq 0$ tornam o lado direito da inequação negativo, criando uma infactibilidade direta com o piso de R\$200 estabelecido na Restrição 3. Por essa razão, tais clientes são excluídos na etapa de pré-filtragem, antes da execução do modelo, sua presença na otimização inviabilizaria qualquer solução factível para esses indivíduos.
 
 ### Restrição 6 — Pré-filtragem por flag de restrição de negócio
 
 $$x_i = 0 \quad \forall\ i\ \text{tal que}\ \text{flag\_filtro}_i = 1$$
 
 Clientes com `flag_filtro = 1` apresentam restrições de negócio que impedem a concessão de crédito independentemente de qualquer análise de risco ou rentabilidade, por exemplo, clientes inadimplentes em outros produtos do banco, clientes em processos de renegociação ou clientes que não atendem a critérios regulatórios mínimos. Esses clientes são excluídos da base antes da execução do modelo, o que equivale a forçar $x_i = 0$ para eles. Embora tecnicamente simples, esta restrição tem impacto relevante na solução ao reduzir a população elegível, concentrando a otimização nos clientes para os quais a oferta é de fato viável, e garantindo que o modelo opere em conformidade com as políticas internas e regulatórias do banco.
+
 
 
 
