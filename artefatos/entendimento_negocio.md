@@ -70,25 +70,9 @@
 
 &emsp; A análise busca compreender como a solução proposta complementa os processos já existentes, introduzindo uma camada adicional de decisão estruturada, interpretável e baseada em otimização, capaz de apoiar validação, comparação e análise de trade-offs entre risco e retorno. Nesse contexto, a proposta não substitui os modelos atuais, mas atua como mecanismo de apoio à decisão — permitindo simulação de cenários, validação cruzada e análise explícita entre risco e retorno.
 
-<br>
-
-<p align="center">
-   <b>Figura 3 -</b> Value Proposition Canvas
-</p>
-<p align="center">
-   <img src="../assets/entendimento_negocio/canvas.png" alt="Value Proposition Canvas" border="0">
-</p>
-<p align="center">
-   Fonte: Elaborado pelos próprios alunos (2026)
-</p>
-
-<br>
-
 ### Perfil do Cliente
 
 #### Tarefas do Cliente
-
-&emsp; As tarefas podem ser organizadas em três dimensões:
 
 **Tarefas Operacionais:**
 
@@ -131,8 +115,6 @@
 - Perda de receita por subalocação de limites;  
 - Aumento da inadimplência por decisões não otimizadas.  
 
-&emsp; Pequenas ineficiências acumuladas em alto volume de decisões geram impacto relevante sobre risco e rentabilidade.
-
 
 #### Ganhos
 
@@ -160,10 +142,10 @@
 - Comparação direta com baseline;  
 
 **Critérios de sucesso:**
+
 - Testes de sanidade conceitual;  
 - Respeito às restrições de risco e capacidade;  
 - Comparação objetiva com baseline.  
-
 
 
 ### Proposta de Valor
@@ -184,51 +166,85 @@
   - visualização risco vs retorno;  
 
 - Integração com dados de:  
-  - score_interno (probabilidade de inadimplência);  
-  - scores de bureau (segmentação e análise exploratória);  
-  - delta_capacidade_pagamento (capacidade líquida real);  
-  - score_propensao_contrato (conversão esperada);  
+  - score_interno;  
+  - scores de bureau;  
+  - delta_capacidade_pagamento;  
+  - score_propensao_contrato;  
 
 - Limites máximos dinâmicos por perfil;  
-- Output explicável e comparável com baseline.  
 
-&emsp; A solução atua como camada estruturada de apoio à decisão, sem substituir os modelos existentes.
+- Output explicável, permitindo interpretação econômica da decisão por meio de:  
+  - decomposição da função objetivo (risco vs retorno);  
+  - análise de sensibilidade;  
+  - preços sombra (shadow prices) das restrições;  
+  - comparação direta com baseline operacional.  
 
 
 #### Aliviadores de Dores
 
-- Integração de múltiplas variáveis em uma única decisão;  
-- Balanceamento simultâneo entre risco, retorno e volume;  
+- Integração estruturada de múltiplas variáveis em uma única decisão;  
+- Balanceamento explícito entre risco, retorno e volume;  
 - Limites alinhados à capacidade líquida real;  
-- Incorporação explícita da propensão de contratação;  
+- Incorporação da propensão de contratação na decisão;  
 - Redução da subutilização do crédito;  
-- Padronização e redução de variabilidade;  
+- Padronização da tomada de decisão;  
 - Base quantitativa para validação entre áreas;  
 - Comparação objetiva entre estratégias;  
 - Possibilidade de não concessão como decisão ótima;  
-- Redução de decisões subótimas recorrentes.  
+- Redução sistemática de decisões subótimas recorrentes.  
 
 
 #### Criadores de Ganho
 
-- Otimização da alocação de crédito;  
-- Aumento da rentabilidade ajustada ao risco;  
-- Alavancagem dinâmica por perfil (baixo risco → maior exposição; alto risco → restrição);  
-- Melhoria da eficiência da carteira;  
-- Simulação de cenários;  
-- Criação de baseline comparativo estruturado;  
-- Maior previsibilidade dos resultados;  
-- Escalabilidade da decisão.  
+- Otimização explícita da fronteira risco-retorno da carteira;  
+- Ajuste dinâmico de alavancagem por perfil de risco (maior exposição para baixo risco e restrição para alto risco);  
+- Melhoria da eficiência marginal da carteira por cluster de risco;  
+- Redução do capital alocado ineficientemente;  
+- Aprendizado estruturado de política via simulação de cenários;  
+- Calibração mais precisa de parâmetros de concessão;  
+- Maior previsibilidade da performance da carteira;  
+- Suporte quantitativo à revisão periódica de políticas;  
+- Aumento da robustez na tomada de decisão sob múltiplas restrições.  
 
+
+### Mapeamento: Dor → Aliviador → Ganho
+
+- **Dificuldade em equilibrar risco, retorno e volume**  
+  → Otimização com função objetivo multi-critério  
+  → Melhor balanceamento quantitativo da carteira  
+
+- **Variabilidade entre decisões**  
+  → Padronização via modelo  
+  → Maior consistência operacional e auditabilidade  
+
+- **Dificuldade em integrar múltiplas variáveis**  
+  → Motor unificado de decisão  
+  → Melhor qualidade e robustez das decisões  
+
+- **Subutilização do crédito**  
+  → Otimização da alocação  
+  → Aumento da eficiência e receita da carteira  
+
+- **Limites desalinhados à capacidade**  
+  → Uso de delta_capacidade_pagamento  
+  → Redução de inadimplência e melhor adequação ao cliente  
+
+- **Falta de transparência comparativa**  
+  → Output explicável + baseline  
+  → Melhor governança e validação entre áreas  
+
+- **Decisões sem base quantitativa estruturada**  
+  → Modelo formal de otimização  
+  → Tomada de decisão orientada por evidência  
 
 
 ### Contribuição Direta da Solução
 
-- Redução de riscos (inadimplência e exposição);  
-- Facilitação da decisão (recomendações objetivas e comparáveis);  
-- Melhoria operacional (definição e validação estruturada);  
-- Melhoria gerencial (controle e rastreabilidade).  
-
+- Redução de inadimplência e exposição ao risco;  
+- Recomendações objetivas e comparáveis;  
+- Estruturação do processo de definição de limites;  
+- Aumento da rastreabilidade e governança;  
+- Suporte quantitativo à decisão estratégica.  
 
 
 ### Impactos Organizacionais
@@ -249,12 +265,13 @@
 - Fortalecimento da estratégia digital.  
 
 
-
 ### Síntese do Encaixe
 
-&emsp; O encaixe ocorre na medida em que a solução estrutura a definição de limites de crédito em um ambiente com múltiplas variáveis e restrições.  
+&emsp; O encaixe ocorre na medida em que a solução estrutura a definição de limites de crédito em um ambiente com múltiplas variáveis e restrições.
 
-&emsp; Ao integrar score_interno, delta_capacidade_pagamento e score_propensao_contrato em um modelo de otimização, a solução transforma o processo em uma decisão comparável, simulável e validável. Com isso, reduz ineficiências, melhora a alocação de crédito e aumenta a consistência e transparência — complementando, e não substituindo, os modelos existentes.
+&emsp; Ao integrar score_interno, delta_capacidade_pagamento e score_propensao_contrato em um modelo de otimização com função objetivo multi-critério, a solução permite ajustar dinamicamente a alavancagem por perfil de risco, tornando explícito o trade-off entre retorno, risco e volume.
+
+&emsp; Com isso, o processo passa a ser comparável, simulável e validável, reduzindo ineficiências, melhorando a alocação de crédito e aumentando a consistência e transparência — complementando, e não substituindo, os modelos existentes.
 
 ## 4. Análise Financeiro do Projeto
 ... ESCREVER AQUI...
