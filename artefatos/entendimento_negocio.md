@@ -65,9 +65,222 @@
 | 5 | Maior escalabilidade do processo de aprovação | Capacidade de operar em maior volume com eficiência | 5 | 3 | Alto | Soluções automatizadas e analíticas favorecem decisões rápidas e replicáveis em larga escala |
 
 ## 3. Canvas da Proposta de Valor
-... ESCREVER AQUI...
+
+&emsp; O Value Proposition Canvas é uma ferramenta estratégica que permite estruturar o alinhamento entre as necessidades do cliente e a proposta de valor da solução (OSTERWALDER; PIGNEUR; SMITH, 2014). No contexto deste projeto, o cliente analisado não é o Banco Pan de forma genérica, mas os usuários internos diretamente responsáveis pela definição e validação da política de crédito — especificamente os times de Políticas de Crédito, Data Science e Estratégia. Embora o correntista seja o cliente final impactado, a análise foca no usuário direto da solução, que opera, valida e ajusta as decisões de concessão.
+
+&emsp; A análise busca compreender como a solução proposta complementa os processos já existentes, introduzindo uma camada adicional de decisão estruturada, interpretável e baseada em otimização, capaz de apoiar validação, comparação e análise de trade-offs entre risco e retorno. Nesse contexto, a proposta não substitui os modelos atuais, mas atua como mecanismo de apoio à decisão — permitindo simulação de cenários, validação cruzada e análise explícita entre risco e retorno.
+
+<div align="center">
+  <sub>Figura X - Value Proposition Canvas</sub>
+  <img src="../assets/entendimento_negocio/canvas.png" alt="Canvas">
+  <sub>Fonte - Elaborado pelos autores (2026)</sub>
+</div>
+
+### Perfil do Cliente
+
+#### Tarefas do Cliente
+
+**Tarefas Operacionais:**
+
+- Definir limites pré-aprovados de crédito por cliente;  
+- Avaliar risco de inadimplência a partir de score_interno e scores de bureau;  
+- Analisar capacidade de pagamento líquida (delta_capacidade_pagamento), deduzindo saldos a vencer em 30 dias;  
+- Aplicar regras de elegibilidade (flag_filtros);  
+- Validar decisões de concessão (double check entre Políticas de Crédito e Data Science);  
+- Monitorar indicadores de inadimplência física e financeira;  
+- Acompanhar métricas de utilização do crédito (target de 70–80%).  
+
+**Tarefas Táticas:**
+
+- Balancear risco e retorno da carteira;  
+- Definir regras de alavancagem por perfil de cliente;  
+- Ajustar parâmetros de concessão (ex: teto de limite até R$ 25.000);  
+- Controlar volume de crédito ofertado;  
+- Maximizar conversão (score_propensao_contrato);  
+- Garantir aderência às políticas internas.  
+
+**Tarefas Estratégicas:**
+
+- Maximizar rentabilidade da carteira (interchange ~1,75%);  
+- Controlar inadimplência em níveis aceitáveis;  
+- Expandir crédito com responsabilidade;  
+- Garantir consistência e escalabilidade da política de crédito;  
+- Sustentar governança e rastreabilidade das decisões.  
+
+
+#### Dores
+
+- Dificuldade em equilibrar simultaneamente risco, retorno e volume de crédito;  
+- Limites desalinhados com a capacidade de pagamento;  
+- Oferta para clientes com baixa propensão de contratação;  
+- Subutilização do crédito concedido;  
+- Dificuldade em integrar simultaneamente múltiplas variáveis (PD, capacidade, propensão, regras);  
+- Variabilidade entre decisões e analistas;  
+- Ausência de base quantitativa estruturada para suportar validações entre áreas;  
+- Baixa transparência comparativa entre estratégias de concessão;  
+- Perda de receita por subalocação de limites;  
+- Aumento da inadimplência por decisões não otimizadas.  
+
+
+#### Ganhos
+
+- Redução do tempo de análise;  
+- Maior consistência entre decisões;  
+- Melhor alinhamento limite–capacidade;  
+- Melhor balanceamento risco-retorno;  
+- Aumento da eficiência na alocação de crédito;  
+- Transparência na comparação de estratégias;  
+- Capacidade de simulação de cenários;  
+- Base estruturada para melhoria contínua.  
+
+**Ganhos Mensuráveis:**
+
+- Redução da inadimplência:  
+  - Física: over30mob3 / concedidos;  
+  - Financeira: média ponderada por limite;  
+
+- Receita esperada:  
+  Receita ≈ 0,75 × 0,0175 × Limite  
+
+- Aumento da utilização (70–80%);  
+- Aumento da conversão;  
+- Redução da variabilidade decisória;  
+- Comparação direta com baseline;  
+
+**Critérios de sucesso:**
+
+- Testes de sanidade conceitual;  
+- Respeito às restrições de risco e capacidade;  
+- Comparação objetiva com baseline.  
+
+
+### Proposta de Valor
+
+#### Produtos e Serviços
+
+- Modelo de otimização linear para definição de limites;  
+
+- Motor de decisão que:  
+  - seleciona clientes elegíveis (com possibilidade de não concessão);  
+  - define limites ótimos por cliente ou cluster;  
+  - opera com segmentação mínima de 100 clusters;  
+  - respeita múltiplas restrições simultaneamente;  
+
+- Interface (dashboard) com:  
+  - simulação de cenários;  
+  - ajuste de parâmetros;  
+  - visualização risco vs retorno;  
+
+- Integração com dados de:  
+  - score_interno;  
+  - scores de bureau;  
+  - delta_capacidade_pagamento;  
+  - score_propensao_contrato;  
+
+- Limites máximos dinâmicos por perfil;  
+
+- Output explicável, permitindo interpretação econômica da decisão por meio de:  
+  - decomposição da função objetivo (risco vs retorno);  
+  - análise de sensibilidade;  
+  - preços sombra (shadow prices) das restrições;  
+  - comparação direta com baseline operacional.  
+
+
+#### Aliviadores de Dores
+
+- Integração estruturada de múltiplas variáveis em uma única decisão;  
+- Balanceamento explícito entre risco, retorno e volume;  
+- Limites alinhados à capacidade líquida real;  
+- Incorporação da propensão de contratação na decisão;  
+- Redução da subutilização do crédito;  
+- Padronização da tomada de decisão;  
+- Base quantitativa para validação entre áreas;  
+- Comparação objetiva entre estratégias;  
+- Possibilidade de não concessão como decisão ótima;  
+- Redução sistemática de decisões subótimas recorrentes.  
+
+
+#### Criadores de Ganho
+
+- Otimização explícita da fronteira risco-retorno da carteira;  
+- Ajuste dinâmico de alavancagem por perfil de risco (maior exposição para baixo risco e restrição para alto risco);  
+- Melhoria da eficiência marginal da carteira por cluster de risco;  
+- Redução do capital alocado ineficientemente;  
+- Aprendizado estruturado de política via simulação de cenários;  
+- Calibração mais precisa de parâmetros de concessão;  
+- Maior previsibilidade da performance da carteira;  
+- Suporte quantitativo à revisão periódica de políticas;  
+- Aumento da robustez na tomada de decisão sob múltiplas restrições.  
+
+
+### Mapeamento: Dor → Aliviador → Ganho
+
+- **Dificuldade em equilibrar risco, retorno e volume**  
+  → Otimização com função objetivo multi-critério  
+  → Melhor balanceamento quantitativo da carteira  
+
+- **Variabilidade entre decisões**  
+  → Padronização via modelo  
+  → Maior consistência operacional e auditabilidade  
+
+- **Dificuldade em integrar múltiplas variáveis**  
+  → Motor unificado de decisão  
+  → Melhor qualidade e robustez das decisões  
+
+- **Subutilização do crédito**  
+  → Otimização da alocação  
+  → Aumento da eficiência e receita da carteira  
+
+- **Limites desalinhados à capacidade**  
+  → Uso de delta_capacidade_pagamento  
+  → Redução de inadimplência e melhor adequação ao cliente  
+
+- **Falta de transparência comparativa**  
+  → Output explicável + baseline  
+  → Melhor governança e validação entre áreas  
+
+- **Decisões sem base quantitativa estruturada**  
+  → Modelo formal de otimização  
+  → Tomada de decisão orientada por evidência  
+
+
+### Contribuição Direta da Solução
+
+- Redução de inadimplência e exposição ao risco;  
+- Recomendações objetivas e comparáveis;  
+- Estruturação do processo de definição de limites;  
+- Aumento da rastreabilidade e governança;  
+- Suporte quantitativo à decisão estratégica.  
+
+
+### Impactos Organizacionais
+
+**Dimensões Internas**
+
+- Eficiência operacional;  
+- Padronização;  
+- Redução de variabilidade;  
+- Governança e rastreabilidade;  
+- Capacidade analítica.  
+
+**Dimensões Externas**
+
+- Crédito mais responsável;  
+- Redução de superendividamento;  
+- Melhor experiência do cliente;  
+- Fortalecimento da estratégia digital.  
+
+
+### Síntese do Encaixe
+
+&emsp; O encaixe ocorre na medida em que a solução estrutura a definição de limites de crédito em um ambiente com múltiplas variáveis e restrições.
+
+&emsp; Ao integrar score_interno, delta_capacidade_pagamento e score_propensao_contrato em um modelo de otimização com função objetivo multi-critério, a solução permite ajustar dinamicamente a alavancagem por perfil de risco, tornando explícito o trade-off entre retorno, risco e volume.
+
+&emsp; Com isso, o processo passa a ser comparável, simulável e validável, reduzindo ineficiências, melhorando a alocação de crédito e aumentando a consistência e transparência — complementando, e não substituindo, os modelos existentes.
 
 ## 4. Análise Financeiro do Projeto
 ... ESCREVER AQUI...
 
 ## 5. Referências
+OSTERWALDER, Alexander; PIGNEUR, Yves; SMITH, Alan. Value Proposition Design: How to Create Products and Services Customers Want. Hoboken: Wiley, 2014.
