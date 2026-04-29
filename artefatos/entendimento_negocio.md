@@ -125,3 +125,5 @@
 ... ESCREVER AQUI...
 
 ## 5. Referências
+
+KIM, W. Chan; MAUBORGNE, Renée. A estratégia do oceano azul: como criar novos mercados e tornar a concorrência irrelevante. Rio de Janeiro: Elsevier, 2005.
