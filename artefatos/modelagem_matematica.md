@@ -7,6 +7,7 @@
 4. Formulação matemática da tomada de decisão
 5. Objetivo do modelo
 6. Restrições que impactam a solução ótima
+7. Análise crítica do modelo proposto
 
 ---
 
@@ -191,3 +192,13 @@ $$L_i = 0 \quad \forall\ i\ \text{ tal que }\ \text{flag\_filtro}_i = 1\ \text{ 
 Antes da execução do modelo, dois grupos de clientes são removidos da base de otimização. O primeiro são clientes com flag_filtro = 1, que apresentam restrições de negócio que impedem a concessão de crédito independentemente de qualquer análise de risco ou rentabilidade, clientes inadimplentes em outros produtos do banco, em processos de renegociação ou que não atendem a critérios regulatórios mínimos. O segundo são clientes com $CP_i \leq 0$, cujo estresse financeiro de curto prazo torna qualquer oferta de crédito economicamente incoerente e tecnicamente infactível para a restrição de alavancagem.
 
 A exclusão prévia desses clientes não apenas garante conformidade com as políticas internas e regulatórias do banco, mas também reduz o espaço de busca do modelo, concentrando a otimização sobre a população para a qual a oferta é de fato viável e potencialmente rentável.
+
+## 7) Análise crítica do modelo proposto
+
+O modelo proposto depende de dados que não descrevem toda a carteira: `over30mob3` mede apenas atraso nos três primeiros meses e só existe para clientes que já contrataram. Isso limita a análise de inadimplência, pois clientes recusados ou sem contratação não entram no histórico observado.
+
+Também há uma hipótese importante no uso do `score_propensao_contrato`: a normalização coloca o score entre 0 e 1, mas só muda a escala dos valores, sem calibrar esse número com a contratação observada. Por isso, ele não garante que represente a demanda real pelo cartão. Outro ponto é o tratamento do `delta_capacidade_pagamento` negativo, já que esses clientes são retirados antes da otimização, e não avaliados pelo próprio modelo.
+
+Se o custo da inadimplência aumentar, a parcela $PD_i \cdot LGD$ cresce na função objetivo e reduz o retorno líquido esperado do cliente. Com isso, a solução ótima tende a conceder limites menores e a retirar clientes de maior risco da oferta. Se o `delta_capacidade_pagamento` diminuir ou ficar negativo, a restrição $L_i \leq \alpha_i \cdot CP_i$ reduz diretamente o limite possível ou leva o cliente para a pré-filtragem.
+
+Na tomada de decisão da empresa, essas variações mudam quem recebe oferta e qual limite deve ser aprovado.
