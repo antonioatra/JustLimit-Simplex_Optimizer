@@ -124,7 +124,6 @@ Oferecer flexibilidade operacional ao time de políticas, permitindo que parâme
 
 #### Restrição 1 — Controle de inadimplência física da carteira
 
-
 A inadimplência física mede a proporção média de clientes inadimplentes na carteira, de cada 100 clientes que receberem oferta e contratarem, quantos têm probabilidade de
 não pagar. Por depender de uma contagem de clientes ofertados, essa métrica não possui
 representação linear direta num LP puro sem variável binária de decisão de oferta.
@@ -146,7 +145,7 @@ a linearidade do modelo sem abrir mão do controle sobre ambas as dimensões de 
 O baseline é calculado a partir dos dados históricos da base antes da execução do modelo:
 
 $$\text{InadFis}_{\text{base}} = \frac{\sum \text{over30mob3}}{n_{\text{concedidos}}}$$
-A inadimplência física mede a proporção média de clientes inadimplentes na carteira. O baseline $\text{InadFis}_{\text{base}}$
+A inadimplência física mede a proporção média de clientes inadimplentes na carteira. 
 
 #### Restrição 2 — Controle de inadimplência financeira da carteira
 
