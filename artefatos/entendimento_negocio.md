@@ -556,7 +556,6 @@
 
 ## 5. Referências
 
-<<<<<<< artefatos/entendimento_negocio.md
 &emsp; ROBERT HALF. **Guia Salarial 2025**. São Paulo: Robert Half, 2025. Faixas salariais para profissionais de tecnologia e dados no Brasil, incluindo cientistas de dados e engenheiros de machine learning. Disponível em: https://www.roberthalf.com/br/pt/insights/guia-salarial. Acesso em: abr. 2026.
 
 &emsp; FEBRABAN — FEDERAÇÃO BRASILEIRA DE BANCOS. **Pesquisa FEBRABAN de Tecnologia Bancária 2024**. São Paulo: FEBRABAN, 2024. Inclui dados de investimento em TI, projetos de integração e implantação de soluções analíticas no setor bancário brasileiro. Disponível em: https://cmsarquivos.febraban.org.br/Arquivos/documentos/PDF/Pesquisa%20Febraban%20de%20Tecnologia%20Banc%C3%A1ria%202024.pdf. Acesso em: abr. 2026.
@@ -577,6 +576,3 @@
 
 &emsp; KIM, W. Chan; MAUBORGNE, Renée. A estratégia do oceano azul: como criar novos mercados e tornar a concorrência irrelevante. Rio de Janeiro: Elsevier, 2005.
 
-
-
->>>>>>> artefatos/entendimento_negocio.md

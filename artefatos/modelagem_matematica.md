@@ -151,7 +151,7 @@ $$\text{InadFis}_{\text{resultado}} = \frac{\sum_{i \in S} PD_i}{|S|}$$
 O baseline é calculado a partir dos dados históricos da base antes da execução do modelo:
 
 $$\text{InadFis}_{\text{base}} = \frac{\sum \text{over30mob3}}{n_{\text{concedidos}}}$$
-A inadimplência física mede a proporção média de clientes inadimplentes na carteira. O baseline $\text{InadFis}_{\text{base}}$
+A inadimplência física mede a proporção média de clientes inadimplentes na carteira. 
 
 #### Restrição 2 — Controle de inadimplência financeira da carteira
 
