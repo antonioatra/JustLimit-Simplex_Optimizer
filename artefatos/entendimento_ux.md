@@ -65,19 +65,6 @@
 
 ---
 
-#### **Persona: Antonio Santanna**
-
-**Função:** Cliente Correntista Elegível ao Cartão de Crédito.
-
-**Meta:** Receber uma oferta de cartão de crédito pré-aprovado com limite compatível com sua renda, perfil de risco e capacidade de pagamento real. De forma que o produto não subestime seu perfil de bom pagador, nem o exponha a alavancagem excessiva.
-
-> ⚠️ **Importante:** Antonio **não é a persona usuária da solução**. Ele não interage com o frontend nem com qualquer parte do sistema desenvolvido, sua relação com a solução é **totalmente indireta**, sendo o destinatário final das ofertas de crédito geradas pelo modelo de otimização. As user stories a seguir representam **necessidades do cliente final** que a lógica do modelo precisa atender para que as ofertas resultantes sejam coerentes. Embora Antonio nunca veja a interface, o sucesso da solução depende diretamente de quão bem o modelo captura e respeita suas necessidades reais.
-
-| ID       | Descrição da História (User Story)                                                                                                                                                                                                    | Critérios de Aceite                                                                                                                                                                                                                                                                         | Indicador de Sucesso (KPI)                                                                                                       |
-| :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------- |
-| **US07** | **Como** cliente correntista elegível, **quero** receber uma oferta de limite proporcional à minha renda e capacidade de pagamento, **para** que o cartão agregue valor ao meu planejamento financeiro sem comprometer meu orçamento. | • Limite ofertado proporcional ao `delta_capacidade_pagamento`.<br>• Multiplicador de alavancagem coerente com o perfil de risco do cliente.<br>• Limite dentro do intervalo permitido (≥ R$200, ≤ R$25.000, múltiplos de R$50).<br>• Oferta utilizando até 70%-80% da capacidade estimada. | **Adequação da Oferta:** % de ofertas dentro da faixa esperada de utilização (70%-80%) sobre a capacidade de pagamento.          |
-| **US08** | **Como** cliente correntista elegível com bom histórico, **quero** que minha oferta reconheça meu perfil de menor risco, **para** que eu receba condições compatíveis com clientes de bom pagamento e não ofertas genéricas.          | • Multiplicador de alavancagem maior para clientes com `score_interno` mais alto.<br>• Diferenciação efetiva entre faixas de score na oferta final.<br>                                                                                                                                     | **Reconhecimento de Perfil:** correlação positiva entre `score_interno` e limite ofertado, com taxa de aceite acima do baseline. |
-
 
 ## 3. Jornada do Usuário
 
