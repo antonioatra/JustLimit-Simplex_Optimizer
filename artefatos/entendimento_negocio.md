@@ -7,7 +7,135 @@
 &emsp; Nesse cenário, a definição de limites de crédito precisa equilibrar retorno financeiro, controle de risco e adequação à capacidade de pagamento do cliente, respeitando restrições operacionais, regulatórias e estratégicas. Além disso, o setor financeiro brasileiro vem avançando rapidamente na digitalização dos processos de concessão e monitoramento de crédito, impulsionado pelo uso intensivo de dados e pela evolução dos modelos preditivos. Assim, soluções robustas, explicáveis e aderentes ao negócio tornam-se diferenciais competitivos relevantes para instituições como o Banco Pan.
 
 ## 1. Matriz de avaliação de valor - Oceano Azul
-...ESCREVER AQUI...
+
+&emsp; Segundo W. Chan Kim e Renée Mauborgne, a matriz de avaliação de valor é utilizada para comparar uma solução com outras alternativas existentes no mercado. Ela permite visualizar quais atributos são mais valorizados pelos usuários e como cada proposta entrega valor em relação a esses aspectos. Em vez de competir apenas aprimorando os mesmos pontos já disputados por todos, a matriz possibilita identificar oportunidades para reduzir, eliminar, elevar ou criar fatores de valor, buscando um posicionamento mais claro e diferenciado.
+
+###### Comparação
+
+&emsp; Para a construção da matriz, foram consideradas três alternativas: *prática tradicional*, *regras fixas* e *solução proposta*. As duas primeiras representam baselines analíticos simplificados, utilizados para fins de comparação conceitual. No contexto real do Banco PAN, a definição de limites já é suportada por modelos avançados, incluindo abordagens não lineares, com alta capacidade preditiva. Nesse cenário, a solução proposta não busca substituir esses modelos, mas atuar como uma camada complementar de decisão, permitindo validação cruzada, simulação de cenários e análise explícita do trade-off entre risco e retorno.
+
+&emsp; A prática tradicional corresponde a uma abordagem empírica, baseada em julgamento analítico e heurísticas, sem formalização de função objetivo. Já as regras fixas consistem no mapeamento de faixas de score para limites pré-definidos, oferecendo maior padronização, porém limitada capacidade de capturar múltiplas variáveis simultaneamente.
+
+&emsp; A solução proposta utiliza um modelo de programação linear que maximiza o retorno esperado da carteira, respeitando restrições explícitas de inadimplência física e financeira, capacidade de pagamento (delta líquido em 30 dias), políticas de limite (mínimo de R$ 200,00 e múltiplos de R$ 50,00) e controle de risco. Seu diferencial está na capacidade de explicitar restrições, simular cenários e permitir comparação direta com políticas existentes, contribuindo para maior transparência, robustez e governança.
+
+###### Atributos
+
+&emsp; Os atributos escolhidos para a matriz foram: assertividade do limite, controle de risco, personalização, transparência, escalabilidade, retorno ajustado ao risco, capacidade de pagamento e consistência da decisão. A assertividade do limite foi selecionada porque o objetivo é oferecer o limite mais adequado para cada cliente. Um limite muito baixo pode frustrar o cliente e reduzir a conversão, enquanto um limite muito alto pode elevar a inadimplência e comprometer a carteira. O controle de risco foi incluído por sua importância na manutenção da inadimplência física e financeira dentro das metas estabelecidas. A personalização foi considerada relevante para permitir que cada cliente seja atendido de forma individualizada ou a partir de grupos bem definidos.
+
+&emsp; A transparência foi escolhida porque os times internos do Banco PAN precisam compreender, utilizar e, quando necessário, ajustar a lógica da solução. A escalabilidade foi incluída por estar relacionada à capacidade de integração e aplicação da solução no ambiente interno do banco. O retorno ajustado ao risco foi considerado porque a função objetivo permite maximizar o retorno esperado levando em conta a probabilidade de inadimplência como custo. A capacidade de pagamento foi escolhida porque não se deve oferecer um limite superior ao que o cliente consegue pagar. Assim, clientes com menor risco tendem a apresentar maior potencial de alavancagem, desde que respeitada sua capacidade financeira. Por fim, a consistência da decisão foi incluída por refletir o grau de padronização e estabilidade das decisões ao longo do tempo, evitando variações indevidas entre clientes com perfis semelhantes.
+
+<div align="center">
+
+| Atributo | Prática tradicional | Regras fixas | Solução proposta |
+|:---:|:---:|:---:|:---:|
+| Assertividade do limite | 2 | 3 | 4 |
+| Controle de risco | 2 | 3 | 5 |
+| Personalização | 1 | 3 | 5 |
+| Transparência | 2 | 4 | 4 |
+| Escalabilidade | 2 | 4 | 5 |
+| Retorno ajustado ao risco | 1 | 2 | 5 |
+| Capacidade de pagamento | 2 | 4 | 5 |
+| Consistência da decisão | 2 | 4 | 5 |
+
+</div>
+
+###### Justificativa da avaliação
+
+&emsp; A avaliação foi realizada atributo a atributo, considerando a capacidade de cada abordagem em resolver o problema de definição de limites de crédito.
+
+**Assertividade do limite**  
+- Prática tradicional (2): definição baseada em julgamento não sistemático, sem garantia de adequação consistente ao perfil do cliente.  
+- Regras fixas (3): melhora por padronização, mas limitada por faixas rígidas de score.  
+- Solução proposta (4): otimização permite ajuste mais preciso, condicionado à qualidade dos inputs.
+
+**Controle de risco**  
+- Prática tradicional (2): ausência de controle explícito da inadimplência.  
+- Regras fixas (3): controle indireto via thresholds de score.  
+- Solução proposta (5): restrições explícitas de inadimplência física e financeira no modelo.
+
+**Personalização**  
+- Prática tradicional (1): baixa escalabilidade e ausência de critério estruturado por cliente.  
+- Regras fixas (3): segmentação por faixas, com baixa granularidade.  
+- Solução proposta (5): definição por cliente ou cluster (mínimo de 100 clusters), considerando múltiplas variáveis.
+
+**Transparência**  
+- Prática tradicional (2): lógica implícita e não documentada.  
+- Regras fixas (4): regras claras e auditáveis.  
+- Solução proposta (4): modelo explicável, porém exige interpretação técnica.
+
+**Escalabilidade**  
+- Prática tradicional (2): limitada por dependência humana.  
+- Regras fixas (4): altamente escalável via automação simples.  
+- Solução proposta (5): escalável com automação e consistência sob múltiplas restrições.
+
+**Retorno ajustado ao risco**  
+- Prática tradicional (1): ausência de função objetivo estruturada.  
+- Regras fixas (2): controle indireto, sem otimização explícita.  
+- Solução proposta (5): maximização do retorno esperado incorporando inadimplência como custo.
+
+**Capacidade de pagamento**  
+- Prática tradicional (2): considerada de forma inconsistente.  
+- Regras fixas (4): incorporada via regras, sem integração completa.  
+- Solução proposta (5): restrição explícita via delta_capacidade_pagamento.
+
+**Consistência da decisão**  
+- Prática tradicional (2): alta variabilidade entre analistas.  
+- Regras fixas (4): decisões padronizadas.  
+- Solução proposta (5): decisões padronizadas e otimizadas globalmente.
+
+###### Reduzir
+
+&emsp; A solução reduz limitações observadas nos atributos avaliados:
+
+- Redução da variabilidade entre decisões (Consistência da decisão);  
+- Redução de limites desalinhados ao perfil do cliente (Assertividade do limite e Capacidade de pagamento);  
+- Redução da subutilização do crédito (Retorno ajustado ao risco);  
+- Redução da dificuldade de integração de múltiplas variáveis (Personalização e Controle de risco).  
+
+###### Eliminar
+
+&emsp; A solução elimina práticas estruturais presentes nas abordagens menos desenvolvidas:
+
+- Eliminação de decisões sem função objetivo explícita (relacionado a Retorno ajustado ao risco);  
+- Eliminação de concessão de crédito sem restrição formal de capacidade de pagamento (Capacidade de pagamento);  
+- Eliminação de decisões não documentadas ou não comparáveis (Transparência e Consistência);  
+- Eliminação da ausência de base quantitativa para validação entre áreas (Consistência e Transparência).  
+
+###### Aumentar
+
+&emsp; A solução eleva o desempenho em atributos críticos:
+
+- Aumento do controle explícito de risco (Controle de risco);  
+- Aumento da consistência e padronização das decisões (Consistência da decisão);  
+- Aumento da transparência comparativa entre estratégias (Transparência);  
+- Aumento da adequação entre limite e perfil do cliente (Assertividade do limite e Capacidade de pagamento);  
+- Aumento da eficiência da carteira (Retorno ajustado ao risco).  
+
+###### Criar
+
+&emsp; A solução introduz novos elementos de valor não presentes nas alternativas:
+
+- Criação de uma função objetivo explícita risco–retorno (Retorno ajustado ao risco);  
+- Criação de uma camada estruturada de validação entre áreas (Transparência e Consistência);  
+- Criação de simulação de cenários como ferramenta decisória (Escalabilidade e Transparência);  
+- Criação de integração formal de múltiplas variáveis em um único modelo (Personalização e Controle de risco);  
+- Criação de comparação direta com baseline operacional (Transparência).  
+
+###### Diferenciação da solução
+
+&emsp; A solução proposta não se limita a melhorar incrementalmente os atributos existentes, mas altera estruturalmente a curva de valor em dimensões críticas.
+
+&emsp; O principal deslocamento ocorre em:
+
+- **Retorno ajustado ao risco (1 → 2 → 5)**: introdução de função objetivo explícita, inexistente nas alternativas;  
+- **Personalização (1 → 3 → 5)**: evolução de decisão genérica para otimização por cliente ou cluster;  
+- **Consistência da decisão (2 → 4 → 5)**: eliminação de variabilidade não controlada e introdução de coerência global via modelo;  
+
+&emsp; Além disso, a solução cria um novo eixo de valor:
+
+- **Comparabilidade e validação estruturada de políticas**, inexistente nas abordagens tradicionais.
+
+&emsp; Dessa forma, a proposta não apenas compete nos mesmos atributos, mas redefine o espaço de decisão ao tornar explícitos os trade-offs entre risco, retorno e volume, criando um posicionamento diferenciado em relação às alternativas analisadas.
 
 ## 2. Matriz de risco
 
@@ -65,7 +193,219 @@
 | 5 | Maior escalabilidade do processo de aprovação | Capacidade de operar em maior volume com eficiência | 5 | 3 | Alto | Soluções automatizadas e analíticas favorecem decisões rápidas e replicáveis em larga escala |
 
 ## 3. Canvas da Proposta de Valor
-... ESCREVER AQUI...
+
+&emsp; O Value Proposition Canvas é uma ferramenta estratégica que permite estruturar o alinhamento entre as necessidades do cliente e a proposta de valor da solução (OSTERWALDER; PIGNEUR; SMITH, 2014). No contexto deste projeto, o cliente analisado não é o Banco Pan de forma genérica, mas os usuários internos diretamente responsáveis pela definição e validação da política de crédito — especificamente os times de Políticas de Crédito, Data Science e Estratégia. Embora o correntista seja o cliente final impactado, a análise foca no usuário direto da solução, que opera, valida e ajusta as decisões de concessão.
+
+&emsp; A análise busca compreender como a solução proposta complementa os processos já existentes, introduzindo uma camada adicional de decisão estruturada, interpretável e baseada em otimização, capaz de apoiar validação, comparação e análise de trade-offs entre risco e retorno. Nesse contexto, a proposta não substitui os modelos atuais, mas atua como mecanismo de apoio à decisão — permitindo simulação de cenários, validação cruzada e análise explícita entre risco e retorno.
+
+<div align="center">
+  <sub>Figura X - Value Proposition Canvas</sub>
+  <img src="../assets/entendimento_negocio/canvas.png" alt="Canvas">
+  <sub>Fonte - Elaborado pelos autores (2026)</sub>
+</div>
+
+### Perfil do Cliente
+
+#### Tarefas do Cliente
+
+**Tarefas Operacionais:**
+
+- Definir limites pré-aprovados de crédito por cliente;  
+- Avaliar risco de inadimplência a partir de score_interno e scores de bureau;  
+- Analisar capacidade de pagamento líquida (delta_capacidade_pagamento), deduzindo saldos a vencer em 30 dias;  
+- Aplicar regras de elegibilidade (flag_filtros);  
+- Validar decisões de concessão (double check entre Políticas de Crédito e Data Science);  
+- Monitorar indicadores de inadimplência física e financeira;  
+- Acompanhar métricas de utilização do crédito (target de 70–80%).  
+
+**Tarefas Táticas:**
+
+- Balancear risco e retorno da carteira;  
+- Definir regras de alavancagem por perfil de cliente;  
+- Ajustar parâmetros de concessão (ex: teto de limite até R$ 25.000);  
+- Controlar volume de crédito ofertado;  
+- Maximizar conversão (score_propensao_contrato);  
+- Garantir aderência às políticas internas.  
+
+**Tarefas Estratégicas:**
+
+- Maximizar rentabilidade da carteira (interchange ~1,75%);  
+- Controlar inadimplência em níveis aceitáveis;  
+- Expandir crédito com responsabilidade;  
+- Garantir consistência e escalabilidade da política de crédito;  
+- Sustentar governança e rastreabilidade das decisões.  
+
+
+#### Dores
+
+- Dificuldade em equilibrar simultaneamente risco, retorno e volume de crédito;  
+- Limites desalinhados com a capacidade de pagamento;  
+- Oferta para clientes com baixa propensão de contratação;  
+- Subutilização do crédito concedido;  
+- Dificuldade em integrar simultaneamente múltiplas variáveis (PD, capacidade, propensão, regras);  
+- Variabilidade entre decisões e analistas;  
+- Ausência de base quantitativa estruturada para suportar validações entre áreas;  
+- Baixa transparência comparativa entre estratégias de concessão;  
+- Perda de receita por subalocação de limites;  
+- Aumento da inadimplência por decisões não otimizadas.  
+
+
+#### Ganhos
+
+- Redução do tempo de análise;  
+- Maior consistência entre decisões;  
+- Melhor alinhamento limite–capacidade;  
+- Melhor balanceamento risco-retorno;  
+- Aumento da eficiência na alocação de crédito;  
+- Transparência na comparação de estratégias;  
+- Capacidade de simulação de cenários;  
+- Base estruturada para melhoria contínua.  
+
+**Ganhos Mensuráveis:**
+
+- Redução da inadimplência:  
+  - Física: over30mob3 / concedidos;  
+  - Financeira: média ponderada por limite;  
+
+- Receita esperada:  
+  Receita ≈ 0,75 × 0,0175 × Limite  
+
+- Aumento da utilização (70–80%);  
+- Aumento da conversão;  
+- Redução da variabilidade decisória;  
+- Comparação direta com baseline;  
+
+**Critérios de sucesso:**
+
+- Testes de sanidade conceitual;  
+- Respeito às restrições de risco e capacidade;  
+- Comparação objetiva com baseline.  
+
+
+### Proposta de Valor
+
+#### Produtos e Serviços
+
+- Modelo de otimização linear para definição de limites;  
+
+- Motor de decisão que:  
+  - seleciona clientes elegíveis (com possibilidade de não concessão);  
+  - define limites ótimos por cliente ou cluster;  
+  - opera com segmentação mínima de 100 clusters;  
+  - respeita múltiplas restrições simultaneamente;  
+
+- Interface (dashboard) com:  
+  - simulação de cenários;  
+  - ajuste de parâmetros;  
+  - visualização risco vs retorno;  
+
+- Integração com dados de:  
+  - score_interno;  
+  - scores de bureau;  
+  - delta_capacidade_pagamento;  
+  - score_propensao_contrato;  
+
+- Limites máximos dinâmicos por perfil;  
+
+- Output explicável, permitindo interpretação econômica da decisão por meio de:  
+  - decomposição da função objetivo (risco vs retorno);  
+  - análise de sensibilidade;  
+  - preços sombra (shadow prices) das restrições;  
+  - comparação direta com baseline operacional.  
+
+
+#### Aliviadores de Dores
+
+- Integração estruturada de múltiplas variáveis em uma única decisão;  
+- Balanceamento explícito entre risco, retorno e volume;  
+- Limites alinhados à capacidade líquida real;  
+- Incorporação da propensão de contratação na decisão;  
+- Redução da subutilização do crédito;  
+- Padronização da tomada de decisão;  
+- Base quantitativa para validação entre áreas;  
+- Comparação objetiva entre estratégias;  
+- Possibilidade de não concessão como decisão ótima;  
+- Redução sistemática de decisões subótimas recorrentes.  
+
+
+#### Criadores de Ganho
+
+- Otimização explícita da fronteira risco-retorno da carteira;  
+- Ajuste dinâmico de alavancagem por perfil de risco (maior exposição para baixo risco e restrição para alto risco);  
+- Melhoria da eficiência marginal da carteira por cluster de risco;  
+- Redução do capital alocado ineficientemente;  
+- Aprendizado estruturado de política via simulação de cenários;  
+- Calibração mais precisa de parâmetros de concessão;  
+- Maior previsibilidade da performance da carteira;  
+- Suporte quantitativo à revisão periódica de políticas;  
+- Aumento da robustez na tomada de decisão sob múltiplas restrições.  
+
+
+### Mapeamento: Dor → Aliviador → Ganho
+
+- **Dificuldade em equilibrar risco, retorno e volume**  
+  → Otimização com função objetivo multi-critério  
+  → Melhor balanceamento quantitativo da carteira  
+
+- **Variabilidade entre decisões**  
+  → Padronização via modelo  
+  → Maior consistência operacional e auditabilidade  
+
+- **Dificuldade em integrar múltiplas variáveis**  
+  → Motor unificado de decisão  
+  → Melhor qualidade e robustez das decisões  
+
+- **Subutilização do crédito**  
+  → Otimização da alocação  
+  → Aumento da eficiência e receita da carteira  
+
+- **Limites desalinhados à capacidade**  
+  → Uso de delta_capacidade_pagamento  
+  → Redução de inadimplência e melhor adequação ao cliente  
+
+- **Falta de transparência comparativa**  
+  → Output explicável + baseline  
+  → Melhor governança e validação entre áreas  
+
+- **Decisões sem base quantitativa estruturada**  
+  → Modelo formal de otimização  
+  → Tomada de decisão orientada por evidência  
+
+
+### Contribuição Direta da Solução
+
+- Redução de inadimplência e exposição ao risco;  
+- Recomendações objetivas e comparáveis;  
+- Estruturação do processo de definição de limites;  
+- Aumento da rastreabilidade e governança;  
+- Suporte quantitativo à decisão estratégica.  
+
+
+### Impactos Organizacionais
+
+**Dimensões Internas**
+
+- Eficiência operacional;  
+- Padronização;  
+- Redução de variabilidade;  
+- Governança e rastreabilidade;  
+- Capacidade analítica.  
+
+**Dimensões Externas**
+
+- Crédito mais responsável;  
+- Redução de superendividamento;  
+- Melhor experiência do cliente;  
+- Fortalecimento da estratégia digital.  
+
+
+### Síntese do Encaixe
+
+&emsp; O encaixe ocorre na medida em que a solução estrutura a definição de limites de crédito em um ambiente com múltiplas variáveis e restrições.
+
+&emsp; Ao integrar score_interno, delta_capacidade_pagamento e score_propensao_contrato em um modelo de otimização com função objetivo multi-critério, a solução permite ajustar dinamicamente a alavancagem por perfil de risco, tornando explícito o trade-off entre retorno, risco e volume.
+
+&emsp; Com isso, o processo passa a ser comparável, simulável e validável, reduzindo ineficiências, melhorando a alocação de crédito e aumentando a consistência e transparência — complementando, e não substituindo, os modelos existentes.
 
 ## 4. Análise Financeira do Projeto
 
@@ -216,6 +556,7 @@
 
 ## 5. Referências
 
+<<<<<<< artefatos/entendimento_negocio.md
 &emsp; ROBERT HALF. **Guia Salarial 2025**. São Paulo: Robert Half, 2025. Faixas salariais para profissionais de tecnologia e dados no Brasil, incluindo cientistas de dados e engenheiros de machine learning. Disponível em: https://www.roberthalf.com/br/pt/insights/guia-salarial. Acesso em: abr. 2026.
 
 &emsp; FEBRABAN — FEDERAÇÃO BRASILEIRA DE BANCOS. **Pesquisa FEBRABAN de Tecnologia Bancária 2024**. São Paulo: FEBRABAN, 2024. Inclui dados de investimento em TI, projetos de integração e implantação de soluções analíticas no setor bancário brasileiro. Disponível em: https://cmsarquivos.febraban.org.br/Arquivos/documentos/PDF/Pesquisa%20Febraban%20de%20Tecnologia%20Banc%C3%A1ria%202024.pdf. Acesso em: abr. 2026.
@@ -231,3 +572,11 @@
 &emsp; BANCO CENTRAL DO BRASIL. **Relatório de Estabilidade Financeira**. Brasília: BCB, 2023. Disponível em: https://www.bcb.gov.br/publicacoes/ref. Acesso em: abr. 2026.
 
 &emsp; ASSOCIAÇÃO BRASILEIRA DAS EMPRESAS DE CARTÕES DE CRÉDITO E SERVIÇOS (ABECS). **Indicadores de mercado de cartões**. São Paulo: ABECS, 2023. Inclui dados sobre volume transacionado, taxas de intercâmbio e comportamento do mercado de cartões de crédito no Brasil. Disponível em: https://www.abecs.org.br. Acesso em: abr. 2026.
+
+&emsp; OSTERWALDER, Alexander; PIGNEUR, Yves; SMITH, Alan. Value Proposition Design: How to Create Products and Services Customers Want. Hoboken: Wiley, 2014.
+
+&emsp; KIM, W. Chan; MAUBORGNE, Renée. A estratégia do oceano azul: como criar novos mercados e tornar a concorrência irrelevante. Rio de Janeiro: Elsevier, 2005.
+
+
+
+>>>>>>> artefatos/entendimento_negocio.md

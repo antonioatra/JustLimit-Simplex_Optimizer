@@ -73,3 +73,5 @@ demo-d3/
 
 package-lock.json
 /scripts
+
+*.html
