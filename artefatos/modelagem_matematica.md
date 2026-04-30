@@ -125,15 +125,14 @@ Oferecer flexibilidade operacional ao time de políticas, permitindo que parâme
 #### Restrição 1 — Controle de inadimplência física da carteira
 
 
+$$\text{InadFis}_{\text{resultado}} \leq \text{InadFis}_{\text{base}}$$
+
 A inadimplência física mede a proporção média de clientes inadimplentes na carteira, de cada 100 clientes que receberem oferta e contratarem, quantos têm probabilidade de
 não pagar. Por depender de uma contagem de clientes ofertados, essa métrica não possui
 representação linear direta num LP puro sem variável binária de decisão de oferta.
 
 O controle da inadimplência física é realizado em etapa de pós-processamento, após a
-execução do modelo e o descarte dos clientes com $L_i < 200$. Dado o conjunto $S$ de
-clientes que compõem a carteira resultante, calcula-se:
-
-$$\text{InadFis}_{\text{resultado}} = \frac{\sum_{i \in S} PD_i}{|S|}$$
+execução do modelo e o descarte dos clientes com $L_i < 200$. 
 
 Se $\text{InadFis}_{\text{resultado}} \leq \text{InadFis}_{\text{base}}$, a carteira é
 aceita. Caso contrário, o baseline da restrição financeira $\text{InadFin}_{\text{base}}$
@@ -142,6 +141,12 @@ física da carteira resultante respeite o limite histórico. Dessa forma, a rest
 financeira atua como mecanismo de controle principal dentro do solver, enquanto a
 verificação física atua como critério de aceitação externo da solução, preservando
 a linearidade do modelo sem abrir mão do controle sobre ambas as dimensões de risco.
+Dado o conjunto $S$ de
+clientes que compõem a carteira resultante, calcula-se:
+
+$$\text{InadFis}_{\text{resultado}} = \frac{\sum_{i \in S} PD_i}{|S|}$$
+
+
 
 O baseline é calculado a partir dos dados históricos da base antes da execução do modelo:
 
