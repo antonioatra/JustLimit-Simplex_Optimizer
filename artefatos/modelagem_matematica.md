@@ -1,17 +1,6 @@
-# Modelagem Matemática e Representação do Problema
+## A) Modelagem Matemática e Representação do Problema
 
-## Sumário
-1. Contexto do problema de otimização
-2. Dados relevantes para a modelagem
-3. Definição das variáveis de decisão
-4. Formulação matemática da tomada de decisão
-5. Objetivo do modelo
-6. Restrições que impactam a solução ótima
-7. Análise crítica do modelo proposto
-
----
-
-## 1) Contexto do problema de otimização
+### 1) Contexto do problema de otimização
 
 O Banco Pan é uma instituição financeira brasileira voltada ao crédito massificado para pessoas físicas, com forte presença em financiamento de veículos, crédito consignado e cartões de crédito. Parte central de sua operação consiste na concessão de cartões de crédito para clientes correntistas de diferentes perfis socioeconômicos, produto estratégico tanto para a geração de receita quanto para a inclusão financeira de públicos historicamente subatendidos pelo sistema bancário tradicional.
 
@@ -25,9 +14,9 @@ Atualmente, esse processo é conduzido de forma empírica, com base em regras de
 
 O desafio, portanto, é formular esse problema de decisão como um problema de otimização matemática que, dado um conjunto de clientes elegíveis com seus respectivos perfis de risco, propensão ao produto e capacidade de pagamento, determine qual limite deve ser concedido a cada um de forma a maximizar o retorno esperado ajustado ao risco de toda a carteira, respeitando as restrições operacionais e de política de crédito da instituição. Clientes para os quais o modelo sugere um limite inferior ao piso operacional de R$200 são identificados em etapa de pós-processamento e descartados da oferta, o que equivale, na prática, à decisão de não ofertar crédito.
 
----
 
-## 2) Dados relevantes para a modelagem
+
+### 2) Dados relevantes para a modelagem
 
 A base de dados contém informações de diferentes safras de clientes correntistas elegíveis ao cartão de crédito. Cada linha da base representa um cliente em uma safra específica, sem correlação entre clientes de safras diferentes. A seguir, são descritas as variáveis relevantes para a modelagem matemática do problema.
 
@@ -75,9 +64,9 @@ Representa o limite de crédito que foi efetivamente ofertado ao cliente na deci
 **score_generico_1 e score_generico_2**
 São scores de crédito genéricos fornecidos por bureaus de crédito externos, como a Serasa. Diferentemente do score_interno, que é treinado especificamente para o produto cartão com dados do próprio banco, os scores genéricos refletem o comportamento de crédito do cliente no mercado de forma ampla, considerando múltiplos produtos e instituições. No contexto deste projeto, esses scores têm uso secundário: podem ser utilizados em análises exploratórias e na definição de restrições segmentadas, mas não entram diretamente na função objetivo, pois o pd_produto, derivado do score_interno, já captura de forma mais precisa o risco específico do produto cartão.
 
----
 
-## 3) Definição das variáveis de decisão
+
+### 3) Definição das variáveis de decisão
 
 O modelo possui uma única variável de decisão por cliente $i$, que define o limite de crédito a ser ofertado. A decisão sobre quem recebe ou não oferta emerge naturalmente do resultado da otimização: clientes para os quais o modelo sugere um limite inferior a R$200 são descartados em etapa de pós-processamento, pois estão abaixo do piso operacional do banco.
 
@@ -93,13 +82,13 @@ Após a execução do modelo, aplica-se uma etapa de pós-processamento: cliente
 
 O resultado final é então discretizado: $L_i$ é arredondado para o múltiplo de R$50 imediatamente inferior, garantindo conformidade com os sistemas operacionais do banco.
 
----
 
-## 4) Formulação matemática da tomada de decisão
+
+### 4) Formulação matemática da tomada de decisão
 
 O problema é formulado como um **programa linear (LP)**, uma vez que tanto a função objetivo quanto todas as restrições são combinações lineares das variáveis de decisão $L_i$.
 
-### Função objetivo
+#### Função objetivo
 
 $$\max Z = \sum_{i} L_i \cdot P\_contrato_i \cdot \left( u \cdot r_{ic} - PD_i \cdot LGD \right)$$
 
@@ -115,9 +104,9 @@ O fator $P\_contrato_i$ escala o retorno líquido pela probabilidade de o client
 
 O fator $L_i$ amplifica todos os efeitos acima proporcionalmente: um limite maior aumenta tanto a receita quanto a perda esperada na mesma razão, e o solver encontra, para cada cliente, o valor de $L_i$ que maximiza a contribuição individual à carteira dentro dos limites impostos pelas restrições.
 
----
 
-## 5) Objetivo do modelo
+
+### 5) Objetivo do modelo
 
 O modelo de otimização tem como objetivo determinar, de forma matemática e sistemática, qual limite pré-aprovado de cartão de crédito deve ser concedido a cada cliente correntista elegível, de modo a:
 
@@ -129,27 +118,37 @@ Controlar a qualidade da carteira resultante, garantindo que a inadimplência es
 
 Oferecer flexibilidade operacional ao time de políticas, permitindo que parâmetros como teto de limite por perfil de renda, multiplicador de alavancagem por faixa de risco e o próprio valor de $LGD$ sejam configuráveis antes de cada execução, adaptando o modelo às diferentes estratégias e ciclos de crédito do banco sem necessidade de reformulação matemática.
 
----
 
-## 6) Restrições que impactam a solução ótima
 
-### Restrição 1 — Controle de inadimplência física da carteira
+### 6) Restrições que impactam a solução ótima
 
-$$\sum_{i} PD_i \cdot L_i \leq \text{InadFis}_{\text{base}} \cdot \sum_{i} L_i$$
+#### Restrição 1 — Controle de inadimplência física da carteira
 
-A inadimplência física mede a proporção média de clientes inadimplentes na carteira. O baseline $\text{InadFis}_{\text{base}}$ é calculado antes da execução do modelo como:
+
+A inadimplência física mede a proporção média de clientes inadimplentes na carteira, de cada 100 clientes que receberem oferta e contratarem, quantos têm probabilidade de
+não pagar. Por depender de uma contagem de clientes ofertados, essa métrica não possui
+representação linear direta num LP puro sem variável binária de decisão de oferta.
+
+O controle da inadimplência física é realizado em etapa de pós-processamento, após a
+execução do modelo e o descarte dos clientes com $L_i < 200$. Dado o conjunto $S$ de
+clientes que compõem a carteira resultante, calcula-se:
+
+$$\text{InadFis}_{\text{resultado}} = \frac{\sum_{i \in S} PD_i}{|S|}$$
+
+Se $\text{InadFis}_{\text{resultado}} \leq \text{InadFis}_{\text{base}}$, a carteira é
+aceita. Caso contrário, o baseline da restrição financeira $\text{InadFin}_{\text{base}}$
+é reduzido em pequenos incrementos e o modelo é reexecutado até que a inadimplência
+física da carteira resultante respeite o limite histórico. Dessa forma, a restrição
+financeira atua como mecanismo de controle principal dentro do solver, enquanto a
+verificação física atua como critério de aceitação externo da solução, preservando
+a linearidade do modelo sem abrir mão do controle sobre ambas as dimensões de risco.
+
+O baseline é calculado a partir dos dados históricos da base antes da execução do modelo:
 
 $$\text{InadFis}_{\text{base}} = \frac{\sum \text{over30mob3}}{n_{\text{concedidos}}}$$
+A inadimplência física mede a proporção média de clientes inadimplentes na carteira. O baseline $\text{InadFis}_{\text{base}}$
 
-Por ser um parâmetro fixo, a restrição é linear e equivale a:
-
-$$\sum_{i} \left( PD_i - \text{InadFis}_{\text{base}} \right) \cdot L_i \leq 0$$
-
-onde $(PD_i - \text{InadFis}_{\text{base}})$ são coeficientes constantes, sem produto entre variáveis de decisão.
-
-Esta restrição impede que o modelo aloque limites a clientes de alto risco mesmo quando eles ainda apresentam retorno esperado positivo individualmente. Quando ativa, o solver é forçado a priorizar clientes de menor risco, eventualmente renunciando a receita marginal de clientes mais arriscados.
-
-### Restrição 2 — Controle de inadimplência financeira da carteira
+#### Restrição 2 — Controle de inadimplência financeira da carteira
 
 $$\sum_{i} PD_i \cdot L_i \leq \text{InadFin}_{\text{base}} \cdot \sum_{i} L_i$$
 
@@ -163,13 +162,13 @@ $$\sum_{i} \left( PD_i - \text{InadFin}_{\text{base}} \right) \cdot L_i \leq 0$$
 
 Esta restrição complementa a inadimplência física: enquanto a Restrição 1 controla quantos clientes inadimplentes compõem a carteira, a Restrição 2 controla quanto em reais está exposto ao risco. Sem ela, o modelo poderia concentrar limites elevados em poucos clientes de alto risco sem violar o limite quantitativo. A combinação das duas garante controle simultâneo sobre as dimensões física e financeira do risco.
 
-### Restrição 3 — Teto máximo por perfil de renda
+#### Restrição 3 — Teto máximo por perfil de renda
 
 $$L_i \leq L_{\max,i}$$
 
 O teto $L_{\max,i}$ é parametrizável e varia por perfil de renda do cliente, com valor padrão de R$25.000. Clientes de renda mais elevada podem receber tetos maiores, refletindo sua maior capacidade de endividamento responsável. Esta restrição delimita o espaço de busca do modelo para cada cliente individualmente, garantindo que a solução encontrada seja operacionalmente viável e compatível com a política de crédito vigente. O piso de R$200, por sua vez, não é imposto como restrição durante a otimização, clientes que receberiam limite abaixo desse valor são identificados e descartados no pós-processamento.
 
-### Restrição 4 — Discretização do limite
+#### Restrição 4 — Discretização do limite
 
 O banco opera com limites expressos em múltiplos de R$50 por razões operacionais. A imposição direta dessa regra transformaria o modelo em um programa inteiro misto (MIP), aumentando substancialmente o custo computacional sem ganho proporcional em qualidade de solução. O tratamento adotado é a resolução contínua com arredondamento em pós-processamento: o modelo é resolvido com $L_i \in \mathbb{R}_{\geq 0}$ e, após a obtenção da solução ótima $L_i^*$, aplica-se:
 
@@ -177,7 +176,7 @@ $$\tilde{L}_i = 50 \cdot \left\lfloor \frac{L_i^*}{50} \right\rfloor$$
 
 Como $\tilde{L}_i \leq L_i^*$, o arredondamento para o múltiplo imediatamente inferior garante que todas as restrições do modelo — em especial o teto de limite ($L_i \leq L_{\max,i}$) e a restrição de alavancagem ($L_i \leq \alpha_i \cdot CP_i$), permaneçam satisfeitas após a discretização. A perda em relação ao ótimo contínuo é de no máximo R$49 por cliente, marginal frente à escala da carteira e aceitável do ponto de vista operacional.
 
-### Restrição 5 — Alavancagem dinâmica por perfil de risco
+#### Restrição 5 — Alavancagem dinâmica por perfil de risco
 
 $$L_i \leq \alpha_i \cdot CP_i$$
 
@@ -185,7 +184,7 @@ onde $CP_i$ é o delta_capacidade_pagamento do cliente $i$ e $\alpha_i$ é um mu
 
 Esta restrição pressupõe $CP_i > 0$. Clientes com delta_capacidade_pagamento $\leq 0$ são excluídos na etapa de pré-filtragem antes da execução do modelo: a oferta de novo crédito a um cliente em estresse financeiro de curto prazo agravaria o risco sem perspectiva de retorno, sendo economicamente incoerente independentemente do score de crédito.
 
-### Restrição 6 — Pré-filtragem por restrição de negócio
+#### Restrição 6 — Pré-filtragem por restrição de negócio
 
 $$L_i = 0 \quad \forall\ i\ \text{ tal que }\ \text{flag\_filtro}_i = 1\ \text{ ou }\ CP_i \leq 0$$
 
@@ -193,7 +192,7 @@ Antes da execução do modelo, dois grupos de clientes são removidos da base de
 
 A exclusão prévia desses clientes não apenas garante conformidade com as políticas internas e regulatórias do banco, mas também reduz o espaço de busca do modelo, concentrando a otimização sobre a população para a qual a oferta é de fato viável e potencialmente rentável.
 
-## 7) Análise crítica do modelo proposto
+## B) Análise crítica do modelo proposto
 
 O modelo proposto depende de dados que não descrevem toda a carteira: `over30mob3` mede apenas atraso nos três primeiros meses e só existe para clientes que já contrataram. Isso limita a análise de inadimplência, pois clientes recusados ou sem contratação não entram no histórico observado.
 
