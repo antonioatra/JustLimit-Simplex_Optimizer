@@ -193,6 +193,7 @@ Antes da execução do modelo, dois grupos de clientes são removidos da base de
 
 A exclusão prévia desses clientes não apenas garante conformidade com as políticas internas e regulatórias do banco, mas também reduz o espaço de busca do modelo, concentrando a otimização sobre a população para a qual a oferta é de fato viável e potencialmente rentável.
 
+Esta restrição pressupõe $CP_i > 0$. Clientes com delta_capacidade_pagamento $\leq 0$ são excluídos na etapa de pré-filtragem antes da execução do modelo: a oferta de novo crédito a um cliente em estresse financeiro de curto prazo agravaria o risco sem perspectiva de retorno, sendo economicamente incoerente independentemente do score de crédito.
 
 ## 7) Análise crítica do modelo proposto
 
