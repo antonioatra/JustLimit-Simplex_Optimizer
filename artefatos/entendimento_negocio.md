@@ -69,7 +69,7 @@
 
 ## 4. Análise Financeira do Projeto
 
-&emsp; Esta seção apresenta a análise financeira preliminar da solução proposta, com o objetivo de demonstrar sua viabilidade econômica em um horizonte de 1 (um) ano. A análise está estruturada em três blocos principais: os custos associados à implementação e operação da solução, os benefícios econômicos estimados — expressos como ganhos incrementais de receita e redução de perdas por inadimplência — e o cálculo do ROI (Return on Investment), que sintetiza a relação entre retorno gerado e capital investido.
+&emsp; Esta seção apresenta a análise financeira preliminar da solução proposta, com o objetivo de demonstrar sua viabilidade econômica em um horizonte de 1 (um) ano. A análise cobre o investimento inicial necessário para implementar a solução, os custos operacionais recorrentes, os benefícios econômicos estimados — expressos como ganhos incrementais de receita e redução de perdas por inadimplência — e o cálculo do ROI (Return on Investment), que sintetiza a relação entre retorno gerado e capital investido.
 
 &emsp; Como o TAPI não apresenta orçamento fechado para esta iniciativa, todos os valores monetários utilizados são premissas justificadas, explicitamente declaradas ao longo do texto. Os números adotados foram construídos a partir da lógica do negócio definida pelo parceiro, de referências de mercado para projetos similares e de dados públicos do setor bancário brasileiro, garantindo coerência e rastreabilidade às estimativas apresentadas.
 
@@ -77,18 +77,18 @@
 
 &emsp; A modelagem considera exclusivamente os **efeitos incrementais** da solução, isto é, o impacto adicional gerado pela otimização da concessão de limites de crédito sobre a carteira existente — e não a receita total do banco.
 
-&emsp; A função objetivo do projeto, conforme definido pelo parceiro, consiste na maximização da receita associada ao uso do cartão, dada pelos seguintes parâmetros:
+&emsp; A função objetivo do projeto, informada pelo Banco Pan no kick-off<sup>4</sup>, consiste na maximização da receita associada ao uso do cartão, dada pelos seguintes parâmetros:
 
-- **Taxa média de utilização do limite:** 75% (faixa entre 70% e 80%)
-- **Taxa de interchange:** 1,75%
+- **Taxa média de utilização do limite:** 75% (faixa entre 70% e 80%)<sup>1</sup>
+- **Taxa de interchange:** 1,75%<sup>2</sup>
 
-&emsp; Assim, a receita esperada por cliente é proporcional a: `Limite concedido × 75% × 1,75%`
+&emsp; Assim, a receita esperada por cliente é proporcional a: `Limite concedido × 75% × 1,75%`<sup>1,2</sup>
 
-&emsp; Além disso, a solução incorpora explicitamente o risco de crédito, modelado a partir da probabilidade de inadimplência (PD) derivada do `score_interno`, bem como métricas observáveis como `over30mob3`, que permitem estimar a inadimplência física (proporção de clientes inadimplentes) e a inadimplência financeira (perda ponderada pelo valor concedido).
+&emsp; Além disso, a solução incorpora explicitamente o risco de crédito, modelado a partir da probabilidade de inadimplência (PD) derivada do `score_interno`, bem como métricas observáveis como `over30mob3`<sup>4</sup>, que permitem estimar a inadimplência física (proporção de clientes inadimplentes) e a inadimplência financeira (perda ponderada pelo valor concedido).
 
-&emsp; Outras restrições operacionais relevantes incorporadas ao modelo:
+&emsp; Outras restrições operacionais relevantes, igualmente informadas pelo Banco Pan no kick-off<sup>4</sup>:
 
-- Limite máximo de crédito: R$ 25.000 (definido pelo parceiro)
+- Limite máximo de crédito: R$ 25.000<sup>3</sup>
 - Limite dinâmico em função da variável `delta_capacidade_pagamento`
 - Concessão condicionada à propensão de contratação (`score_propensao_contrato`)
 - Clientes com `flag_filtro` ativo são excluídos da análise
@@ -99,20 +99,20 @@
 
 ### 4.2 Investimento Inicial
 
-&emsp; O investimento inicial corresponde aos custos de desenvolvimento e implementação da solução no ambiente do banco. Os valores abaixo são **premissas estimadas** com base em referências de mercado para projetos de ciência de dados em instituições financeiras de médio porte.
+&emsp; O investimento inicial corresponde aos custos de desenvolvimento e implementação da solução no ambiente do banco. Os valores abaixo são **premissas estimadas**<sup>5</sup> com base em referências de mercado para projetos de ciência de dados em instituições financeiras de médio porte.
 
 <div align="center">
 <sub>Tabela X – Investimento Inicial da Solução</sub>
 </div>
 
-| **Componente**                   | **Valor (R$)** |
-| :------------------------------- | -------------: |
-| Desenvolvimento do modelo        |      150.000   |
-| Integração com sistemas          |       60.000   |
-| Testes e validação               |       30.000   |
-| Governança e segurança de dados  |       20.000   |
-| Implantação assistida            |       20.000   |
-| **Total investimento inicial**   |  **280.000**   |
+| **Componente**                   | **Valor (R$)** | **Fonte**                            |
+| :------------------------------- | -------------: | :----------------------------------- |
+| Desenvolvimento do modelo        |      150.000   | Robert Half (2025)                   |
+| Integração com sistemas          |       60.000   | FEBRABAN Tec. Bancária (2024)        |
+| Testes e validação               |       30.000   | Robert Half (2025)                   |
+| Governança e segurança de dados  |       20.000   | FEBRABAN LGPD / SARB 025 (2021)      |
+| Implantação assistida            |       20.000   | FEBRABAN Tec. Bancária (2024)        |
+| **Total investimento inicial**   |  **280.000**   | —                                    |
 
 <div align="center">
 <sub>Fonte: Elaborado pelos autores (2026)</sub>
@@ -122,19 +122,19 @@
 
 ### 4.3 Custos Operacionais Anuais
 
-&emsp; Os custos operacionais correspondem às despesas recorrentes para manter a solução em funcionamento ao longo do primeiro ano. Os valores são **premissas estimadas** com base em referências de mercado para manutenção de modelos analíticos em ambiente bancário.
+&emsp; Os custos operacionais correspondem às despesas recorrentes para manter a solução em funcionamento ao longo do primeiro ano. Os valores são **premissas estimadas**<sup>5</sup> com base em referências de mercado para manutenção de modelos analíticos em ambiente bancário.
 
 <div align="center">
 <sub>Tabela X – Custos Operacionais Anuais</sub>
 </div>
 
-| **Componente**                   | **Valor (R$)** |
-| :------------------------------- | -------------: |
-| Monitoramento do modelo          |       60.000   |
-| Infraestrutura computacional     |       40.000   |
-| Ajustes periódicos               |       30.000   |
-| Suporte analítico                |       20.000   |
-| **Total custos anuais**          |  **150.000**   |
+| **Componente**                   | **Valor (R$)** | **Fonte**                            |
+| :------------------------------- | -------------: | :----------------------------------- |
+| Monitoramento do modelo          |       60.000   | Robert Half (2025)                   |
+| Infraestrutura computacional     |       40.000   | Azure Calculadora de Preços (2025)   |
+| Ajustes periódicos               |       30.000   | Robert Half (2025)                   |
+| Suporte analítico                |       20.000   | Robert Half (2025)                   |
+| **Total custos anuais**          |  **150.000**   | —                                    |
 
 <div align="center">
 <sub>Fonte: Elaborado pelos autores (2026)</sub>
@@ -144,121 +144,90 @@
 
 ### 4.4 Benefícios Econômicos Estimados
 
-&emsp; A geração de valor da solução ocorre pela otimização conjunta de três dimensões: (i) **volume concedido com maior eficiência**, com alocação de limites mais aderente à capacidade de pagamento; (ii) **aumento da taxa de utilização e conversão**, com uso do cartão condicionado ao limite ofertado e à propensão de contratação; e (iii) **controle de risco**, com redução de perdas via seleção e ajuste de limites baseados na PD.
+&emsp; A geração de valor da solução ocorre por duas dimensões: **(i) receita incremental de interchange**, pela melhora na alocação de limites para clientes com capacidade de pagamento subutilizada; e **(ii) redução de perdas por inadimplência**, pelo ajuste de limites de clientes sobre-limitados no segmento de maior risco. Ambos os benefícios são calculados a partir de premissas concretas sobre o número de clientes impactados e o valor médio de ajuste de limite<sup>9</sup>, aplicadas diretamente à fórmula de receita informada pelo Banco Pan no kick-off<sup>1,2,4</sup>.
 
-&emsp; Para quantificar os benefícios, são adotadas as seguintes **premissas de base**. Importante: o ganho de receita é estimado sobre a **carteira total** (todos os clientes beneficiados pela melhor alocação de limites), enquanto a redução de perdas incide sobre o **segmento de maior risco** (decil de clientes com maior PD, foco prioritário do controle de inadimplência). Essa distinção de escopo é intencional e reflete o mecanismo de ação da solução.
+**Benefício 1 — Receita incremental de interchange**
 
-- **Receita base estimada da carteira analisada: R$ 24.000.000** — premissa derivada da aplicação da fórmula de receita por cliente sobre uma carteira hipotética de **1.000.000 de clientes** com limite médio de R$ 1.800, compatível com a escala de operações do Banco Pan no segmento de crédito massificado para pessoa física. Verificação: 1.000.000 × R$ 1.800 × 75% × 1,75% = **R$ 23.625.000 ≈ R$ 24.000.000**.
-- **Base de perdas por inadimplência: R$ 10.000.000** — premissa estimada considerando que o modelo atua prioritariamente sobre o **decil de maior risco da carteira** (~100.000 clientes), segmento com exposição total concedida de R$ 180.000.000 (100.000 × R$ 1.800). Aplicando taxa de inadimplência financeira de 5,6% sobre esse segmento — taxa compatível com os dados do BCB (2023), que reportam inadimplência acima de 30 dias entre 5% e 8% para cartão de crédito em segmentos massificados de pessoa física —, obtém-se: 100.000 × R$ 1.800 × 5,6% = **R$ 10.080.000 ≈ R$ 10.000.000**.
+&emsp; **Premissa:** o modelo identifica **10% da carteira** (100.000 clientes<sup>6,9</sup>) com limites abaixo do valor ótimo calculado a partir da `delta_capacidade_pagamento`<sup>4</sup>, e eleva o limite desses clientes em **R$ 250 em média**<sup>9</sup>.
+
+> 100.000 × R$ 250 × 75%<sup>1</sup> × 1,75%<sup>2</sup> = **R$ 328.125 ≈ R$ 328.000/ano**
+
+**Benefício 2 — Redução de perdas por inadimplência**
+
+&emsp; **Premissa:** o modelo identifica **3% do decil de maior risco** (3.000 clientes de um total estimado de 100.000<sup>6,9</sup>) com exposição acima da capacidade real de pagamento, e reduz o limite desses clientes em **R$ 900 em média**<sup>9</sup> (de R$ 1.800<sup>7</sup> para R$ 900). A taxa de inadimplência aplicada é de 5,6%<sup>8</sup>.
+
+> 3.000 × R$ 900 × 5,6%<sup>8</sup> = **R$ 151.200 ≈ R$ 151.000/ano** em perdas evitadas
 
 ---
 
-### 4.5 Análise de Cenários
-
-&emsp; Para garantir robustez à análise, foram considerados dois cenários com premissas distintas:
-
-#### 4.5.1 Cenário Base (ganho moderado)
-
-**Premissas:**
-
-- **Ganho incremental de 3% sobre a receita base da carteira** (R$ 24.000.000), decorrente de melhor adequação entre limite ofertado e capacidade de pagamento do cliente em toda a carteira. Esse ganho reflete maior utilização efetiva do crédito concedido pela melhoria na alocação de limites, e é aplicado sobre a receita total dos 1.000.000 clientes.
-- **Redução de 2% sobre o volume atual de perdas por inadimplência do segmento-alvo** (R$ 10.000.000), decorrente da filtragem mais eficiente de clientes com alta PD e do ajuste dos limites concedidos no decil de maior risco da carteira.
-
-**Cálculo:**
-
-**Receita incremental:**
-> 3% × R$ 24.000.000 = **R$ 720.000**
-
-**Redução de perdas:**
-> 2% × R$ 10.000.000 = **R$ 200.000**
+### 4.5 Cálculo do ROI
 
 **Benefício total bruto:**
-> R$ 720.000 + R$ 200.000 = **R$ 920.000**
+> R$ 328.000 + R$ 151.000 = **R$ 479.000**
 
-**Benefício líquido (descontados os custos anuais):**
-> R$ 920.000 − R$ 150.000 = **R$ 770.000**
+**Benefício líquido (descontados os custos operacionais anuais):**
+> R$ 479.000 − R$ 150.000<sup>5</sup> = **R$ 329.000**
 
 **Cálculo do ROI:**
 > ROI = (Benefício líquido / Investimento inicial) × 100
-> ROI = (R$ 770.000 / R$ 280.000) × 100 = **275%**
+> ROI = (R$ 329.000 / R$ 280.000<sup>5</sup>) × 100 = **≈ 118%**
 
 ---
 
-#### 4.5.2 Cenário Conservador (ganho restrito)
+### 4.6 Interpretação dos Resultados
 
-**Premissas:**
+&emsp; O ROI de aproximadamente 118% indica que o projeto é **economicamente viável**: o benefício líquido gerado no primeiro ano (R$ 329.000) supera o valor do investimento inicial (R$ 280.000), o que significa que a solução paga seu custo de implementação ainda no primeiro ano de operação, com geração adicional de valor de R$ 49.000.
 
-- **Ganho incremental de 2% sobre a receita base da carteira** (R$ 24.000.000), representando menor ganho de eficiência do modelo na melhoria da utilização efetiva do crédito.
-- **Redução de 1% sobre o volume atual de perdas por inadimplência do segmento-alvo** (R$ 10.000.000), representando impacto menor na filtragem e controle de risco do decil de maior risco.
+&emsp; Esse resultado é conservador por construção: o benefício de receita considera apenas **10% dos clientes** como sub-limitados — parcela plausível para uma carteira nunca submetida a otimização algorítmica de limites —, e a redução de perdas incide sobre apenas **3% do decil de maior risco**<sup>9</sup>. Ambas as premissas representam o impacto mínimo esperado de um modelo que utiliza diretamente a PD e a `delta_capacidade_pagamento`<sup>4</sup> como critérios de ajuste.
 
-**Cálculo:**
+&emsp; Adicionalmente, os benefícios são recorrentes: nos anos seguintes, o retorno de R$ 329.000 se mantém sem o custo do investimento inicial, elevando significativamente o ROI acumulado. A análise também não considera benefícios secundários como redução de provisões contábeis e melhora em indicadores regulatórios, que agregariam valor adicional.
 
-**Receita incremental:**
-> 2% × R$ 24.000.000 = **R$ 480.000**
-
-**Redução de perdas:**
-> 1% × R$ 10.000.000 = **R$ 100.000**
-
-**Benefício total bruto:**
-> R$ 480.000 + R$ 100.000 = **R$ 580.000**
-
-**Benefício líquido (descontados os custos anuais):**
-> R$ 580.000 − R$ 150.000 = **R$ 430.000**
-
-**Cálculo do ROI:**
-> ROI = (Benefício líquido / Investimento inicial) × 100
-> ROI = (R$ 430.000 / R$ 280.000) × 100 ≈ **154%**
+&emsp; **Nota metodológica:** esta análise trata o investimento inicial como integralmente amortizado no primeiro ano, simplificação aceitável para fins de avaliação prévia de viabilidade. Em uma análise financeira completa, recomenda-se complementar com VPL (Valor Presente Líquido) e TIR (Taxa Interna de Retorno) ao longo de um horizonte multi-anual.
 
 ---
 
-### 4.6 Resumo Comparativo dos Cenários
+### 4.7 Conclusão
 
-<div align="center">
-<sub>Tabela X – Comparativo de Cenários</sub>
-</div>
-
-| **Item**                    | **Cenário Base** | **Cenário Conservador** |
-| :-------------------------- | ---------------: | ----------------------: |
-| Receita incremental         |      R$ 720.000  |            R$ 480.000   |
-| Redução de perdas           |      R$ 200.000  |            R$ 100.000   |
-| Benefício total bruto       |      R$ 920.000  |            R$ 580.000   |
-| Custos operacionais anuais  |     (R$ 150.000) |           (R$ 150.000)  |
-| Benefício líquido           |      R$ 770.000  |            R$ 430.000   |
-| Investimento inicial        |      R$ 280.000  |            R$ 280.000   |
-| **ROI (1 ano)**             |        **275%**  |              **≈ 154%** |
-
-<div align="center">
-<sub>Fonte: Elaborado pelos autores (2026)</sub>
-</div>
+&emsp; A análise financeira demonstra que a solução proposta apresenta retorno positivo já no primeiro ano de operação, com ROI de aproximadamente 118%. O benefício líquido de R$ 329.000 supera o investimento inicial de R$ 280.000, confirmando que o projeto cobre seu custo de implementação dentro do próprio primeiro ano. A viabilidade do resultado decorre de premissas conservadoras e rastreáveis — impacto restrito a 10% da carteira na dimensão de receita e a 3% do decil de maior risco na dimensão de perdas —, o que torna a estimativa robusta mesmo sob desempenho moderado do modelo. O alinhamento direto com a função objetivo definida pelo parceiro no kick-off<sup>4</sup> — maximização da receita de interchange ajustada ao risco — confirma que o projeto é **economicamente viável e operacionalmente consistente**, com potencial de geração de valor crescente nos anos subsequentes.
 
 ---
 
-### 4.7 Interpretação dos Resultados
+### 4.8 Notas
 
-&emsp; Os resultados indicam que o projeto apresenta **viabilidade econômica consistente**, mesmo sob diferentes níveis de desempenho do modelo.
+**[1]** Taxa média de utilização do limite de crédito (faixa de 70% a 80%, valor central de 75% adotado na modelagem). Informado pelo Banco Pan no kick-off do projeto.
 
-&emsp; No **cenário base**, o ROI de aproximadamente 275% reflete o alto potencial de geração de valor associado à otimização da concessão de crédito: cada real investido inicialmente gera, em 1 ano, aproximadamente R$ 2,75 em retorno líquido. Esse resultado é sustentado pela relação direta entre limite otimizado, utilização do cartão e receita de interchange — mecanismo central da função objetivo definida pelo parceiro.
+**[2]** Taxa de interchange de 1,75% sobre o volume transacionado no cartão de crédito. Informada pelo Banco Pan no kick-off do projeto. Compatível com as taxas de intercâmbio para cartões de crédito em operações de crédito massificado divulgadas pela ABECS (2023).
 
-&emsp; No **cenário conservador**, mesmo com ganhos reduzidos, o projeto mantém ROI superior a 100%, o que significa recuperação integral do investimento inicial com geração adicional de valor líquido de R$ 430.000. Esse resultado indica que a viabilidade do projeto **não depende de hipóteses otimistas**, mas sim de melhorias operacionais plausíveis e diretamente alinhadas à lógica do modelo.
+**[3]** Limite máximo de crédito de R$ 25.000 por cliente. Definido e informado pelo Banco Pan no kick-off do projeto.
 
-&emsp; Adicionalmente, destacam-se como fatores que reforçam a solidez da análise:
+**[4]** Variáveis operacionais (`score_interno`, `over30mob3`, `delta_capacidade_pagamento`, `score_propensao_contrato` e `flag_filtro`) e função objetivo de maximização da receita de interchange. Informados pelo Banco Pan no kick-off do projeto.
 
-- O modelo incorpora restrições reais do negócio (capacidade de pagamento, PD, limites máximos), tornando as premissas de ganho mais conservadoras e realistas.
-- Os benefícios são recorrentes, ou seja, em anos futuros o retorno se mantém sem o custo de investimento inicial, elevando o ROI acumulado.
-- A análise não considera benefícios secundários como ganhos de imagem, redução de provisões contábeis e melhora em indicadores regulatórios, que agregariam valor adicional.
+**[5]** Custos de mão de obra (desenvolvimento, testes, monitoramento, ajustes e suporte analítico) derivados das faixas salariais para profissionais de dados publicadas por Robert Half (2025). Custos de integração de sistemas e implantação assistida referenciados na FEBRABAN Pesquisa de Tecnologia Bancária (2024). Governança e segurança de dados balizados pela FEBRABAN LGPD / Norma SARB 025/21. Infraestrutura computacional estimada com base na Calculadora de Preços Microsoft Azure (2025).
 
-&emsp; **Nota metodológica:** esta análise trata o investimento inicial como integralmente amortizado no primeiro ano, o que é uma simplificação aceitável para fins de avaliação prévia de viabilidade. Em uma análise financeira completa, recomenda-se complementar com VPL (Valor Presente Líquido) e TIR (Taxa Interna de Retorno) ao longo de um horizonte multi-anual.
+**[6]** Carteira hipotética de 1.000.000 de clientes e decil de maior risco de 100.000 clientes. Estimativa dos autores, compatível com a escala de operações do Banco Pan no segmento de crédito massificado para pessoa física.
+
+**[7]** Limite médio de R$ 1.800 por cliente. Estimativa dos autores, compatível com os dados de concessão de cartão de crédito para pessoa física no segmento de bancos de crédito massificado divulgados pelo Banco Central do Brasil (BCB, Nota de Crédito — Pessoas Físicas, 2023).
+
+**[8]** Taxa de inadimplência financeira de 5,6%, estimativa pontual dentro da faixa de 5% a 8% reportada para cartão de crédito em segmentos massificados de pessoa física (acima de 30 dias de atraso). Banco Central do Brasil, Relatório de Economia Bancária, 2023.
+
+**[9]** Premissas dos autores para dimensionamento do impacto do modelo, declaradas como hipóteses de viabilidade na ausência de dados sobre a política vigente de concessão do banco: **(a) 10% da carteira** como proporção de clientes sub-limitados — parcela plausível para uma carteira nunca submetida a otimização algorítmica de limites; **(b) +R$ 250** como ajuste médio de limite para esses clientes — equivalente a aproximadamente 14% do limite médio de R$ 1.800<sup>7</sup>, incremento modesto e compatível com revisão baseada em capacidade de pagamento; **(c) 3% do decil de maior risco** como proporção de clientes sobre-limitados — parcela mínima do segmento mais crítico; **(d) −R$ 900** como redução média de limite — equivalente a 50% do limite médio<sup>7</sup>, aplicável a clientes com PD elevada identificados pelo `score_interno`<sup>4</sup>.
 
 ---
-
-### 4.8 Conclusão
-
-&emsp; A análise financeira demonstra que a solução proposta apresenta retorno positivo já no primeiro ano de operação, com ROI entre 154% e 275% dependendo do cenário considerado. A robustez do resultado frente à variação das premissas, aliada ao alinhamento direto com a função objetivo definida pelo parceiro — maximização da receita ajustada ao risco —, confirma que o projeto é **economicamente viável e operacionalmente consistente**, com potencial relevante de geração de valor para o Banco Pan.
 
 ## 5. Referências
 
-&emsp; BANCO CENTRAL DO BRASIL. **Relatório de Economia Bancária**. Brasília: BCB, 2023. Disponível em: https://www.bcb.gov.br. Acesso em: abr. 2026.
+&emsp; ROBERT HALF. **Guia Salarial 2025**. São Paulo: Robert Half, 2025. Faixas salariais para profissionais de tecnologia e dados no Brasil, incluindo cientistas de dados e engenheiros de machine learning. Disponível em: https://www.roberthalf.com/br/pt/insights/guia-salarial. Acesso em: abr. 2026.
 
-&emsp; BANCO CENTRAL DO BRASIL. **Relatório de Estabilidade Financeira**. Brasília: BCB, 2023. Disponível em: https://www.bcb.gov.br. Acesso em: abr. 2026.
+&emsp; FEBRABAN — FEDERAÇÃO BRASILEIRA DE BANCOS. **Pesquisa FEBRABAN de Tecnologia Bancária 2024**. São Paulo: FEBRABAN, 2024. Inclui dados de investimento em TI, projetos de integração e implantação de soluções analíticas no setor bancário brasileiro. Disponível em: https://cmsarquivos.febraban.org.br/Arquivos/documentos/PDF/Pesquisa%20Febraban%20de%20Tecnologia%20Banc%C3%A1ria%202024.pdf. Acesso em: abr. 2026.
 
-&emsp; ASSOCIAÇÃO BRASILEIRA DAS EMPRESAS DE CARTÕES DE CRÉDITO E SERVIÇOS (ABECS). **Indicadores de mercado de cartões**. São Paulo: ABECS, 2023. Disponível em: https://www.abecs.org.br. Acesso em: abr. 2026.
+&emsp; FEBRABAN — FEDERAÇÃO BRASILEIRA DE BANCOS. **Guia Prático LGPD para o Setor Bancário / Norma SARB 025/21**. São Paulo: FEBRABAN, 2021. Orienta requisitos de governança de dados e segurança da informação para instituições financeiras no contexto da Lei Geral de Proteção de Dados. Disponível em: https://portal.febraban.org.br/noticia/3384/pt-br. Acesso em: abr. 2026.
+
+&emsp; MICROSOFT AZURE. **Calculadora de Preços Azure**. 2025. Ferramenta de estimativa de custos de infraestrutura em nuvem para cargas de trabalho de machine learning e analytics. Disponível em: https://azure.microsoft.com/pt-br/pricing/calculator/. Acesso em: abr. 2026.
+
+&emsp; BANCO CENTRAL DO BRASIL. **Nota de Crédito — Pessoas Físicas**. Brasília: BCB, 2023. Publicação mensal com dados de concessão, estoque e taxas de crédito para pessoas físicas. Disponível em: https://www.bcb.gov.br/estatisticas/notacredito. Acesso em: abr. 2026.
+
+&emsp; BANCO CENTRAL DO BRASIL. **Relatório de Economia Bancária**. Brasília: BCB, 2023. Inclui dados de inadimplência por modalidade de crédito, segmento e prazo de atraso. Disponível em: https://www.bcb.gov.br/publicacoes/relatorioeconomiabancaria. Acesso em: abr. 2026.
+
+&emsp; BANCO CENTRAL DO BRASIL. **Relatório de Estabilidade Financeira**. Brasília: BCB, 2023. Disponível em: https://www.bcb.gov.br/publicacoes/ref. Acesso em: abr. 2026.
+
+&emsp; ASSOCIAÇÃO BRASILEIRA DAS EMPRESAS DE CARTÕES DE CRÉDITO E SERVIÇOS (ABECS). **Indicadores de mercado de cartões**. São Paulo: ABECS, 2023. Inclui dados sobre volume transacionado, taxas de intercâmbio e comportamento do mercado de cartões de crédito no Brasil. Disponível em: https://www.abecs.org.br. Acesso em: abr. 2026.
