@@ -21,3 +21,8 @@ def arquivo(caminho):
             clientes.append(linha)
     
     return clientes
+
+
+if __name__ == "algoritmo_simples":
+    caminho = "apps/base_ref_M1_v2_amostra.csv"
+        
