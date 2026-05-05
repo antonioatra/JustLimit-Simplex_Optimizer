@@ -206,3 +206,5 @@ Também há uma hipótese importante no uso do `score_propensao_contrato`: a nor
 Se o custo da inadimplência aumentar, a parcela $PD_i \cdot LGD$ cresce na função objetivo e reduz o retorno líquido esperado do cliente. Com isso, a solução ótima tende a conceder limites menores e a retirar clientes de maior risco da oferta. Se o `delta_capacidade_pagamento` diminuir ou ficar negativo, a restrição $L_i \leq \alpha_i \cdot CP_i$ reduz diretamente o limite possível ou leva o cliente para a pré-filtragem.
 
 Na tomada de decisão da empresa, essas variações mudam quem recebe oferta e qual limite deve ser aprovado.
+
+## C) Análise de sensibilidade do modelo
