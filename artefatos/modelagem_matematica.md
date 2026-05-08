@@ -208,3 +208,22 @@ Se o custo da inadimplência aumentar, a parcela $PD_i \cdot LGD$ cresce na fun�
 Na tomada de decisão da empresa, essas variações mudam quem recebe oferta e qual limite deve ser aprovado.
 
 ## C) Análise de sensibilidade do modelo
+
+### 1) Aplicação prática
+
+A análise de sensibilidade é especialmente relevante no problema de concessão de cartão de crédito do Banco Pan porque os parâmetros que governam a função objetivo e as restrições do modelo não são valores estáticos: refletem condições de mercado, premissas operacionais e estimativas estatísticas que podem se alterar ao longo do tempo. Compreender quanto a solução ótima muda em resposta a essas variações é o que separa uma recomendação pontual de uma política de crédito robusta e auditável.
+
+Três grupos de parâmetros concentram a maior parte da incerteza relevante para a tomada de decisão neste modelo:
+
+- **$PD_i$ (probabilidade de inadimplência por cliente)**: é o output de um modelo de machine learning recalibrado periodicamente. Mudanças no perfil da safra, no cenário macroeconômico ou na própria recalibração do modelo podem deslocar os valores de $PD_i$ para cima ou para baixo, alterando o retorno líquido esperado de cada cliente.
+- **$LGD$ (Loss Given Default)**: é fornecido pelo parceiro e reflete a eficiência do processo de cobrança e recuperação. Um aprimoramento desse processo, ou uma deterioração no contexto judicial e regulatório de cobrança, modifica diretamente o custo esperado da inadimplência.
+- **$r_{ic}$ (interchange) e $u$ (utilização esperada)**: estão sujeitos a mudanças regulatórias do Banco Central, a alterações no comportamento de consumo dos clientes e a renegociações com bandeiras. Pequenas oscilações nesses parâmetros afetam linearmente a receita esperada por real de limite concedido.
+
+Do ponto de vista decisório, a análise de sensibilidade permite que o time de políticas de crédito do Banco Pan:
+
+1. **Avalie a robustez da carteira recomendada.** Se pequenas variações nos parâmetros levam a grandes alterações na composição da carteira, a recomendação é frágil e exige cautela na implementação. Se, ao contrário, a solução é estável dentro de um intervalo realista de variação, há maior segurança para colocar a política em produção.
+2. **Identifique parâmetros críticos.** Nem todo parâmetro tem o mesmo impacto sobre a solução ótima. Saber qual deles, ao variar, mais afeta o retorno esperado da carteira orienta investimentos em melhoria de modelos de risco (PD), em parcerias e processos de cobrança (LGD) ou em iniciativas comerciais (r_{ic}, u).
+3. **Construa cenários para o comitê de crédito.** Em vez de apresentar uma única solução, o time pode levar a recomendação acompanhada de cenários de stress (por exemplo, deterioração de 10% no PD médio da safra, aumento de 20% no LGD, ou queda regulatória do interchange), apoiando decisões em condições de incerteza e dando visibilidade do downside antes da execução.
+4. **Reduza retrabalho operacional.** Conhecendo o intervalo de variação dos parâmetros para o qual a solução atual permanece ótima, evita-se reexecutar o modelo a cada pequena oscilação dos inputs, gerando previsibilidade para os times de execução e BI.
+
+Em síntese, no contexto bancário em que parâmetros são estimativas e o ambiente é dinâmico, a análise de sensibilidade transforma o modelo de otimização de uma "caixa-preta de prescrição" em uma ferramenta de discussão estratégica, conectando o ótimo matemático à governança de crédito da instituição.
