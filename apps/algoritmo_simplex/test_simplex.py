@@ -116,5 +116,56 @@ class TestEncontrarLinhaPivo(unittest.TestCase):
         self.assertIsNone(alg.encontrar_linha_pivo(tableau, coluna_pivo=0))
 
 
+class TestPivotear(unittest.TestCase):
+
+    def test_pivotear_zera_coluna_pivo_exceto_linha_pivo(self):
+        tableau = [
+            [2.0, 4.0, 6.0],
+            [3.0, 1.0, 5.0],
+            [-1.0, -1.0, 0.0],
+        ]
+        resultado = alg.pivotear(tableau, linha_pivo=0, coluna_pivo=0)
+
+        self.assertTrue(math.isclose(resultado[0][0], 1.0, abs_tol=1e-9))
+        self.assertTrue(math.isclose(resultado[1][0], 0.0, abs_tol=1e-9))
+        self.assertTrue(math.isclose(resultado[2][0], 0.0, abs_tol=1e-9))
+
+    def test_pivotear_aplica_gauss_jordan_corretamente(self):
+        tableau = [
+            [2.0, 4.0, 6.0],
+            [3.0, 1.0, 5.0],
+            [-1.0, -1.0, 0.0],
+        ]
+        resultado = alg.pivotear(tableau, linha_pivo=0, coluna_pivo=0)
+
+        self.assertEqual(resultado[0], [1.0, 2.0, 3.0])
+        self.assertEqual(resultado[1], [0.0, -5.0, -4.0])
+        self.assertEqual(resultado[2], [0.0, 1.0, 3.0])
+
+    def test_pivotear_nao_muta_entrada(self):
+        original = [
+            [2.0, 4.0, 6.0],
+            [3.0, 1.0, 5.0],
+            [-1.0, -1.0, 0.0],
+        ]
+        snapshot = [list(linha) for linha in original]
+        alg.pivotear(original, linha_pivo=0, coluna_pivo=0)
+        self.assertEqual(original, snapshot)
+
+    def test_pivotear_com_pivo_fracionario(self):
+        tableau = [
+            [0.5, 1.0, 4.0],
+            [1.0, 2.0, 6.0],
+        ]
+        resultado = alg.pivotear(tableau, linha_pivo=0, coluna_pivo=0)
+
+        self.assertTrue(math.isclose(resultado[0][0], 1.0, abs_tol=1e-9))
+        self.assertTrue(math.isclose(resultado[0][1], 2.0, abs_tol=1e-9))
+        self.assertTrue(math.isclose(resultado[0][2], 8.0, abs_tol=1e-9))
+        self.assertTrue(math.isclose(resultado[1][0], 0.0, abs_tol=1e-9))
+        self.assertTrue(math.isclose(resultado[1][1], 0.0, abs_tol=1e-9))
+        self.assertTrue(math.isclose(resultado[1][2], -2.0, abs_tol=1e-9))
+
+
 if __name__ == "__main__":
     unittest.main()

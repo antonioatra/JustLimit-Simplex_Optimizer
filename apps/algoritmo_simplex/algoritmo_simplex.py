@@ -324,10 +324,23 @@ def encontrar_linha_pivo(tableau, coluna_pivo):
 
 
 def pivotear(tableau, linha_pivo, coluna_pivo):
-    # TODO SIMPLEX:
-    # Dividir a linha pivo pelo elemento pivo.
-    # Depois zerar os outros valores da coluna pivo usando operacoes de linha.
-    raise NotImplementedError("Simplex ainda nao implementado: pivoteamento")
+    """Aplica Gauss-Jordan na coluna pivo. Retorna novo tableau, nao muta entrada.
+
+    Linha pivo e' dividida pelo elemento pivo (que vira 1). Outras linhas tem
+    a coluna pivo zerada subtraindo multiplo apropriado da linha pivo.
+    """
+    pivo = tableau[linha_pivo][coluna_pivo]
+    nova_linha_pivo = [valor / pivo for valor in tableau[linha_pivo]]
+
+    novo_tableau = []
+    for i, linha in enumerate(tableau):
+        if i == linha_pivo:
+            novo_tableau.append(nova_linha_pivo)
+            continue
+        fator = linha[coluna_pivo]
+        nova_linha = [linha[j] - fator * nova_linha_pivo[j] for j in range(len(linha))]
+        novo_tableau.append(nova_linha)
+    return novo_tableau
 
 
 def extrair_solucao(tableau, qtd_variaveis):
