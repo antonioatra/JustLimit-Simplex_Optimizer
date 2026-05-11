@@ -3,8 +3,9 @@ import math
 import os
 import sys
 
+import funcao_objetivo
 
-# Parametros do problema
+
 TAXA_UTILIZACAO = 0.75
 TAXA_INTERCHANGE = 0.0175
 LGD = 0.80
@@ -14,6 +15,12 @@ MULTIPLO_LIMITE = 50
 VOLUME_TOTAL_MAXIMO = 10000
 RISCO_FINANCEIRO_MAXIMO = 0.40
 QTD_CLIENTES = 5
+
+PARAMS_FO = {
+    "taxa_utilizacao": TAXA_UTILIZACAO,
+    "taxa_interchange": TAXA_INTERCHANGE,
+    "lgd": LGD,
+}
 
 
 COLUNAS = [
@@ -123,43 +130,37 @@ def motivo_reprovacao(cliente):
 
 
 def escolher_5_clientes(clientes):
-    escolhidos = []
-    indices_usados = []
+    """Estratifica elegiveis por pd_produto e pega 5 em quantis (perfis diferentes).
 
-    # Primeiro pego os 5 primeiros elegiveis
-    for i, cliente in enumerate(clientes):
-        if cliente_elegivel(cliente):
-            escolhidos.append(cliente)
-            indices_usados.append(i)
+    Se houver menos de 5 elegiveis, completa com inelegiveis pra manter o tamanho
+    do modelo. Determinismo: ordem por pd_produto + indices arredondados.
+    """
+    elegiveis = [c for c in clientes if cliente_elegivel(c)]
 
-        if len(escolhidos) == QTD_CLIENTES:
-            return escolhidos
+    if len(elegiveis) >= QTD_CLIENTES:
+        ordenados = sorted(elegiveis, key=lambda c: c["pd_produto"])
+        indices = [
+            round(i * (len(ordenados) - 1) / (QTD_CLIENTES - 1))
+            for i in range(QTD_CLIENTES)
+        ]
+        return [ordenados[i] for i in indices]
 
-    # Se nao tiver 5 elegiveis, completo com os proximos registros
-    for i, cliente in enumerate(clientes):
-        if i in indices_usados:
-            continue
-
-        escolhidos.append(cliente)
-
-        if len(escolhidos) == QTD_CLIENTES:
-            return escolhidos
-
-    return escolhidos
+    inelegiveis = [c for c in clientes if not cliente_elegivel(c)]
+    completar = inelegiveis[: QTD_CLIENTES - len(elegiveis)]
+    return list(elegiveis) + completar
 
 
-def normalizar_propensao(clientes):
-    scores = [cliente["score_propensao_contrato"] for cliente in clientes]
-    menor = min(scores)
-    maior = max(scores)
+def calcular_score_min_max_global(clientes):
+    """Min/max do score_propensao_contrato na base inteira de elegiveis.
 
-    for cliente in clientes:
-        if maior == menor:
-            cliente["p_contrato"] = 1.0
-        else:
-            cliente["p_contrato"] = (
-                cliente["score_propensao_contrato"] - menor
-            ) / (maior - menor)
+    Necessario porque a normalizacao de P_contrato e' parametro global da modelagem,
+    nao deve ser calculado dentro da amostra de 5 selecionados.
+    """
+    elegiveis = [c for c in clientes if cliente_elegivel(c)]
+    if not elegiveis:
+        return 0.0, 0.0
+    scores = [c["score_propensao_contrato"] for c in elegiveis]
+    return min(scores), max(scores)
 
 
 def multiplicador_risco(pd_produto):
@@ -171,10 +172,23 @@ def multiplicador_risco(pd_produto):
         return 1.0
 
 
-def montar_modelo(clientes):
+def montar_modelo(clientes, score_min_global, score_max_global):
+    """Monta A x <= b, vetor c, e propaga p_contrato/coef_objetivo aos clientes.
+
+    Funcao objetivo delegada ao modulo funcao_objetivo (min/max GLOBAL, params
+    centralizados em PARAMS_FO).
+    """
+    coefs = funcao_objetivo.calcular_coeficientes(
+        clientes, score_min_global, score_max_global, params=PARAMS_FO
+    )
+    c = funcao_objetivo.obter_vetor_c(coefs)
+
+    for cliente, item in zip(clientes, coefs):
+        cliente["p_contrato"] = item["p_contrato"]
+        cliente["coef_objetivo"] = item["c_i"]
+
     A = []
     b = []
-    c = []
     n = len(clientes)
 
     for i, cliente in enumerate(clientes):
@@ -182,36 +196,24 @@ def montar_modelo(clientes):
         cliente["multiplicador_risco"] = mult
 
         if cliente_elegivel(cliente):
-            limite_superior = cliente["delta_capacidade_pagamento"] * mult
-            limite_superior = min(limite_superior, LIMITE_MAXIMO)
+            limite_superior = min(
+                cliente["delta_capacidade_pagamento"] * mult, LIMITE_MAXIMO
+            )
         else:
             limite_superior = 0.0
 
         cliente["limite_superior"] = limite_superior
         cliente["status_pre_filtro"] = motivo_reprovacao(cliente)
 
-        receita_por_real = TAXA_UTILIZACAO * TAXA_INTERCHANGE
-        perda_por_real = cliente["pd_produto"] * LGD
-        coef_objetivo = cliente["p_contrato"] * (receita_por_real - perda_por_real)
-        cliente["coef_objetivo"] = coef_objetivo
-
-        # Restricao individual: Li <= limite_superior_i
         linha = [0.0] * n
         linha[i] = 1.0
         A.append(linha)
         b.append(limite_superior)
 
-        c.append(coef_objetivo)
-
-    # Restricao global de volume: L1 + L2 + ... + L5 <= VOLUME_TOTAL_MAXIMO
     A.append([1.0] * n)
     b.append(float(VOLUME_TOTAL_MAXIMO))
 
-    # Restricao de risco: soma((PD_i - risco_maximo) * Li) <= 0
-    linha_risco = []
-    for cliente in clientes:
-        linha_risco.append(cliente["pd_produto"] - RISCO_FINANCEIRO_MAXIMO)
-
+    linha_risco = [cliente["pd_produto"] - RISCO_FINANCEIRO_MAXIMO for cliente in clientes]
     A.append(linha_risco)
     b.append(0.0)
 
@@ -413,11 +415,11 @@ def main():
 
     entrada = achar_arquivo(entrada)
 
-    clientes = ler_clientes(entrada)
-    clientes = escolher_5_clientes(clientes)
-    normalizar_propensao(clientes)
+    clientes_base = ler_clientes(entrada)
+    score_min_global, score_max_global = calcular_score_min_max_global(clientes_base)
+    clientes = escolher_5_clientes(clientes_base)
 
-    A, b, c = montar_modelo(clientes)
+    A, b, c = montar_modelo(clientes, score_min_global, score_max_global)
     imprimir_modelo(clientes, A, b, c)
 
     try:
