@@ -203,9 +203,33 @@ O modelo proposto depende de dados que não descrevem toda a carteira: `over30mo
 
 Também há uma hipótese importante no uso do `score_propensao_contrato`: a normalização coloca o score entre 0 e 1, mas só muda a escala dos valores, sem calibrar esse número com a contratação observada. Por isso, ele não garante que represente a demanda real pelo cartão. Outro ponto é o tratamento do `delta_capacidade_pagamento` negativo, já que esses clientes são retirados antes da otimização, e não avaliados pelo próprio modelo.
 
-Se o custo da inadimplência aumentar, a parcela $PD_i \cdot LGD$ cresce na função objetivo e reduz o retorno líquido esperado do cliente. Com isso, a solução ótima tende a conceder limites menores e a retirar clientes de maior risco da oferta. Se o `delta_capacidade_pagamento` diminuir ou ficar negativo, a restrição $L_i \leq \alpha_i \cdot CP_i$ reduz diretamente o limite possível ou leva o cliente para a pré-filtragem.
+Além disso, a solução ótima é sensível aos parâmetros econômicos utilizados na função objetivo, principalmente ao valor de $LGD$. Se o custo da inadimplência aumentar, a parcela $PD_i \cdot LGD$ cresce e reduz o retorno líquido esperado do cliente.
 
-Na tomada de decisão da empresa, essas variações mudam quem recebe oferta e qual limite deve ser aprovado.
+Com os parâmetros definidos no modelo, a receita esperada de interchange corresponde a:
+
+$$
+0{,}75 \times 0{,}0175 = 0{,}013125
+$$
+
+ou aproximadamente $1{,}31\%$ do limite concedido.
+
+Se o banco trabalhar com $LGD = 0{,}80$, um cliente com $PD_i = 2\%$ terá perda esperada de:
+
+$$
+0{,}02 \times 0{,}80 = 0{,}016
+$$
+
+ou seja, $1{,}60\%$ do limite concedido, valor superior à receita esperada de $1{,}31\%$. Nesse caso, a contribuição líquida do cliente se torna negativa:
+
+$$
+0{,}013125 - 0{,}016 = -0{,}002875
+$$
+
+Com isso, o modelo tende a atribuir $L_i \approx 0$ para esse cliente, retirando-o automaticamente da carteira após o pós-processamento. Na prática, clientes de risco intermediário deixam de ser economicamente viáveis quando o custo da inadimplência aumenta.
+
+Se o `delta_capacidade_pagamento` diminuir ou ficar negativo, a restrição $L_i \leq \alpha_i \cdot CP_i$ reduz diretamente o limite possível ou leva o cliente para a pré-filtragem.
+
+Na tomada de decisão da empresa, essas variações mudam quem recebe oferta e qual limite deve ser aprovado. Isso mostra que o modelo não apenas encontra uma solução matemática ótima, mas também permite avaliar como mudanças nas condições econômicas alteram a composição da carteira e o perfil de risco assumido pelo banco.
 
 ## C) Análise de sensibilidade do modelo
 
