@@ -267,11 +267,27 @@ def imprimir_modelo(clientes, A, b, c):
 
 
 def montar_tableau(A, b, c):
-    # TODO SIMPLEX:
-    # Montar o tableau inicial.
-    # Precisa colocar as restricoes A, o vetor b e as variaveis de folga.
-    # A ultima linha deve ser a funcao objetivo com os coeficientes negativos de c.
-    raise NotImplementedError("Simplex ainda nao implementado: montar_tableau")
+    """Constroi tableau inicial pra max c^T x sujeito a A x <= b, x >= 0.
+
+    Formato (m+1) linhas x (n+m+1) colunas:
+        [A | I | b]    m restricoes com variaveis de folga (identidade m x m)
+        [-c | 0 | 0]   linha objetivo com coefs negados pra maximizacao
+    """
+    m = len(A)
+    n = len(c)
+
+    tableau = []
+    for i, linha_a in enumerate(A):
+        linha = list(linha_a)
+        for j in range(m):
+            linha.append(1.0 if j == i else 0.0)
+        linha.append(b[i])
+        tableau.append(linha)
+
+    linha_objetivo = [-coef for coef in c] + [0.0] * m + [0.0]
+    tableau.append(linha_objetivo)
+
+    return tableau
 
 
 def encontrar_coluna_pivo(tableau):
