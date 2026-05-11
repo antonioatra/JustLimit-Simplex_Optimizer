@@ -246,8 +246,209 @@ Três grupos de parâmetros concentram a maior parte da incerteza relevante para
 Do ponto de vista decisório, a análise de sensibilidade permite que o time de políticas de crédito do Banco Pan:
 
 1. **Avalie a robustez da carteira recomendada.** Se pequenas variações nos parâmetros levam a grandes alterações na composição da carteira, a recomendação é frágil e exige cautela na implementação. Se, ao contrário, a solução é estável dentro de um intervalo realista de variação, há maior segurança para colocar a política em produção.
-2. **Identifique parâmetros críticos.** Nem todo parâmetro tem o mesmo impacto sobre a solução ótima. Saber qual deles, ao variar, mais afeta o retorno esperado da carteira orienta investimentos em melhoria de modelos de risco (PD), em parcerias e processos de cobrança (LGD) ou em iniciativas comerciais (r_{ic}, u).
+2. **Identifique parâmetros críticos.** Nem todo parâmetro tem o mesmo impacto sobre a solução ótima. Saber qual deles, ao variar, mais afeta o retorno esperado da carteira orienta investimentos em melhoria de modelos de risco (PD), em parcerias e processos de cobrança (LGD) ou em iniciativas comerciais ($r_{ic}$, u).
 3. **Construa cenários para o comitê de crédito.** Em vez de apresentar uma única solução, o time pode levar a recomendação acompanhada de cenários de stress (por exemplo, deterioração de 10% no PD médio da safra, aumento de 20% no LGD, ou queda regulatória do interchange), apoiando decisões em condições de incerteza e dando visibilidade do downside antes da execução.
 4. **Reduza retrabalho operacional.** Conhecendo o intervalo de variação dos parâmetros para o qual a solução atual permanece ótima, evita-se reexecutar o modelo a cada pequena oscilação dos inputs, gerando previsibilidade para os times de execução e BI.
 
 Em síntese, no contexto bancário em que parâmetros são estimativas e o ambiente é dinâmico, a análise de sensibilidade transforma o modelo de otimização de uma "caixa-preta de prescrição" em uma ferramenta de discussão estratégica, conectando o ótimo matemático à governança de crédito da instituição.
+
+### 2) Variações na função objetivo
+
+A função objetivo do modelo é dada por:
+
+$$
+\max Z = \sum_{i} L_i \cdot P\_contrato_i \cdot \left( u \cdot r_{ic} - PD_i \cdot LGD \right)
+$$
+
+O coeficiente que multiplica $L_i$ para cada cliente $i$ é:
+
+$$
+P\_contrato_i \cdot (u \cdot r_{ic} - PD_i \cdot LGD)
+$$
+
+Pequenas variações em qualquer um dos parâmetros que compõem esse coeficiente — $u$, $r_{ic}$, $PD_i$ ou $LGD$ — alteram diretamente o retorno esperado da concessão de crédito e podem modificar a composição ótima da carteira.
+
+Os principais efeitos dessas variações são:
+
+- **Magnitude da contribuição.** Quanto maior o coeficiente líquido, maior o incentivo para o solver aumentar $L_i$ até os limites impostos pelas restrições operacionais.
+- **Sinal do coeficiente.** Se o termo $(u \cdot r_{ic} - PD_i \cdot LGD)$ se torna negativo, o cliente passa a gerar prejuízo esperado por real concedido.
+- **Sensibilidade do limiar de rentabilidade.** Existe um valor crítico de inadimplência dado por:
+
+$$
+PD^{*} = \frac{u \cdot r_{ic}}{LGD}
+$$
+
+Clientes com $PD_i > PD^{*}$ tendem a ser descartados pelo modelo.
+
+
+#### Exemplo numérico
+
+Considere os seguintes parâmetros:
+
+- $u = 0{,}75$
+- $r_{ic} = 0{,}0175$
+- $u \cdot r_{ic} = 0{,}013125$
+- $LGD = 0{,}80$
+
+Nesse cenário:
+
+$$
+PD^{*} = \frac{0{,}013125}{0{,}80}
+\approx 0{,}0164
+$$
+
+ou aproximadamente $1{,}64\%$.
+
+Considere dois clientes hipotéticos:
+
+| Cliente | $PD_i$ | $P\_contrato_i$ |
+|---|---|---|
+| A | 0,014 | 0,70 |
+| B | 0,018 | 0,70 |
+
+Assuma, para fins ilustrativos:
+
+$$
+L_i = R\$ 5.000
+$$
+
+
+### Cenário base ($LGD = 0{,}80$)
+
+#### Cliente A
+
+Coeficiente unitário:
+
+$$
+0{,}013125 - 0{,}014 \cdot 0{,}80
+$$
+
+$$
+= 0{,}001925
+$$
+
+Contribuição esperada:
+
+$$
+5.000 \cdot 0{,}70 \cdot 0{,}001925
+\approx 6{,}74
+$$
+
+Como a contribuição é positiva, o cliente permanece economicamente viável e tende a receber oferta de crédito.
+
+
+#### Cliente B
+
+Coeficiente unitário:
+
+$$
+0{,}013125 - 0{,}018 \cdot 0{,}80
+$$
+
+$$
+= -0{,}001275
+$$
+
+Contribuição esperada:
+
+$$
+5.000 \cdot 0{,}70 \cdot (-0{,}001275)
+\approx -4{,}46
+$$
+
+Como a contribuição esperada é negativa, o solver tende a atribuir:
+
+$$
+L_B \approx 0
+$$
+
+e o cliente é removido da carteira.
+
+
+### Cenário sensibilizado 1 — aumento de 10\% no $LGD$
+
+Considere:
+
+$$
+LGD = 0{,}88
+$$
+
+O novo limiar torna-se:
+
+$$
+PD^{*} = \frac{0{,}013125}{0{,}88}
+\approx 0{,}0149
+$$
+
+O modelo torna-se mais conservador.
+
+#### Cliente A
+
+Novo coeficiente:
+
+$$
+0{,}013125 - 0{,}014 \cdot 0{,}88
+= 0{,}000805
+$$
+
+O cliente continua viável, mas sua contribuição esperada cai significativamente.
+
+#### Cliente B
+
+Novo coeficiente:
+
+$$
+0{,}013125 - 0{,}018 \cdot 0{,}88
+= -0{,}002715
+$$
+
+O cliente permanece não lucrativo.
+
+
+### Cenário sensibilizado 2 — redução de 10\% no $LGD$
+
+Considere:
+
+$$
+LGD = 0{,}72
+$$
+
+Novo limiar:
+
+$$
+PD^{*} = \frac{0{,}013125}{0{,}72}
+\approx 0{,}0182
+$$
+
+O modelo torna-se menos conservador.
+
+#### Cliente A
+
+Novo coeficiente:
+
+$$
+0{,}013125 - 0{,}014 \cdot 0{,}72
+= 0{,}003045
+$$
+
+A contribuição esperada aumenta.
+
+#### Cliente B
+
+Novo coeficiente:
+
+$$
+0{,}013125 - 0{,}018 \cdot 0{,}72
+= 0{,}000165
+$$
+
+O coeficiente torna-se positivo. Assim, o cliente passa da condição de descarte para a condição de elegível à oferta.
+
+
+### Leitura dos resultados
+
+A análise evidencia a existência de uma região de fronteira no modelo. Clientes muito abaixo do limiar de rentabilidade permanecem lucrativos mesmo em cenários mais conservadores, enquanto clientes muito acima permanecem inviáveis em qualquer cenário razoável.
+
+Já clientes próximos do limiar podem mudar completamente de classificação com pequenas alterações em parâmetros econômicos como $LGD$, $PD_i$ ou $r_{ic}$. Isso mostra que a composição ótima da carteira não depende apenas do perfil dos clientes, mas também das hipóteses econômicas adotadas pelo banco.
+
+Do ponto de vista gerencial, a análise de sensibilidade permite identificar quais clientes pertencem ao núcleo robusto da carteira e quais pertencem à camada de fronteira, cuja aprovação depende fortemente do cenário econômico considerado.
