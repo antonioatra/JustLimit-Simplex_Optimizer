@@ -12,6 +12,12 @@ Arquivo principal:
 apps/algoritmo_simplex/algoritmo_simplex.py
 ```
 
+Arquivo de validacao por solver de referencia:
+
+```text
+apps/algoritmo_simplex/solver_referencia.py
+```
+
 ## 2. Escopo simplificado da solucao
 
 A modelagem matematica completa considera a carteira inteira de clientes elegiveis. Para a primeira versao do algoritmo, foi adotada uma simplificacao:
@@ -282,7 +288,45 @@ O comportamento esperado para essa etapa e:
 8. Extrair os valores de `L1`, `L2`, `L3`, `L4` e `L5`.
 9. Retornar a solucao, o valor otimo e o numero de iteracoes.
 
-## 8. Saida da aplicacao
+## 8. Solver de referencia para validacao
+
+Para validar a implementacao manual do Simplex, foi criado um segundo codigo:
+
+```text
+apps/algoritmo_simplex/solver_referencia.py
+```
+
+Esse codigo reaproveita exatamente a mesma montagem do modelo feita em `algoritmo_simplex.py`, ou seja, usa os mesmos clientes selecionados, a mesma funcao objetivo, a mesma matriz `A`, o mesmo vetor `b` e o mesmo vetor `c`.
+
+O caminho principal do solver de referencia usa:
+
+```text
+scipy.optimize.linprog(method="highs")
+```
+
+O HiGHS e um solver de programacao linear conhecido e usado em mercado e pesquisa. O script tambem possui um fallback por enumeracao de vertices com NumPy para resolver o caso pequeno de 5 variaveis caso o SciPy nao esteja instalado.
+
+Dependencias do solver de referencia:
+
+```bash
+python3 -m pip install -r apps/algoritmo_simplex/requirements.txt
+```
+
+Comando de execucao:
+
+```bash
+python3 apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_referencia.csv
+```
+
+Quando o Simplex manual estiver implementado e gerar um CSV, a comparacao pode ser feita com:
+
+```bash
+python3 apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_referencia.csv --manual-csv resultado_algoritmo_simplex.csv
+```
+
+A comparacao mostra, para cada cliente, o limite continuo do solver de referencia, o limite continuo do Simplex manual e a diferenca entre eles.
+
+## 9. Saida da aplicacao
 
 No estado atual, a saida e apresentada no console. A aplicacao imprime:
 
@@ -316,7 +360,7 @@ status
 
 alem das colunas originais da entrada.
 
-## 9. O que ainda nao foi implementado
+## 10. O que ainda nao foi implementado
 
 As principais pendencias sao:
 
@@ -325,9 +369,10 @@ As principais pendencias sao:
 - controle de inadimplencia fisica no pos-processamento;
 - reexecucao do modelo caso a inadimplencia fisica ultrapasse o baseline;
 - teto maximo variavel por perfil de renda;
-- aplicacao do min-max de `score_propensao_contrato` usando a base inteira, e nao apenas os 5 clientes selecionados.
+- aplicacao do min-max de `score_propensao_contrato` usando a base inteira, e nao apenas os 5 clientes selecionados;
+- comparacao final com o CSV gerado pelo Simplex manual, assim que a implementacao manual estiver concluida.
 
-## 10. Testes executados
+## 11. Testes executados
 
 Como a etapa do Simplex ainda esta pendente, os testes abaixo validam a leitura dos dados, a selecao dos clientes, a normalizacao da propensao, o calculo dos coeficientes e a montagem das restricoes.
 
@@ -423,7 +468,30 @@ SIMPLEX PENDENTE
 
 Interpretacao: nesse recorte, todos os clientes selecionados possuem `PD` superior a `0.40`. Por isso, todos os coeficientes da restricao de risco financeiro ficaram positivos. Como o lado direito da restricao e zero, a tendencia do modelo e limitar fortemente ou zerar os limites desses clientes quando o Simplex for implementado.
 
-## 11. Resultado obtido ate o momento
+### Execucao 4 - solver de referencia
+
+Comando:
+
+```bash
+python3 apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o /tmp/resultado_solver_referencia.csv
+```
+
+Resultado resumido:
+
+```text
+RESULTADO SOLVER DE REFERENCIA
+Solver: SciPy linprog HiGHS
+Valor otimo continuo: 0.00000000
+L1 token=0 | limite_continuo=0.000000
+L2 token=1 | limite_continuo=0.000000
+L3 token=3 | limite_continuo=0.000000
+L4 token=5 | limite_continuo=0.000000
+L5 token=6 | limite_continuo=0.000000
+```
+
+Interpretacao: para a amostra testada, todos os coeficientes relevantes da funcao objetivo sao menores ou iguais a zero. Assim, a melhor solucao continua encontrada pelo solver de referencia e conceder limite zero, com valor otimo igual a zero.
+
+## 12. Resultado obtido ate o momento
 
 A aplicacao ainda nao entrega a solucao otima, porque o metodo Simplex nao foi implementado. Mesmo assim, ela ja apresenta uma etapa essencial da solucao: a transformacao dos dados reais da base em um problema linear no formato:
 
