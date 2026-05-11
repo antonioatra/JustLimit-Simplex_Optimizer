@@ -291,19 +291,36 @@ def montar_tableau(A, b, c):
 
 
 def encontrar_coluna_pivo(tableau):
-    # TODO SIMPLEX:
-    # Procurar na ultima linha do tableau o coeficiente mais negativo.
-    # Essa coluna sera a coluna pivo.
-    # Se nao tiver valor negativo, o Simplex terminou.
-    raise NotImplementedError("Simplex ainda nao implementado: coluna pivo")
+    """Indice da coluna com coef mais negativo na linha objetivo (regra de Dantzig).
+
+    Ignora a ultima coluna (RHS). Retorna None se nenhum coef e' negativo,
+    indicando otimalidade.
+    """
+    coefs_objetivo = tableau[-1][:-1]
+    mais_negativo = min(coefs_objetivo)
+    if mais_negativo >= 0:
+        return None
+    return coefs_objetivo.index(mais_negativo)
 
 
 def encontrar_linha_pivo(tableau, coluna_pivo):
-    # TODO SIMPLEX:
-    # Fazer o teste da razao minima.
-    # Para cada linha, dividir o lado direito pelo valor positivo da coluna pivo.
-    # A menor razao define a linha pivo.
-    raise NotImplementedError("Simplex ainda nao implementado: linha pivo")
+    """Indice da linha vencedora no teste da razao minima.
+
+    Considera apenas linhas de restricao com tableau[i][coluna_pivo] > 0
+    e escolhe a menor razao b_i / a_i,coluna_pivo. Empate vai pra primeira
+    linha encontrada. Retorna None se nenhuma linha qualifica (LP ilimitado).
+    """
+    linhas_restricao = tableau[:-1]
+    melhor_razao = None
+    linha_escolhida = None
+    for i, linha in enumerate(linhas_restricao):
+        if linha[coluna_pivo] <= 0:
+            continue
+        razao = linha[-1] / linha[coluna_pivo]
+        if melhor_razao is None or razao < melhor_razao:
+            melhor_razao = razao
+            linha_escolhida = i
+    return linha_escolhida
 
 
 def pivotear(tableau, linha_pivo, coluna_pivo):

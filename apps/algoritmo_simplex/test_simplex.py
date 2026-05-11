@@ -49,9 +49,71 @@ class TestMontarTableau(unittest.TestCase):
 
         tableau = alg.montar_tableau(A, b, c)
 
-        # Linha objetivo nega todos os coefs: -(-0.5)=0.5, -(2.0)=-2.0
         self.assertTrue(math.isclose(tableau[-1][0], 0.5, abs_tol=1e-9))
         self.assertTrue(math.isclose(tableau[-1][1], -2.0, abs_tol=1e-9))
+
+
+class TestEncontrarColunaPivo(unittest.TestCase):
+
+    def test_escolhe_coluna_com_coef_mais_negativo(self):
+        tableau = [
+            [1.0, 0.0, 1.0, 0.0, 10.0],
+            [0.0, 1.0, 0.0, 1.0, 5.0],
+            [-3.0, -5.0, 0.0, 0.0, 0.0],
+        ]
+        self.assertEqual(alg.encontrar_coluna_pivo(tableau), 1)
+
+    def test_retorna_none_quando_otimo(self):
+        tableau = [
+            [1.0, 0.0, 1.0, 0.0, 10.0],
+            [0.0, 1.0, 0.0, 1.0, 5.0],
+            [0.0, 0.0, 3.0, 2.0, 30.0],
+        ]
+        self.assertIsNone(alg.encontrar_coluna_pivo(tableau))
+
+    def test_ignora_rhs_negativo(self):
+        tableau = [
+            [1.0, 1.0, 5.0],
+            [-1.0, -2.0, -100.0],
+        ]
+        self.assertEqual(alg.encontrar_coluna_pivo(tableau), 1)
+
+    def test_empate_pega_primeira_coluna(self):
+        tableau = [
+            [1.0, 1.0, 1.0, 0.0, 5.0],
+            [-3.0, -3.0, 0.0, 0.0, 0.0],
+        ]
+        self.assertEqual(alg.encontrar_coluna_pivo(tableau), 0)
+
+
+class TestEncontrarLinhaPivo(unittest.TestCase):
+
+    def test_razao_minima_escolhe_linha_correta(self):
+        # Coluna pivo = 0; razoes: linha 0 = 10/1=10, linha 1 = 8/2=4. Vence linha 1.
+        tableau = [
+            [1.0, 1.0, 1.0, 0.0, 10.0],
+            [2.0, 3.0, 0.0, 1.0, 8.0],
+            [-3.0, -5.0, 0.0, 0.0, 0.0],
+        ]
+        self.assertEqual(alg.encontrar_linha_pivo(tableau, coluna_pivo=0), 1)
+
+    def test_ignora_pivos_nao_positivos(self):
+        # Linha 0: pivo 0 (ignorada). Linha 1: pivo -2 (ignorada). Linha 2: pivo 4, razao 3.
+        tableau = [
+            [0.0, 1.0, 1.0, 0.0, 0.0, 5.0],
+            [-2.0, 0.0, 0.0, 1.0, 0.0, 8.0],
+            [4.0, 1.0, 0.0, 0.0, 1.0, 12.0],
+            [-3.0, -5.0, 0.0, 0.0, 0.0, 0.0],
+        ]
+        self.assertEqual(alg.encontrar_linha_pivo(tableau, coluna_pivo=0), 2)
+
+    def test_retorna_none_quando_ilimitado(self):
+        tableau = [
+            [0.0, 1.0, 1.0, 0.0, 5.0],
+            [-2.0, 3.0, 0.0, 1.0, 8.0],
+            [-3.0, -5.0, 0.0, 0.0, 0.0],
+        ]
+        self.assertIsNone(alg.encontrar_linha_pivo(tableau, coluna_pivo=0))
 
 
 if __name__ == "__main__":
