@@ -344,24 +344,62 @@ def pivotear(tableau, linha_pivo, coluna_pivo):
 
 
 def extrair_solucao(tableau, qtd_variaveis):
-    # TODO SIMPLEX:
-    # Depois do tableau final, descobrir quanto vale L1, L2, L3, L4 e L5.
-    # Se a coluna for basica, pega o valor da ultima coluna.
-    # Se nao for basica, o valor da variavel e zero.
-    raise NotImplementedError("Simplex ainda nao implementado: extrair solucao")
+    """Extrai os valores das primeiras qtd_variaveis colunas do tableau final.
+
+    Uma coluna e' basica se for um vetor unitario (exatamente um 1.0 numa linha
+    de restricao e zeros nas demais, incluindo linha objetivo). Variaveis nao
+    basicas valem zero.
+    """
+    solucao = [0.0] * qtd_variaveis
+    n_restricoes = len(tableau) - 1
+
+    for col in range(qtd_variaveis):
+        linha_do_um = None
+        eh_basica = True
+        for i, linha in enumerate(tableau):
+            valor = linha[col]
+            if math.isclose(valor, 1.0, abs_tol=1e-9):
+                if linha_do_um is not None:
+                    eh_basica = False
+                    break
+                linha_do_um = i
+            elif not math.isclose(valor, 0.0, abs_tol=1e-9):
+                eh_basica = False
+                break
+
+        if eh_basica and linha_do_um is not None and linha_do_um < n_restricoes:
+            solucao[col] = tableau[linha_do_um][-1]
+
+    return solucao
 
 
-def simplex(A, b, c):
-    # TODO SIMPLEX:
-    # Fluxo esperado:
-    # 1. montar_tableau(A, b, c)
-    # 2. enquanto existir coluna pivo:
-    #    - encontrar coluna pivo
-    #    - encontrar linha pivo
-    #    - pivotear
-    # 3. extrair solucao
-    # 4. retornar solucao, valor_otimo e quantidade de iteracoes
-    raise NotImplementedError("Simplex ainda nao implementado")
+def simplex(A, b, c, max_iteracoes=1000):
+    """Resolve max c^T x sujeito a A x <= b, x >= 0 pelo metodo Simplex.
+
+    Retorna (solucao, valor_otimo, iteracoes).
+    Levanta ValueError se o LP for ilimitado, RuntimeError se nao convergir.
+    """
+    tableau = montar_tableau(A, b, c)
+    iteracoes = 0
+
+    while iteracoes < max_iteracoes:
+        coluna_pivo = encontrar_coluna_pivo(tableau)
+        if coluna_pivo is None:
+            break
+
+        linha_pivo = encontrar_linha_pivo(tableau, coluna_pivo)
+        if linha_pivo is None:
+            raise ValueError("LP ilimitado: nenhuma linha pivo valida")
+
+        tableau = pivotear(tableau, linha_pivo, coluna_pivo)
+        iteracoes += 1
+
+    if iteracoes >= max_iteracoes:
+        raise RuntimeError(f"Simplex nao convergiu em {max_iteracoes} iteracoes")
+
+    solucao = extrair_solucao(tableau, len(c))
+    valor_otimo = tableau[-1][-1]
+    return solucao, valor_otimo, iteracoes
 
 
 def arredondar_50(valor):
