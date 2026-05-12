@@ -38,7 +38,7 @@ Os wireframes representam a estrutura de navegação e layout definidos antes da
 
 **Imagens Wireframe 2:**
 
-> **Tela 2 — Análise de Impacto **
+> **Tela 2 — Análise de Impacto**
 
 ![Análise de Impacto ](../assets/prototipo_frontend/wireframe_2.png)
 
@@ -114,7 +114,7 @@ Após a execução da otimização, o gestor precisa validar se a nova estratég
 
 | Passo | Tela | Ação do Usuário | Resposta do Sistema |
 |---|---|---|---|
-| 1 | Simulador (pós-execução) | Clica em "Comparação" ou "Dashboard" na sidebar | Navega para tela de Análise de Impacto |
+| 1 | Simulador (pós-execução) | Clica em "Comparação" na sidebar | Navega para tela de Análise de Impacto |
 | 2 | Análise de Impacto | Visualiza cards lado a lado: Estratégia Atual vs. Estratégia Otimizada | Exibe Inadimplência Financeira, Limite Médio e Receita Projetada para ambos os cenários |
 | 3 | Análise de Impacto | Analisa o gráfico "Curva Risco vs. Retorno" por cluster (A a F) | Curva com destaque nos pontos de clusters de alto risco (E e F em vermelho) |
 | 4 | Análise de Impacto | Examina tabela "Impacto de Limite por Clusters de Risco" | Detalhamento por decil: Perfil de Risco, Limite Atual, Novo Limite e Variação em R$ |
