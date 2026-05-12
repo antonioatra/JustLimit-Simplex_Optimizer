@@ -72,7 +72,7 @@ O gestor acessa o sistema pela primeira vez em um novo ciclo de safra. Ele preci
 | 4 | Simulador | Clica no ícone de importação CSV | Abre pop-up de Upload CSV |
 | 5 | Pop-up Upload CSV | Arrasta arquivo `.csv` para a área ou clica em "Escolha um arquivo" | Arquivo carregado, nome exibido na área de drop |
 | 6 | Pop-up Upload CSV | Clica em "Fazer upload" | Pop-up fecha, confirmação inline aparece no formulário |
-| 7 | Simulador | Clica em "▶ Executar Otimização Linear" | Tela transita para o estado pós-execução com KPIs e gráficos |
+| 7 | Simulador | Clica em "Executar Otimização Linear" | Tela transita para o estado pós-execução com KPIs e gráficos |
 
 **Regras de negócio validadas no fluxo:**
 - US03: geração de limite por cliente a partir de PD, renda e capacidade de pagamento
@@ -90,14 +90,12 @@ O gestor acessa o sistema pela primeira vez em um novo ciclo de safra. Ele preci
 ---
 
 > **Tela 1.2 — Pop-up de Upload de CSV**
-> *(inserir imagem: `upload.png`)*
 
 ![Pop-up Upload CSV](../assets/prototipo_frontend/upload.png)
 
 ---
 
 > **Tela 1.3 — Simulador de Cenários (após execução da otimização)**
-> *(inserir imagem: `Pós_otim_.png`)*
 
 ![Simulador após a otimização](../assets/prototipo_frontend/Pós_otim.png)
 
@@ -130,9 +128,8 @@ Após a execução da otimização, o gestor precisa validar se a nova estratég
 **Imagens do Fluxo 2:**
 
 > **Tela 2.1 — Análise de Impacto (Comparação de Estratégias)**
-> *(inserir imagem: `Tela_3.png`)*
 
-![Análise de Impacto](../assets/prototipo_frontend/Tela_3.png)
+![Análise de Impacto](../assets/prototipo_frontend/Tela_2.png)
 
 ---
 
@@ -165,9 +162,8 @@ O gestor precisa auditar registros específicos da safra, verificando cliente a 
 **Imagens do Fluxo 3:**
 
 > **Tela 3.1 — Resultados Individuais com tabela de validação**
-> *(inserir imagem: `Tela_2.png`)*
 
-![Resultados Individuais](../assets/prototipo_frontend/Tela_2.png)
+![Resultados Individuais](../assets/prototipo_frontend/Tela_3.png)
 
 
 
