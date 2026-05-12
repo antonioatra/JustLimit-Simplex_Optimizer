@@ -488,7 +488,10 @@ def salvar_resultados(resultados, caminho_saida):
 
 
 def main():
-    entrada = "algoritmo_simples/clientes_exemplo.csv"
+    pasta_script = os.path.dirname(os.path.abspath(__file__))
+    entrada = os.path.normpath(
+        os.path.join(pasta_script, os.pardir, "base_ref_M1_v2_amostra.csv")
+    )
     saida = "resultado_algoritmo_simplex.csv"
 
     if len(sys.argv) >= 2:
