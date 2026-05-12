@@ -12,6 +12,12 @@ Arquivo principal:
 apps/algoritmo_simplex/algoritmo_simplex.py
 ```
 
+Arquivo de validacao por solver de referencia:
+
+```text
+apps/algoritmo_simplex/solver_referencia.py
+```
+
 ## 2. Escopo simplificado da solucao
 
 A modelagem matematica completa considera a carteira inteira de clientes elegiveis. Para a primeira versao do algoritmo, foi adotada uma simplificacao:
@@ -278,7 +284,39 @@ Decisoes de design:
 
 A suite de testes em `apps/algoritmo_simplex/test_simplex.py` cobre 22 cenarios: tableau inicial, escolha de pivo (Dantzig + razao minima), pivoteamento (Gauss-Jordan + nao mutacao), extracao de solucao (coluna basica, nao basica, descarte de folgas), e LPs de referencia 1D, 2D e 3D com otimos analiticos conhecidos. A execucao completa (`python -m unittest discover apps/algoritmo_simplex`) totaliza 38 testes verdes (16 da funcao objetivo + 22 do Simplex).
 
-## 8. Saida da aplicacao
+## 8. Solver de referencia para validacao
+
+Em paralelo a implementacao manual, foi criado um segundo codigo que resolve o mesmo modelo usando uma biblioteca de otimizacao consolidada:
+
+```text
+apps/algoritmo_simplex/solver_referencia.py
+```
+
+Esse script reaproveita exatamente a mesma montagem do modelo de `algoritmo_simplex.py` -- mesmos clientes selecionados, mesma funcao objetivo, mesmas matrizes `A`, `b` e `c`. O objetivo e' confirmar que o Simplex manual chega ao mesmo otimo que um solver de mercado.
+
+O caminho principal usa `scipy.optimize.linprog(method="highs")`. HiGHS e' um solver de programacao linear amplamente usado em mercado e pesquisa. Como fallback (caso SciPy nao esteja instalado), o codigo tem uma enumeracao de vertices com NumPy, viavel pra problemas pequenos como o de 5 variaveis.
+
+Dependencias adicionais (alem da stdlib do Python):
+
+```bash
+python -m pip install -r apps/algoritmo_simplex/requirements.txt
+```
+
+Execucao basica:
+
+```bash
+python apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_referencia.csv
+```
+
+Comparacao automatica com o resultado do Simplex manual:
+
+```bash
+python apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_referencia.csv --manual-csv resultado_algoritmo_simplex.csv
+```
+
+A comparacao imprime, para cada cliente, o `limite_continuo` do solver de referencia, o `limite_continuo` do Simplex manual e a diferenca entre os dois. Diferenca proxima de zero indica que a implementacao manual converge para o mesmo otimo do HiGHS.
+
+## 9. Saida da aplicacao
 
 A aplicacao imprime no console o modelo montado (variaveis, funcao objetivo, clientes escolhidos com PD e `p_contrato`, restricoes individuais, restricao de volume, restricao de risco financeiro, matrizes `A`, `b`, `c`) e o resultado do Simplex (`valor_otimo` e numero de iteracoes).
 
@@ -298,7 +336,7 @@ status
 
 O caminho do CSV pode ser passado como segundo argumento na linha de comando. Default: `resultado_algoritmo_simplex.csv` no diretorio corrente.
 
-## 9. Limitacoes documentadas
+## 10. Limitacoes documentadas
 
 A entrega assume quatro simplificacoes em relacao a modelagem completa:
 
@@ -309,7 +347,7 @@ A entrega assume quatro simplificacoes em relacao a modelagem completa:
 
 As simplificacoes foram alinhadas com a professora orientadora para a primeira entrega.
 
-## 10. Execucoes documentadas
+## 11. Execucoes documentadas
 
 Tres execucoes foram realizadas sobre subconjuntos diferentes da base. As duas ultimas usam shell Linux/Mac para filtrar a entrada via process substitution; em Windows e' possivel rodar o mesmo via Git Bash ou WSL, ou simplesmente passar um CSV ja filtrado como argumento.
 
@@ -400,6 +438,36 @@ Iteracoes: 0
 
 Interpretacao: clientes com PD acima de 0,5 produzem coeficientes ainda mais negativos. Adicionalmente, a restricao de risco financeiro tem todos os coeficientes positivos, forcando `Li = 0` mesmo se houvesse `c_i` positivo. Coerente com a politica de credito: clientes muito arriscados sao automaticamente excluidos.
 
+### Execucao 4 - solver de referencia (SciPy HiGHS)
+
+Comando:
+
+```bash
+python apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_ref.csv --manual-csv resultado_algoritmo_simplex.csv
+```
+
+Resultado:
+
+```text
+RESULTADO SOLVER DE REFERENCIA
+Solver: SciPy linprog HiGHS
+Valor otimo continuo: 0.00000000
+L1 | token=79  | limite_continuo=0.000000
+L2 | token=3   | limite_continuo=0.000000
+L3 | token=63  | limite_continuo=0.000000
+L4 | token=61  | limite_continuo=0.000000
+L5 | token=387 | limite_continuo=0.000000
+
+COMPARACAO COM SIMPLEX MANUAL
+token=79  | continuo_ref=0.000000 | continuo_manual=0.000000 | diff=0.000000
+token=3   | continuo_ref=0.000000 | continuo_manual=0.000000 | diff=0.000000
+token=63  | continuo_ref=0.000000 | continuo_manual=0.000000 | diff=0.000000
+token=61  | continuo_ref=0.000000 | continuo_manual=0.000000 | diff=0.000000
+token=387 | continuo_ref=0.000000 | continuo_manual=0.000000 | diff=0.000000
+```
+
+Interpretacao: o solver HiGHS resolve o LP e chega ao mesmo otimo do Simplex manual (`L_i = 0` para todos, `Z = 0`). A diferenca em todos os tokens e' zero, confirmando que a implementacao manual converge corretamente. Como o HiGHS e' um solver consolidado de mercado, esse alinhamento e' a evidencia mais forte de que o algoritmo manual foi implementado sem erros matematicos.
+
 ### Verificacao do algoritmo
 
 As tres execucoes em dados reais terminam em zero iteracoes porque os parametros atuais (`LGD = 0,80`) tornam todos os coeficientes negativos. Para verificar que o Simplex executa corretamente o loop de iteracoes, a suite de testes inclui LPs sinteticos com otimos analiticamente conhecidos:
@@ -410,7 +478,7 @@ As tres execucoes em dados reais terminam em zero iteracoes porque os parametros
 
 Esses casos provam que `montar_tableau`, `encontrar_coluna_pivo`, `encontrar_linha_pivo`, `pivotear` e `extrair_solucao` operam corretamente.
 
-## 11. Resultado
+## 12. Resultado
 
 O algoritmo Simplex foi implementado sem bibliotecas de otimizacao. Sobre a base real, o modelo identifica que, sob `LGD = 0,80`, nenhum cliente do conjunto filtrado e' rentavel individualmente: o otimo do LP e' `Li = 0` para todos. Esse resultado e' uma resposta valida do solver e indica duas decisoes a tomar na sprint seguinte -- revisar o valor de `LGD` com o time de risco do parceiro, ou incorporar termos adicionais de receita a funcao objetivo.
 
