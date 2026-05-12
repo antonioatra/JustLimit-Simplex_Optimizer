@@ -52,8 +52,9 @@ Os wireframes representam a estrutura de navegação e layout definidos antes da
 
 ## 3. Protótipo Interativo — Fluxos de Usabilidade
 
-O protótipo de alta fidelidade implementa três fluxos completos, cada um cobrindo User Stories específicas do backlog. As telas foram construídas com os padrões visuais do Banco PAN e permitem navegação encadeada entre os estados.
+O protótipo de alta fidelidade implementa três fluxos completos, cada um cobrindo User Stories específicas do backlog. As telas foram construídas com os padrões visuais do Banco PAN e permitem navegação encadeada entre os estados. 
 
+<img src="../assets/prototipo_frontend/fluxo_navegacao.gif">
 
 ### 3.1 Fluxo 1 — Configuração, Importação e Execução da Otimização
 
