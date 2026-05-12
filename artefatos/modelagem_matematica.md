@@ -90,15 +90,19 @@ O problema é formulado como um **programa linear (LP)**, uma vez que tanto a fu
 
 #### Função objetivo
 
-$$\max Z = \sum_{i} L_i \cdot P\_contrato_i \cdot \left( u \cdot r_{ic} - PD_i \cdot LGD \right)$$
+$$\max Z = \sum_{i} L_i \cdot P\_contrato_i \cdot \left( T \cdot u \cdot r_{ic} - PD_i \cdot LGD \right)$$
 
-A função objetivo maximiza a soma das contribuições líquidas esperadas de todos os clientes da carteira. O termo $(u \cdot r_{ic} - PD_i \cdot LGD)$ representa o retorno líquido esperado por real de limite concedido ao cliente $i$, composto por duas parcelas opostas.
+A função objetivo maximiza a soma das contribuições líquidas esperadas de todos os clientes da carteira, considerando o tempo médio de permanência do cliente no produto. O termo $(T \cdot u \cdot r_{ic} - PD_i \cdot LGD)$ representa o retorno líquido esperado por real de limite concedido ao cliente $i$ ao longo de sua vida média no produto, composto por duas parcelas opostas em horizontes compatíveis.
 
-A parcela de receita, $u \cdot r_{ic}$, é o produto entre a taxa de interchange $r_{ic} = 0{,}0175$ e a taxa de utilização esperada do limite $u = 0{,}75$, fixada no ponto central do intervalo operacional de 70% a 80%. O produto $u \cdot r_{ic} = 0{,}013125$ é a receita de interchange esperada por real de limite concedido, constante entre clientes.
+A parcela de receita, $T \cdot u \cdot r_{ic}$, é o produto entre o tempo médio de permanência $T = 22$ meses fornecido pelo parceiro, a taxa esperada de utilização do limite $u = 0{,}75$ (fixada no ponto central do intervalo operacional de 70% a 80%) e a taxa de interchange $r_{ic} = 0{,}0175$. O fator $T$ garante que a receita acumulada ao longo da vida média do contrato seja comparável à perda esperada, que já está em escala de horizonte total. O produto $T \cdot u \cdot r_{ic} = 0{,}28875$ é a receita esperada por real de limite concedido ao longo da vida média do contrato, constante entre clientes.
 
 A parcela de perda, $PD_i \cdot LGD$, é o produto entre a probabilidade de inadimplência do cliente $i$ no produto cartão e o $LGD$ (Loss Given Default), parâmetro fixo fornecido pelo parceiro que representa a proporção do limite que o banco efetivamente perde em caso de default. Essa perda é tratada como proporcional ao limite concedido, o que é uma simplificação necessária para preservar a linearidade do modelo.
 
-O retorno líquido $(u \cdot r_{ic} - PD_i \cdot LGD)$ varia entre clientes: para $PD_i$ baixo, o retorno se aproxima de $u \cdot r_{ic}$; para $PD_i$ elevado, pode tornar-se negativo, levando o solver a atribuir $L_i \approx 0$, com descarte automático no pós-processamento.
+O retorno líquido $(T \cdot u \cdot r_{ic} - PD_i \cdot LGD)$ varia entre clientes: para $PD_i$ baixo, o retorno se aproxima de $T \cdot u \cdot r_{ic}$; para $PD_i$ acima do limiar de rentabilidade, torna-se negativo, levando o solver a atribuir $L_i \approx 0$, com descarte automático no pós-processamento. O limiar é dado por:
+
+$$PD^{*} = \frac{T \cdot u \cdot r_{ic}}{LGD} = \frac{0{,}28875}{0{,}80} \approx 0{,}361$$
+
+Esse limiar de aproximadamente 36,1% fica logo acima da média do `pd_produto` dos clientes aprovados (PD $\approx 0{,}32$) e bem abaixo da média do público total (PD $\approx 0{,}61$), separando economicamente os perfis aprováveis dos demais.
 
 O fator $P\_contrato_i$ escala o retorno líquido pela probabilidade de o cliente aceitar a oferta e contratar o cartão. Sem esse fator, o modelo assumiria conversão total da carteira, superestimando o retorno esperado. Por ser calculado a partir do score_propensao_contrato via normalização min-max antes da execução do modelo, $P\_contrato_i$ é um parâmetro fixo que não afeta a linearidade da formulação.
 
