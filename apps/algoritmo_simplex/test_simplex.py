@@ -10,6 +10,111 @@ sys.path.insert(0, str(Path(__file__).parent))
 import algoritmo_simplex as alg
 
 
+def cliente_modelo(
+    token,
+    pd_produto,
+    score_propensao=100.0,
+    flag_contrato=0,
+    over30mob3=0,
+    limite_ofertado=0.0,
+    flag_filtros=0,
+    delta_capacidade_pagamento=1000.0,
+):
+    return {
+        "token": str(token),
+        "pd_produto": pd_produto,
+        "score_propensao_contrato": score_propensao,
+        "flag_contrato": flag_contrato,
+        "over30mob3": over30mob3,
+        "limite_ofertado": limite_ofertado,
+        "flag_filtros": flag_filtros,
+        "delta_capacidade_pagamento": delta_capacidade_pagamento,
+    }
+
+
+class TestModelagemInadimplencia(unittest.TestCase):
+
+    def test_calcula_baselines_historicos_em_escala_over30(self):
+        clientes = [
+            cliente_modelo(
+                1,
+                0.20,
+                flag_contrato=1,
+                over30mob3=1,
+                limite_ofertado=1000.0,
+            ),
+            cliente_modelo(
+                2,
+                0.40,
+                flag_contrato=1,
+                over30mob3=0,
+                limite_ofertado=3000.0,
+            ),
+            cliente_modelo(
+                3,
+                0.60,
+                flag_contrato=0,
+                over30mob3=0,
+                limite_ofertado=0.0,
+            ),
+        ]
+
+        baselines = alg.calcular_baselines_inadimplencia(clientes)
+
+        self.assertTrue(math.isclose(baselines["inad_fis_base"], 0.5, abs_tol=1e-9))
+        self.assertTrue(math.isclose(baselines["inad_fin_base"], 0.25, abs_tol=1e-9))
+        self.assertEqual(baselines["qtd_contratos"], 2)
+
+    def test_baselines_sem_historico_levantam_erro(self):
+        clientes = [cliente_modelo(1, 0.20), cliente_modelo(2, 0.40)]
+
+        with self.assertRaises(ValueError):
+            alg.calcular_baselines_inadimplencia(clientes)
+
+    def test_baseline_financeiro_sem_volume_levanta_erro(self):
+        clientes = [
+            cliente_modelo(1, 0.20, flag_contrato=1, over30mob3=0),
+            cliente_modelo(2, 0.40, flag_contrato=1, over30mob3=1),
+        ]
+
+        with self.assertRaises(ValueError):
+            alg.calcular_baselines_inadimplencia(clientes)
+
+    def test_restricao_financeira_usa_rho_vezes_pd_menos_baseline(self):
+        clientes = [
+            cliente_modelo(1, 0.20, score_propensao=100.0),
+            cliente_modelo(2, 0.60, score_propensao=500.0),
+        ]
+        baselines = {
+            "inad_fis_base": 0.30,
+            "inad_fin_base": 0.10,
+            "qtd_contratos": 2,
+            "volume_concedido": 4000.0,
+        }
+
+        A, _, _ = alg.montar_modelo(clientes, 100.0, 500.0, baselines=baselines)
+
+        self.assertEqual(
+            A[-1],
+            [
+                alg.RHO_INADIMPLENCIA * 0.20 - 0.10,
+                alg.RHO_INADIMPLENCIA * 0.60 - 0.10,
+            ],
+        )
+
+    def test_inadimplencia_fisica_resultado_usa_apenas_aprovados_e_rho(self):
+        resultados = [
+            {"cliente": cliente_modelo(1, 0.20), "limite_final": 200.0},
+            {"cliente": cliente_modelo(2, 0.60), "limite_final": 0.0},
+            {"cliente": cliente_modelo(3, 0.40), "limite_final": 500.0},
+        ]
+
+        inad = alg.calcular_inad_fisica_resultado(resultados)
+
+        esperado = alg.RHO_INADIMPLENCIA * (0.20 + 0.40) / 2
+        self.assertTrue(math.isclose(inad, esperado, abs_tol=1e-9))
+
+
 class TestMontarTableau(unittest.TestCase):
 
     def test_tableau_basico_2x2(self):

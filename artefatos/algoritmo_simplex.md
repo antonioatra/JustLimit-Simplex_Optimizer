@@ -29,7 +29,7 @@ A modelagem matemática completa considera a carteira inteira de clientes elegí
 - o min/max de `score_propensao_contrato` usado na normalização é calculado na base inteira de elegíveis, não na amostra de 5;
 - a aplicação trabalha com entrada em arquivo CSV e saída em CSV, além da impressão no console.
 
-A função objetivo está isolada no módulo `apps/algoritmo_simplex/funcao_objetivo.py`, que oferece quatro funções públicas e é coberto por testes unittest. O Simplex em si está em `apps/algoritmo_simplex/algoritmo_simplex.py`, com testes adicionais cobrindo montagem de tableau, escolha de pivô, pivoteamento, extração de solução e LPs de referência com ótimos conhecidos.
+A função objetivo está isolada no módulo `apps/algoritmo_simplex/funcao_objetivo.py`, que oferece quatro funções públicas e é coberto por 16 testes unittest. O Simplex em si está em `apps/algoritmo_simplex/algoritmo_simplex.py`, com 27 testes adicionais cobrindo montagem de tableau, escolha de pivô, pivoteamento, LPs de referência com ótimos conhecidos e as regras de inadimplência física/financeira. O solver de referência possui 2 testes próprios.
 
 ## 3. Entrada da aplicação
 
@@ -67,7 +67,7 @@ over30mob3
 token
 ```
 
-Os campos numéricos vazios são convertidos para zero durante a leitura.
+Os campos numéricos vazios são convertidos para zero durante a leitura. Também são tratados como vazios os valores textuais `null`, `none` e `nan`.
 
 ## 4. Parâmetros usados
 
@@ -82,13 +82,13 @@ LIMITE_MINIMO = 200
 LIMITE_MAXIMO = 25000
 MULTIPLO_LIMITE = 50
 VOLUME_TOTAL_MAXIMO = 10000
-RISCO_FINANCEIRO_MAXIMO = 0.40
+RHO_INADIMPLENCIA = 0.25
 QTD_CLIENTES = 5
 ```
 
 `TEMPO_MEDIO_MESES` corresponde ao parâmetro `T` da modelagem matemática: o tempo médio de permanência do cliente no produto cartão, definido como 22 meses. Ele acumula a receita de interchange ao longo do mesmo horizonte da `PD ever-default` usada na perda esperada, deixando receita e perda em escalas temporais compatíveis.
 
-`RISCO_FINANCEIRO_MAXIMO = 0.40` ainda é uma simplificação operacional desta versão. Na modelagem completa, o risco financeiro máximo deve ser substituído pelo baseline histórico de inadimplência financeira calculado a partir da base.
+O parâmetro `RHO_INADIMPLENCIA = 0.25` converte a carteira otimizada, expressa em `pd_produto`, para a escala histórica de `over30mob3`. A base de entrada precisa conter histórico de contratos para que os baselines sejam calculados; o código não utiliza baseline fixo quando esse histórico está ausente.
 
 ## 5. Fluxo implementado
 
@@ -100,14 +100,16 @@ O fluxo atual da aplicação é:
 4. Identifica clientes elegíveis.
 5. Calcula min/max global de `score_propensao_contrato` na base filtrada inteira.
 6. Estratifica os elegíveis por `pd_produto` e seleciona 5 em quantis.
-7. Calcula `p_contrato` por normalização min-max usando os limites globais.
-8. Calcula o multiplicador de risco e o limite superior individual.
-9. Monta a função objetivo via módulo `funcao_objetivo.py`.
-10. Monta as restrições lineares no formato `A x <= b`.
-11. Imprime no console o modelo montado.
+7. Calcula os baselines históricos de inadimplência física e financeira em escala `over30mob3`.
+8. Calcula `p_contrato` por normalização min-max usando os limites globais.
+9. Calcula o multiplicador de risco e o limite superior individual.
+10. Monta a função objetivo via módulo `funcao_objetivo.py`.
+11. Monta as restrições lineares no formato `A x <= b`, incluindo a restrição financeira com `rho * PD_i`.
 12. Resolve o LP pelo método Simplex e retorna a solução ótima.
-13. Aplica pós-processamento: arredondamento para múltiplo de R$50 e descarte de limites abaixo de R$200.
-14. Grava CSV de saída com colunas originais e métricas de limite, receita, perda, resultado e status.
+13. Aplica pós-processamento: arredondamento para múltiplo de R$50, descarte de limites abaixo de R$200 e validação da inadimplência física.
+14. Se a inadimplência física ultrapassar o baseline, reduz o baseline financeiro em pequenos incrementos e reexecuta o modelo.
+15. Imprime no console o modelo final montado.
+16. Grava CSV de saída com colunas originais, métricas de limite/resultado e métricas de controle de inadimplência.
 
 ## 6. Formulação montada pelo código
 
@@ -231,27 +233,49 @@ L1 + L2 + L3 + L4 + L5 <= 10000
 
 Essa restrição não faz parte da modelagem matemática completa, mas foi incluída como controle operacional simples para a versão reduzida do problema. Como ela é linear e envolve as variáveis de decisão, deve ser considerada e documentada matematicamente enquanto permanecer no código.
 
-### Restrição simplificada de inadimplência financeira
+### Baselines históricos de inadimplência
 
-O código monta:
-
-```text
-soma (PD_i - RISCO_FINANCEIRO_MAXIMO) * Li <= 0
-```
-
-com:
+Antes de montar a restrição financeira, o código calcula os baselines históricos usando apenas clientes com:
 
 ```text
-RISCO_FINANCEIRO_MAXIMO = 0.40
+flag_contrato = 1
 ```
 
-Na modelagem completa, esse valor deveria ser calculado a partir da base histórica:
+A inadimplência física de referência é:
+
+```text
+InadFis_base = soma(over30mob3) / n_concedidos
+```
+
+A inadimplência financeira de referência é:
 
 ```text
 InadFin_base = soma(over30mob3 * limite_ofertado) / soma(limite_ofertado)
 ```
 
-Portanto, esta restrição ainda está implementada de forma simplificada.
+Se não houver contratos históricos na base de entrada, ou se a soma de `limite_ofertado` dos contratados for zero, o algoritmo interrompe a execução com erro explícito. Essa decisão evita rodar a otimização com um baseline artificial.
+
+### Restrição de inadimplência financeira
+
+O código monta:
+
+```text
+soma (RHO_INADIMPLENCIA * PD_i - InadFin_base) * Li <= 0
+```
+
+com:
+
+```text
+RHO_INADIMPLENCIA = 0.25
+```
+
+Essa forma é equivalente a:
+
+```text
+soma (RHO_INADIMPLENCIA * PD_i * Li) <= InadFin_base * soma(Li)
+```
+
+O fator `rho` é necessário porque o baseline histórico é calculado em escala `over30mob3`, enquanto a carteira otimizada usa `pd_produto`.
 
 ### Restrição de não negatividade
 
@@ -265,12 +289,11 @@ Essa restrição é linear e é tratada pela própria estrutura do Simplex, que 
 
 ### Regras tratadas fora do LP contínuo
 
-Algumas regras da modelagem completa não entram diretamente no LP simplificado atual:
+Algumas regras da modelagem completa não entram diretamente como linhas da matriz `A`, mas são tratadas depois da solução contínua:
 
-- `InadFis_resultado <= InadFis_base`: depende do conjunto de clientes aprovados depois do corte de R$200. Sem variável binária de aprovação, não é uma restrição linear direta em um LP puro.
 - `limite_final` múltiplo de R$50: envolve arredondamento com piso, portanto não é restrição linear contínua. Fica como pós-processamento.
 - corte de limite mínimo de R$200: na modelagem foi definido como pós-processamento. Impor diretamente `L_i = 0` ou `L_i >= 200` exigiria uma variável binária de oferta.
-- reexecução do modelo caso a inadimplência física ultrapasse o baseline: é uma regra algorítmica externa ao LP, não uma única restrição linear.
+- `InadFis_resultado <= InadFis_base`: depende do conjunto de clientes aprovados depois do corte de R$200. O código calcula essa métrica no pós-processamento e, se ela ultrapassar o baseline, reexecuta o modelo apertando gradualmente `InadFin_base`.
 
 ### Pós-processamento previsto
 
@@ -282,6 +305,8 @@ A função `finalizar_resultados` prevê:
 - calcular receita esperada;
 - calcular perda esperada;
 - calcular resultado esperado;
+- calcular a inadimplência física em escala `over30mob3`;
+- comparar `InadFis_resultado` com `InadFis_base`;
 - gerar status final do cliente.
 
 Essa etapa só é executada depois que a função `simplex` retornar uma solução.
@@ -305,7 +330,7 @@ Decisões de design:
 - Comparações com `math.isclose(abs_tol=1e-9)` em `extrair_solucao` evitam falsos negativos na detecção de colunas básicas por erro de ponto flutuante.
 - `max_iteracoes=1000` serve como proteção contra ciclos em casos degenerados.
 
-A suíte de testes em `apps/algoritmo_simplex/test_simplex.py` cobre tableau inicial, escolha de pivô, pivoteamento, extração de solução e LPs de referência 1D, 2D e 3D com ótimos analíticos conhecidos. A função objetivo também possui testes próprios em `apps/algoritmo_simplex/test_funcao_objetivo.py`.
+A suíte de testes em `apps/algoritmo_simplex/test_simplex.py` cobre 27 cenários: tableau inicial, escolha de pivô, pivoteamento, extração de solução, LPs de referência 1D, 2D e 3D com ótimos analíticos conhecidos e validações das regras de inadimplência. Há ainda 2 testes em `apps/algoritmo_simplex/test_solver_referencia.py`, cobrindo a função objetivo da referência e o controle físico. A execução completa (`python -m unittest discover apps/algoritmo_simplex`) totaliza 47 testes verdes.
 
 ## 8. Solver de referência para validação
 
@@ -315,7 +340,7 @@ Em paralelo à implementação manual, foi criado um segundo código que resolve
 apps/algoritmo_simplex/solver_referencia.py
 ```
 
-Esse script reaproveita exatamente a mesma montagem do modelo de `algoritmo_simplex.py`: mesmos clientes selecionados, mesma função objetivo, mesmas matrizes `A`, `b` e `c`. O objetivo é confirmar que o Simplex manual chega ao mesmo ótimo que um solver de mercado.
+Esse script reaproveita a mesma seleção de clientes, as mesmas restrições, os mesmos baselines históricos e o mesmo controle de inadimplência física com reexecução quando necessário. A função objetivo também usa o horizonte médio `T = 22`, de modo que o solver de referência serve como conferência do ótimo contínuo contra um solver de mercado.
 
 O caminho principal usa `scipy.optimize.linprog(method="highs")`. HiGHS é um solver de programação linear amplamente usado em mercado e pesquisa. Como fallback, caso SciPy não esteja instalado, o código tem uma enumeração de vértices com NumPy, viável para problemas pequenos como o de 5 variáveis.
 
@@ -337,11 +362,11 @@ Comparação automática com o resultado do Simplex manual:
 python apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_referencia.csv --manual-csv resultado_algoritmo_simplex.csv
 ```
 
-A comparação imprime, para cada cliente, o `limite_continuo` do solver de referência, o `limite_continuo` do Simplex manual e a diferença entre os dois. Diferença próxima de zero indica que a implementação manual converge para o mesmo ótimo do HiGHS.
+A comparação imprime, para cada cliente, o `limite_continuo`, `limite_final`, `status`, `controle_inad_fisica`, `inad_fis_resultado` e `inad_fin_base` do solver de referência contra o CSV do Simplex manual. Diferenças próximas de zero e status iguais indicam que a implementação manual converge para o mesmo ótimo do HiGHS e preserva o mesmo pós-processamento.
 
 ## 9. Saída da aplicação
 
-A aplicação imprime no console o modelo montado, incluindo variáveis, função objetivo, clientes escolhidos com PD e `p_contrato`, restrições individuais, restrição de volume, restrição de risco financeiro, matrizes `A`, `b`, `c` e o resultado do Simplex.
+A aplicação imprime no console o modelo montado, incluindo variáveis, função objetivo, clientes escolhidos com PD e `p_contrato`, restrições individuais, restrição de volume, restrição de risco financeiro com `rho`, matrizes `A`, `b`, `c`, resultado do Simplex, tentativas de controle físico e comparação da inadimplência física com seu baseline.
 
 Em paralelo, grava um CSV de saída com todas as colunas originais da entrada acrescidas de:
 
@@ -355,24 +380,27 @@ receita
 perda
 resultado
 status
+rho_inadimplencia
+inad_fis_resultado
+inad_fis_base
+inad_fin_base
+controle_inad_fisica
 ```
 
 O caminho do CSV pode ser passado como segundo argumento na linha de comando. Default: `resultado_algoritmo_simplex.csv` no diretório corrente.
 
 ## 10. Limitações documentadas
 
-A entrega assume quatro simplificações em relação à modelagem completa:
+A entrega assume duas simplificações principais em relação à modelagem completa:
 
-- `RISCO_FINANCEIRO_MAXIMO = 0.40` fixo em vez do baseline histórico `InadFin_base = soma(over30mob3 * limite_ofertado) / soma(limite_ofertado)`.
-- Controle de inadimplência física ainda não implementado como reexecução automática do modelo quando o baseline é violado.
 - Teto máximo `LIMITE_MAXIMO = 25000` fixo em vez de variável por perfil de renda.
 - Restrição operacional adicional de volume total agregado (`L1 + ... + L5 <= 10000`) introduzida pelo time, fora do escopo da modelagem matemática original.
 
-As simplificações foram alinhadas com a professora orientadora para a primeira entrega.
+Não há fallback fixo para inadimplência financeira ou física. O arquivo de entrada deve permitir o cálculo de `InadFis_base` e `InadFin_base`.
 
 ## 11. Execuções documentadas
 
-As execuções abaixo foram preservadas do histórico da documentação para não perder evidências de validação anteriores. Algumas delas refletem a formulação anterior, sem o fator `T` na receita unitária, cujo limiar de rentabilidade era `u * r_ic / LGD ≈ 0.0164`. Com a incorporação de `T = 22`, o limiar passa a ser `T * u * r_ic / LGD ≈ 0.361`; por isso, os coeficientes e resultados dessas execuções devem ser regenerados quando a rodada final de validação for feita.
+As execuções abaixo foram preservadas do histórico da documentação para não perder evidências de validação anteriores. Algumas delas refletem versões anteriores da formulação; quando houver mudança de base ou parâmetros, os traces devem ser regenerados.
 
 ### Execução 1 - base completa
 
@@ -398,9 +426,13 @@ L5 | token=387 | pd=0.899 | p_contrato=0.469 | limite_superior=150.00
 RESULTADO
 Valor otimo: 0.0
 Iteracoes: 0
+Tentativas controle fisico: 0
+Inadimplencia fisica: 0.0 <= 0.0
 ```
 
-Interpretação histórica: os 5 clientes selecionados cobrem todo o espectro de risco. Todos os coeficientes da função objetivo eram negativos na formulação anterior, então o Simplex identificava otimalidade na origem (`L_i = 0` para todos).
+Interpretação histórica: os 5 clientes selecionados cobrem todo o espectro de risco. Todos os coeficientes da função objetivo eram negativos na formulação registrada, então o Simplex identificava otimalidade na origem (`L_i = 0` para todos).
+
+Nesta amostra, o único contrato histórico possuía `over30mob3` vazio, tratado como zero. Por isso, os baselines calculados ficavam `InadFis_base = 0` e `InadFin_base = 0`; a solução sem aprovados respeitava o controle físico.
 
 ### Execução 2 - recorte intermediário da base
 
@@ -428,7 +460,7 @@ Valor otimo: 0.0
 Iteracoes: 0
 ```
 
-Interpretação histórica: subconjunto com clientes diferentes muda os coeficientes e limites superiores, mas o sinal de todos os `c_i` continuava negativo pelo mesmo motivo da Execução 1.
+Interpretação histórica: subconjunto com clientes diferentes mudava os coeficientes e limites superiores, mas o sinal de todos os `c_i` continuava negativo pelo mesmo motivo da Execução 1.
 
 ### Execução 3 - clientes de maior risco (PD > 0,5)
 
@@ -438,58 +470,52 @@ Comando:
 python apps/algoritmo_simplex/algoritmo_simplex.py <(awk -F, 'NR==1 || ($3+0 > 0.5 && $8+0 == 0 && $7+0 > 0)' apps/base_ref_M1_v2_amostra.csv)
 ```
 
-Resultado histórico:
+Resultado:
 
 ```text
-Funcao objetivo:
-max Z = (-0.124646)*L1 + (-0.271715)*L2 + (-0.149868)*L3 + (-0.321190)*L4 + (-0.315266)*L5
-
-Clientes escolhidos:
-L1 | token=9   | pd=0.702 | limite_superior=225.00
-L2 | token=10  | pd=0.738 | limite_superior=950.00
-L3 | token=16  | pd=0.694 | limite_superior=225.00
-L4 | token=21  | pd=0.650 | limite_superior=475.00
-L5 | token=387 | pd=0.899 | limite_superior=150.00
-
-Restricao de risco financeiro (todos positivos):
-(0.104)*L1 + (0.186)*L2 + (0.257)*L3 + (0.359)*L4 + (0.499)*L5 <= 0
-
-RESULTADO
-Valor otimo: 0.0
-Iteracoes: 0
+ValueError: Nao ha clientes com flag_contrato = 1 para calcular os baselines historicos de inadimplencia.
 ```
 
-Interpretação histórica: clientes com PD acima de 0,5 produziam coeficientes ainda mais negativos. Além disso, a restrição de risco financeiro tinha todos os coeficientes positivos, forçando `Li = 0` mesmo se houvesse `c_i` positivo.
+Interpretação: esse recorte não contém clientes com `flag_contrato = 1`, portanto não permite calcular `InadFis_base` nem `InadFin_base`. O comportamento esperado é interromper a execução em vez de usar um baseline fixo artificial.
 
 ### Execução 4 - solver de referência (SciPy HiGHS)
 
 Comando:
 
 ```bash
-python apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_ref.csv --manual-csv resultado_algoritmo_simplex.csv
+python apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_ref.csv --sem-fallback
 ```
 
 Resultado histórico:
 
 ```text
+Funcao objetivo:
+max Z = (0.026534)*L1 + (0.017102)*L2 + (-0.004747)*L3 + (-0.043583)*L4 + (-0.065212)*L5
+
+Clientes escolhidos:
+L1 | token=16  | pd=0.073 | p_contrato=0.115 | limite_superior=9975.00
+L2 | token=45  | pd=0.229 | p_contrato=0.162 | limite_superior=4800.00
+L3 | token=267 | pd=0.397 | p_contrato=0.165 | limite_superior=750.00
+L4 | token=406 | pd=0.574 | p_contrato=0.256 | limite_superior=525.00
+L5 | token=760 | pd=0.868 | p_contrato=0.161 | limite_superior=50.00
+
+Restricao de risco financeiro:
+Baseline financeiro=0.000000 | rho=0.25
+(0.018250)*L1 + (0.057250)*L2 + (0.099250)*L3 + (0.143500)*L4 + (0.217000)*L5 <= 0
+
 RESULTADO SOLVER DE REFERENCIA
 Solver: SciPy linprog HiGHS
 Valor otimo continuo: 0.00000000
-L1 | token=79  | limite_continuo=0.000000
-L2 | token=3   | limite_continuo=0.000000
-L3 | token=63  | limite_continuo=0.000000
-L4 | token=61  | limite_continuo=0.000000
-L5 | token=387 | limite_continuo=0.000000
-
-COMPARACAO COM SIMPLEX MANUAL
-token=79  | continuo_ref=0.000000 | continuo_manual=0.000000 | diff=0.000000
-token=3   | continuo_ref=0.000000 | continuo_manual=0.000000 | diff=0.000000
-token=63  | continuo_ref=0.000000 | continuo_manual=0.000000 | diff=0.000000
-token=61  | continuo_ref=0.000000 | continuo_manual=0.000000 | diff=0.000000
-token=387 | continuo_ref=0.000000 | continuo_manual=0.000000 | diff=0.000000
+L1 | token=16  | limite_continuo=0.000000
+L2 | token=45  | limite_continuo=0.000000
+L3 | token=267 | limite_continuo=0.000000
+L4 | token=406 | limite_continuo=0.000000
+L5 | token=760 | limite_continuo=0.000000
+Tentativas controle fisico: 0
+Inadimplencia fisica: 0.0 <= 0.0
 ```
 
-Interpretação histórica: o solver HiGHS resolve o LP e chega ao mesmo ótimo do Simplex manual (`L_i = 0` para todos, `Z = 0`) nessa formulação registrada.
+Interpretação: mesmo com coeficientes positivos para parte dos clientes, a solução ótima continuou `L_i = 0` porque os contratos históricos presentes na base tinham `over30mob3` igual a zero ou vazio. Isso gerou `InadFis_base = 0` e `InadFin_base = 0`; com baseline financeiro zero, a restrição `soma(rho * PD_i - InadFin_base) * Li <= 0` ficou com todos os coeficientes positivos e só permitiu a origem.
 
 ### Verificação do algoritmo
 
@@ -503,7 +529,7 @@ Esses casos provam que `montar_tableau`, `encontrar_coluna_pivo`, `encontrar_lin
 
 ## 12. Resultado
 
-O algoritmo Simplex foi implementado sem bibliotecas de otimização. A função objetivo atual incorpora `T = 22` meses, acumulando a receita de interchange no mesmo horizonte da PD ever-default. Com isso, o limiar individual de rentabilidade passa para `T * u * r_ic / LGD ≈ 0.361`, faixa em que parte dos clientes elegíveis pode cruzar para coeficiente positivo.
+O algoritmo Simplex foi implementado sem bibliotecas de otimização. A função objetivo atual incorpora `T = 22` meses, acumulando a receita de interchange no mesmo horizonte da PD ever-default. A restrição financeira usa baselines históricos da base e conversão `rho * PD_i`, sem fallback fixo.
 
 A entrega contempla:
 
@@ -511,9 +537,11 @@ A entrega contempla:
 - seleção estratificada de 5 clientes com perfis diferentes;
 - normalização do `p_contrato` com escopo global;
 - função objetivo com horizonte médio `T = 22`;
-- restrição financeira simplificada com `RISCO_FINANCEIRO_MAXIMO = 0.40`;
+- cálculo de baselines históricos de inadimplência física e financeira em escala `over30mob3`;
+- restrição financeira com conversão `rho * PD_i`;
+- controle de inadimplência física em pós-processamento, com reexecução quando necessário;
 - implementação manual do Simplex;
 - solver de referência com SciPy HiGHS para validação;
 - pós-processamento com arredondamento para múltiplo de R$50, descarte de limites abaixo de R$200, cálculo de receita esperada, perda esperada e resultado líquido;
-- testes unittest cobrindo função objetivo e etapas do Simplex;
+- 47 testes unittest cobrindo função objetivo, etapas do Simplex, regras de inadimplência e solver de referência;
 - gravação do resultado em CSV pronto para consumo por outras etapas da pipeline.

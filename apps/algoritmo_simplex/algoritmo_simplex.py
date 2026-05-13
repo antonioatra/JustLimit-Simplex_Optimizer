@@ -14,7 +14,7 @@ LIMITE_MINIMO = 200
 LIMITE_MAXIMO = 25000
 MULTIPLO_LIMITE = 50
 VOLUME_TOTAL_MAXIMO = 10000
-RISCO_FINANCEIRO_MAXIMO = 0.40
+RHO_INADIMPLENCIA = 0.25
 QTD_CLIENTES = 5
 
 PARAMS_FO = {
@@ -46,14 +46,18 @@ COLUNAS = [
 ]
 
 
+def valor_vazio(valor):
+    return valor is None or str(valor).strip().lower() in {"", "null", "none", "nan"}
+
+
 def para_float(valor):
-    if valor is None or str(valor).strip() == "":
+    if valor_vazio(valor):
         return 0.0
     return float(valor)
 
 
 def para_int(valor):
-    if valor is None or str(valor).strip() == "":
+    if valor_vazio(valor):
         return 0
     return int(float(valor))
 
@@ -174,7 +178,43 @@ def multiplicador_risco(pd_produto):
         return 1.0
 
 
-def montar_modelo(clientes, score_min_global, score_max_global):
+def calcular_baselines_inadimplencia(clientes):
+    """Calcula baselines historicos em escala over30mob3.
+
+    Restricoes 1 e 2 comparam a carteira otimizada em escala PD convertida por
+    rho contra os baselines historicos observados em over30mob3.
+    """
+    contratos = [c for c in clientes if c["flag_contrato"] == 1]
+
+    if not contratos:
+        raise ValueError(
+            "Nao ha clientes com flag_contrato = 1 para calcular os baselines "
+            "historicos de inadimplencia."
+        )
+
+    inad_fis_base = sum(c["over30mob3"] for c in contratos) / len(contratos)
+
+    volume_concedido = sum(c["limite_ofertado"] for c in contratos)
+    if volume_concedido <= 0:
+        raise ValueError(
+            "A soma de limite_ofertado dos clientes contratados deve ser maior "
+            "que zero para calcular InadFin_base."
+        )
+
+    inad_fin_base = (
+        sum(c["over30mob3"] * c["limite_ofertado"] for c in contratos)
+        / volume_concedido
+    )
+
+    return {
+        "inad_fis_base": inad_fis_base,
+        "inad_fin_base": inad_fin_base,
+        "qtd_contratos": len(contratos),
+        "volume_concedido": volume_concedido,
+    }
+
+
+def montar_modelo(clientes, score_min_global, score_max_global, baselines=None):
     """Monta A x <= b, vetor c, e propaga p_contrato/coef_objetivo aos clientes.
 
     Funcao objetivo delegada ao modulo funcao_objetivo (min/max GLOBAL, params
@@ -192,10 +232,15 @@ def montar_modelo(clientes, score_min_global, score_max_global):
     A = []
     b = []
     n = len(clientes)
+    baselines = baselines or calcular_baselines_inadimplencia(clientes)
+    inad_fin_base = baselines["inad_fin_base"]
 
     for i, cliente in enumerate(clientes):
         mult = multiplicador_risco(cliente["pd_produto"])
         cliente["multiplicador_risco"] = mult
+        cliente["rho_inadimplencia"] = RHO_INADIMPLENCIA
+        cliente["inad_fis_base"] = baselines["inad_fis_base"]
+        cliente["inad_fin_base"] = inad_fin_base
 
         if cliente_elegivel(cliente):
             limite_superior = min(
@@ -215,14 +260,17 @@ def montar_modelo(clientes, score_min_global, score_max_global):
     A.append([1.0] * n)
     b.append(float(VOLUME_TOTAL_MAXIMO))
 
-    linha_risco = [cliente["pd_produto"] - RISCO_FINANCEIRO_MAXIMO for cliente in clientes]
+    linha_risco = [
+        RHO_INADIMPLENCIA * cliente["pd_produto"] - inad_fin_base
+        for cliente in clientes
+    ]
     A.append(linha_risco)
     b.append(0.0)
 
     return A, b, c
 
 
-def imprimir_modelo(clientes, A, b, c):
+def imprimir_modelo(clientes, A, b, c, baselines=None):
     print("\nMODELO MONTADO")
     print("-" * 60)
     print("Variaveis: L1, L2, L3, L4, L5")
@@ -250,9 +298,16 @@ def imprimir_modelo(clientes, A, b, c):
     print("L1 + L2 + L3 + L4 + L5 <= " + str(VOLUME_TOTAL_MAXIMO))
 
     print("\nRestricao de risco financeiro:")
+    if baselines is None:
+        baselines = calcular_baselines_inadimplencia(clientes)
+
+    print(
+        "Baseline financeiro="
+        f"{baselines['inad_fin_base']:.6f} | rho={RHO_INADIMPLENCIA:.2f}"
+    )
     partes = []
     for i, cliente in enumerate(clientes):
-        coef = cliente["pd_produto"] - RISCO_FINANCEIRO_MAXIMO
+        coef = RHO_INADIMPLENCIA * cliente["pd_produto"] - baselines["inad_fin_base"]
         partes.append(f"({coef:.6f})*L{i + 1}")
     print(" + ".join(partes) + " <= 0")
 
@@ -408,7 +463,35 @@ def arredondar_50(valor):
     return math.floor(valor / MULTIPLO_LIMITE) * MULTIPLO_LIMITE
 
 
-def finalizar_resultados(clientes, solucao):
+def calcular_inad_fisica_resultado(resultados):
+    aprovados = [
+        item
+        for item in resultados
+        if item["limite_final"] >= LIMITE_MINIMO
+    ]
+
+    if not aprovados:
+        return 0.0
+
+    soma_pd = sum(item["cliente"]["pd_produto"] for item in aprovados)
+    return RHO_INADIMPLENCIA * soma_pd / len(aprovados)
+
+
+def anotar_controle_inadimplencia_fisica(resultados, inad_fis_base):
+    inad_fis_resultado = calcular_inad_fisica_resultado(resultados)
+    controle_ok = inad_fis_resultado <= inad_fis_base + 1e-12
+    status_controle = "Aprovado" if controle_ok else "Reprovado"
+
+    for item in resultados:
+        item["inad_fis_resultado"] = inad_fis_resultado
+        item["inad_fis_base"] = inad_fis_base
+        item["rho_inadimplencia"] = RHO_INADIMPLENCIA
+        item["controle_inad_fisica"] = status_controle
+
+    return inad_fis_resultado, controle_ok
+
+
+def finalizar_resultados(clientes, solucao, baselines=None):
     resultados = []
 
     for cliente, limite_continuo in zip(clientes, solucao):
@@ -450,6 +533,13 @@ def finalizar_resultados(clientes, solucao):
             }
         )
 
+    if baselines is None:
+        baselines = calcular_baselines_inadimplencia(clientes)
+
+    anotar_controle_inadimplencia_fisica(resultados, baselines["inad_fis_base"])
+    for item in resultados:
+        item["inad_fin_base"] = baselines["inad_fin_base"]
+
     return resultados
 
 
@@ -464,6 +554,11 @@ def salvar_resultados(resultados, caminho_saida):
         "perda",
         "resultado",
         "status",
+        "rho_inadimplencia",
+        "inad_fis_resultado",
+        "inad_fis_base",
+        "inad_fin_base",
+        "controle_inad_fisica",
     ]
 
     with open(caminho_saida, "w", encoding="utf-8", newline="") as arquivo:
@@ -486,8 +581,59 @@ def salvar_resultados(resultados, caminho_saida):
             linha["perda"] = round(item["perda"], 2)
             linha["resultado"] = round(item["resultado"], 2)
             linha["status"] = item["status"]
+            linha["rho_inadimplencia"] = round(item["rho_inadimplencia"], 6)
+            linha["inad_fis_resultado"] = round(item["inad_fis_resultado"], 6)
+            linha["inad_fis_base"] = round(item["inad_fis_base"], 6)
+            linha["inad_fin_base"] = round(item["inad_fin_base"], 6)
+            linha["controle_inad_fisica"] = item["controle_inad_fisica"]
 
             escritor.writerow(linha)
+
+
+def resolver_com_controle_inadimplencia_fisica(
+    clientes,
+    score_min_global,
+    score_max_global,
+    baselines,
+):
+    """Resolve o LP e aperta o baseline financeiro se a fisica estourar."""
+    inad_fin_inicial = baselines["inad_fin_base"]
+    passo = min(0.01, inad_fin_inicial) if inad_fin_inicial > 0 else 0.0
+    tentativa = 0
+    inad_fin_atual = inad_fin_inicial
+
+    while True:
+        baselines_tentativa = dict(baselines)
+        baselines_tentativa["inad_fin_base"] = inad_fin_atual
+
+        A, b, c = montar_modelo(
+            clientes,
+            score_min_global,
+            score_max_global,
+            baselines=baselines_tentativa,
+        )
+        solucao, valor_otimo, iteracoes = simplex(A, b, c)
+        resultados = finalizar_resultados(clientes, solucao, baselines_tentativa)
+        controle_ok = all(
+            item["controle_inad_fisica"] == "Aprovado"
+            for item in resultados
+        )
+
+        if controle_ok or passo == 0.0 or inad_fin_atual == 0.0:
+            return (
+                A,
+                b,
+                c,
+                solucao,
+                valor_otimo,
+                iteracoes,
+                resultados,
+                baselines_tentativa,
+                tentativa,
+            )
+
+        tentativa += 1
+        inad_fin_atual = max(0.0, inad_fin_atual - passo)
 
 
 def main():
@@ -508,24 +654,44 @@ def main():
     clientes_base = ler_clientes(entrada)
     score_min_global, score_max_global = calcular_score_min_max_global(clientes_base)
     clientes = escolher_5_clientes(clientes_base)
-
-    A, b, c = montar_modelo(clientes, score_min_global, score_max_global)
-    imprimir_modelo(clientes, A, b, c)
+    baselines = calcular_baselines_inadimplencia(clientes_base)
 
     try:
-        solucao, valor_otimo, iteracoes = simplex(A, b, c)
+        (
+            A,
+            b,
+            c,
+            solucao,
+            valor_otimo,
+            iteracoes,
+            resultados,
+            baselines_modelo,
+            tentativas_controle,
+        ) = resolver_com_controle_inadimplencia_fisica(
+            clientes,
+            score_min_global,
+            score_max_global,
+            baselines,
+        )
     except NotImplementedError:
         print("\nSIMPLEX PENDENTE")
         print("Minha parte ja monta os clientes, a funcao objetivo e as restricoes.")
         print("O colega deve completar as funcoes marcadas com TODO SIMPLEX.")
         return
 
-    resultados = finalizar_resultados(clientes, solucao)
+    imprimir_modelo(clientes, A, b, c, baselines_modelo)
     salvar_resultados(resultados, saida)
 
     print("\nRESULTADO")
     print("Valor otimo:", valor_otimo)
     print("Iteracoes:", iteracoes)
+    print("Tentativas controle fisico:", tentativas_controle)
+    print(
+        "Inadimplencia fisica:",
+        resultados[0]["inad_fis_resultado"] if resultados else 0.0,
+        "<=",
+        baselines_modelo["inad_fis_base"],
+    )
     print("Arquivo salvo em:", saida)
 
 
