@@ -270,53 +270,100 @@ def montar_modelo(clientes, score_min_global, score_max_global, baselines=None):
     return A, b, c
 
 
-def imprimir_modelo(clientes, A, b, c, baselines=None):
+def imprimir_tabela(cabecalhos, linhas, alinhamentos=None):
+    if not linhas:
+        return
+
+    if alinhamentos is None:
+        alinhamentos = ["<"] + [">"] * (len(cabecalhos) - 1)
+
+    linhas_texto = [[str(valor) for valor in linha] for linha in linhas]
+    larguras = [
+        max(len(str(cabecalho)), *(len(linha[i]) for linha in linhas_texto))
+        for i, cabecalho in enumerate(cabecalhos)
+    ]
+
+    def formatar_linha(valores):
+        partes = []
+        for i, valor in enumerate(valores):
+            alinhamento = alinhamentos[i] if i < len(alinhamentos) else ">"
+            partes.append(f"{str(valor):{alinhamento}{larguras[i]}}")
+        return " | ".join(partes)
+
+    print(formatar_linha(cabecalhos))
+    print("-+-".join("-" * largura for largura in larguras))
+    for linha in linhas_texto:
+        print(formatar_linha(linha))
+
+
+def imprimir_matrizes(A, b, c):
+    print("\nMatriz A e vetor b:")
+    rotulos = [f"limite L{i + 1}" for i in range(len(c))]
+    rotulos.extend(["volume", "risco_fin"])
+
+    for rotulo, linha, limite in zip(rotulos, A, b):
+        valores = " ".join(f"{valor:9.4f}" for valor in linha)
+        print(f"{rotulo:<12} | [{valores}] <= {limite:.6f}")
+
+    print("\nVetor c:")
+    print(" ".join(f"{valor:9.6f}" for valor in c))
+
+
+def resumir_status_console(status):
+    status_resumidos = {
+        "Reprovado por limite abaixo do minimo": "Abaixo minimo",
+        "Reprovado por filtro de negocio": "Filtro negocio",
+        "Reprovado por capacidade de pagamento insuficiente": "Capacidade insuf.",
+    }
+    return status_resumidos.get(status, status)
+
+
+def imprimir_modelo(clientes, A, b, c, baselines=None, detalhado=False):
     print("\nMODELO MONTADO")
     print("-" * 60)
     variaveis = [f"L{i + 1}" for i in range(len(clientes))]
-    print("Variaveis: " + ", ".join(variaveis))
-
-    print("\nFuncao objetivo:")
-    partes = []
-    for i, coef in enumerate(c):
-        partes.append(f"({coef:.6f})*L{i + 1}")
-    print("max Z = " + " + ".join(partes))
-
-    print("\nClientes escolhidos:")
-    for i, cliente in enumerate(clientes):
-        print(
-            f"L{i + 1} | token={cliente['token']} | "
-            f"pd={cliente['pd_produto']:.3f} | "
-            f"p_contrato={cliente['p_contrato']:.3f} | "
-            f"limite_superior={cliente['limite_superior']:.2f}"
-        )
-
-    print("\nRestricoes individuais:")
-    for i, cliente in enumerate(clientes):
-        print(f"L{i + 1} <= {cliente['limite_superior']:.2f}")
-
-    print("\nRestricao de volume:")
-    print(" + ".join(variaveis) + " <= " + str(VOLUME_TOTAL_MAXIMO))
-
-    print("\nRestricao de risco financeiro:")
     if baselines is None:
         baselines = calcular_baselines_inadimplencia(clientes)
 
     print(
-        "Baseline financeiro="
-        f"{baselines['inad_fin_base']:.6f} | rho={RHO_INADIMPLENCIA:.2f}"
+        f"Variaveis: {len(clientes)} | Restricoes: {len(A)} | "
+        f"Volume maximo: {VOLUME_TOTAL_MAXIMO:.2f}"
     )
-    partes = []
+    print(
+        f"Baseline fisico: {baselines['inad_fis_base']:.6f} | "
+        f"Baseline financeiro: {baselines['inad_fin_base']:.6f} | "
+        f"rho: {RHO_INADIMPLENCIA:.2f}"
+    )
+
+    linhas = []
     for i, cliente in enumerate(clientes):
         coef = RHO_INADIMPLENCIA * cliente["pd_produto"] - baselines["inad_fin_base"]
-        partes.append(f"({coef:.6f})*L{i + 1}")
-    print(" + ".join(partes) + " <= 0")
+        linhas.append(
+            [
+                variaveis[i],
+                cliente["token"],
+                f"{cliente['pd_produto']:.3f}",
+                f"{cliente['p_contrato']:.3f}",
+                f"{cliente['limite_superior']:.2f}",
+                f"{c[i]:.6f}",
+                f"{coef:.6f}",
+            ]
+        )
 
-    print("\nMatriz A:")
-    for linha in A:
-        print(linha)
-    print("b =", b)
-    print("c =", c)
+    print("\nClientes e coeficientes:")
+    imprimir_tabela(
+        ["Var", "Token", "PD", "P contrato", "Limite sup.", "Coef. obj.", "Coef. risco"],
+        linhas,
+    )
+
+    print("\nRestricoes globais:")
+    print(f"Volume: soma(Li) <= {VOLUME_TOTAL_MAXIMO:.2f}")
+    print("Risco financeiro: soma(Coef. risco_i * Li) <= 0")
+
+    if detalhado:
+        imprimir_matrizes(A, b, c)
+    else:
+        print("\nMatrizes A, b e c ocultas. Use --detalhado para imprimir.")
 
 
 # ================================================================
@@ -591,6 +638,59 @@ def salvar_resultados(resultados, caminho_saida):
             escritor.writerow(linha)
 
 
+def imprimir_resultado_simplex(
+    resultados,
+    valor_otimo,
+    iteracoes,
+    tentativas_controle,
+    baselines,
+    saida,
+):
+    print("\nRESULTADO SIMPLEX MANUAL")
+    print("-" * 60)
+
+    aprovados = [
+        item
+        for item in resultados
+        if item["limite_final"] >= LIMITE_MINIMO
+    ]
+    volume_final = sum(item["limite_final"] for item in resultados)
+    inad_fis = resultados[0]["inad_fis_resultado"] if resultados else 0.0
+    controle = resultados[0]["controle_inad_fisica"] if resultados else "Aprovado"
+
+    print(f"Valor otimo continuo: {valor_otimo:.8f}")
+    print(f"Iteracoes: {iteracoes}")
+    print(f"Tentativas controle fisico: {tentativas_controle}")
+    print(f"Clientes aprovados: {len(aprovados)}/{len(resultados)}")
+    print(f"Volume final aprovado: {volume_final:.2f}")
+    print(
+        f"Inadimplencia fisica: {inad_fis:.6f} <= "
+        f"{baselines['inad_fis_base']:.6f} ({controle})"
+    )
+    print(f"Arquivo salvo em: {saida}")
+
+    linhas = []
+    for indice, item in enumerate(resultados, 1):
+        cliente = item["cliente"]
+        linhas.append(
+            [
+                f"L{indice}",
+                cliente["token"],
+                f"{item['limite_continuo']:.2f}",
+                f"{item['limite_final']:.2f}",
+                f"{item['resultado']:.2f}",
+                resumir_status_console(item["status"]),
+            ]
+        )
+
+    print("\nLimites finais:")
+    imprimir_tabela(
+        ["Var", "Token", "Continuo", "Final", "Resultado", "Status"],
+        linhas,
+        alinhamentos=["<", ">", ">", ">", ">", "<"],
+    )
+
+
 def resolver_com_controle_inadimplencia_fisica(
     clientes,
     score_min_global,
@@ -644,11 +744,19 @@ def main():
     )
     saida = "resultado_algoritmo_simplex.csv"
 
-    if len(sys.argv) >= 2:
-        entrada = sys.argv[1]
+    detalhado = False
+    argumentos = []
+    for argumento in sys.argv[1:]:
+        if argumento == "--detalhado":
+            detalhado = True
+        else:
+            argumentos.append(argumento)
 
-    if len(sys.argv) >= 3:
-        saida = sys.argv[2]
+    if len(argumentos) >= 1:
+        entrada = argumentos[0]
+
+    if len(argumentos) >= 2:
+        saida = argumentos[1]
 
     entrada = achar_arquivo(entrada)
 
@@ -680,20 +788,16 @@ def main():
         print("O colega deve completar as funcoes marcadas com TODO SIMPLEX.")
         return
 
-    imprimir_modelo(clientes, A, b, c, baselines_modelo)
+    imprimir_modelo(clientes, A, b, c, baselines_modelo, detalhado=detalhado)
     salvar_resultados(resultados, saida)
-
-    print("\nRESULTADO")
-    print("Valor otimo:", valor_otimo)
-    print("Iteracoes:", iteracoes)
-    print("Tentativas controle fisico:", tentativas_controle)
-    print(
-        "Inadimplencia fisica:",
-        resultados[0]["inad_fis_resultado"] if resultados else 0.0,
-        "<=",
-        baselines_modelo["inad_fis_base"],
+    imprimir_resultado_simplex(
+        resultados,
+        valor_otimo,
+        iteracoes,
+        tentativas_controle,
+        baselines_modelo,
+        saida,
     )
-    print("Arquivo salvo em:", saida)
 
 
 if __name__ == "__main__":

@@ -330,6 +330,18 @@ Decisões de design:
 - Comparações com `math.isclose(abs_tol=1e-9)` em `extrair_solucao` evitam falsos negativos na detecção de colunas básicas por erro de ponto flutuante.
 - `max_iteracoes=1000` serve como proteção contra ciclos em casos degenerados.
 
+Comando para executar o Simplex manual com o CSV de 10 clientes:
+
+```bash
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste.csv resultado_algoritmo_simplex_10_clientes.csv
+```
+
+Para imprimir também as matrizes `A`, `b` e `c`, use:
+
+```bash
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste.csv resultado_algoritmo_simplex_10_clientes.csv --detalhado
+```
+
 A suíte de testes em `apps/algoritmo_simplex/test_funcao_objetivo.py` cobre 18 cenários da função objetivo. A suíte em `apps/algoritmo_simplex/test_simplex.py` cobre 27 cenários: tableau inicial, escolha de pivô, pivoteamento, extração de solução, LPs de referência 1D, 2D e 3D com ótimos analíticos conhecidos e validações das regras de inadimplência. Há ainda 2 testes em `apps/algoritmo_simplex/test_solver_referencia.py`, cobrindo a função objetivo da referência e o controle físico. A execução completa (`python -m unittest discover apps/algoritmo_simplex`) totaliza 47 testes verdes.
 
 ## 8. Solver de referência para validação
@@ -362,11 +374,32 @@ Comparação automática com o resultado do Simplex manual:
 python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste.csv -o resultado_solver_referencia.csv --manual-csv resultado_algoritmo_simplex.csv
 ```
 
-A comparação imprime, para cada cliente, o `limite_continuo`, `limite_final`, `status`, `controle_inad_fisica`, `inad_fis_resultado` e `inad_fin_base` do solver de referência contra o CSV do Simplex manual. Diferenças próximas de zero e status iguais indicam que a implementação manual converge para o mesmo ótimo do HiGHS e preserva o mesmo pós-processamento.
+A comparação imprime uma tabela compacta com limite contínuo, limite final, diferença entre solver e Simplex manual, igualdade de status e igualdade do controle físico. Diferenças próximas de zero e status iguais indicam que a implementação manual converge para o mesmo ótimo do HiGHS e preserva o mesmo pós-processamento.
+
+Para diagnóstico completo, o solver também aceita:
+
+```bash
+python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste.csv -o resultado_solver_referencia.csv --detalhado
+```
 
 ## 9. Saída da aplicação
 
-A aplicação imprime no console o modelo montado, incluindo variáveis, função objetivo, clientes escolhidos com PD e `p_contrato`, restrições individuais, restrição de volume, restrição de risco financeiro com `rho`, matrizes `A`, `b`, `c`, resultado do Simplex, tentativas de controle físico e comparação da inadimplência física com seu baseline.
+A aplicação imprime no console uma visão resumida e tabular do modelo montado, incluindo:
+
+- quantidade de variáveis e restrições;
+- baselines físico e financeiro;
+- tabela de clientes com `PD`, `p_contrato`, limite superior, coeficiente da função objetivo e coeficiente da restrição de risco;
+- restrições globais de volume e risco financeiro;
+- resumo do resultado ótimo;
+- tabela de limites finais por cliente.
+
+Por padrão, as matrizes `A`, `b` e `c` ficam ocultas para evitar uma saída longa demais. Para imprimir o diagnóstico completo, use:
+
+```bash
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste.csv resultado_algoritmo_simplex.csv --detalhado
+```
+
+O solver de referência usa o mesmo formato resumido e também aceita `--detalhado`.
 
 Em paralelo, grava um CSV de saída com todas as colunas originais da entrada acrescidas de:
 
@@ -400,126 +433,15 @@ Não há fallback fixo para inadimplência financeira ou física. O arquivo de e
 
 ## 11. Execuções documentadas
 
-As execuções abaixo foram preservadas do histórico da documentação para não perder evidências de validação anteriores. Algumas delas refletem versões anteriores da formulação; quando houver mudança de base ou parâmetros, os traces devem ser regenerados.
-
-### Execução 1 - base completa
-
-Comando:
-
-```bash
-python apps/algoritmo_simplex/algoritmo_simplex.py apps/base_ref_M1_v2_amostra.csv
-```
-
-Resultado histórico:
+Foram executados três CSVs diferentes para evidenciar comportamento em cenários distintos de entrada. Em todos os casos, o solver de referência foi executado com `--manual-csv` e retornou:
 
 ```text
-Funcao objetivo:
-max Z = (-0.006759)*L1 + (-0.026928)*L2 + (-0.088415)*L3 + (-0.338083)*L4 + (-0.331305)*L5
-
-Clientes escolhidos (estratificados por PD):
-L1 | token=79  | pd=0.059 | p_contrato=0.198 | limite_superior=3450.00
-L2 | token=3   | pd=0.253 | p_contrato=0.142 | limite_superior=1500.00
-L3 | token=63  | pd=0.387 | p_contrato=0.298 | limite_superior=2150.00
-L4 | token=61  | pd=0.596 | p_contrato=0.729 | limite_superior=100.00
-L5 | token=387 | pd=0.899 | p_contrato=0.469 | limite_superior=150.00
-
-RESULTADO
-Valor otimo: 0.0
-Iteracoes: 0
-Tentativas controle fisico: 0
-Inadimplencia fisica: 0.0 <= 0.0
+Resumo: maior diff continuo=0.000000 | maior diff final=0.00 | status divergentes=0 | controles divergentes=0
 ```
 
-Interpretação histórica: os 5 clientes selecionados cobrem todo o espectro de risco. Todos os coeficientes da função objetivo eram negativos na formulação registrada, então o Simplex identificava otimalidade na origem (`L_i = 0` para todos).
+### Execução 1 - ótimo positivo com CSV principal
 
-Nesta amostra, o único contrato histórico possuía `over30mob3` vazio, tratado como zero. Por isso, os baselines calculados ficavam `InadFis_base = 0` e `InadFin_base = 0`; a solução sem aprovados respeitava o controle físico.
-
-### Execução 2 - recorte intermediário da base
-
-Comando:
-
-```bash
-python apps/algoritmo_simplex/algoritmo_simplex.py <(awk 'NR==1 || (NR>=70 && NR<=90)' apps/base_ref_M1_v2_amostra.csv)
-```
-
-Resultado histórico:
-
-```text
-Funcao objetivo:
-max Z = (-0.008345)*L1 + (-0.007442)*L2 + (-0.075291)*L3 + (-0.287675)*L4 + (-0.045319)*L5
-
-Clientes escolhidos:
-L1 | token=79 | pd=0.059 | p_contrato=0.245 | limite_superior=3450.00
-L2 | token=69 | pd=0.219 | p_contrato=0.046 | limite_superior=8175.00
-L3 | token=78 | pd=0.275 | p_contrato=0.364 | limite_superior=3000.00
-L4 | token=88 | pd=0.376 | p_contrato=1.000 | limite_superior=1100.00
-L5 | token=68 | pd=0.449 | p_contrato=0.131 | limite_superior=500.00
-
-RESULTADO
-Valor otimo: 0.0
-Iteracoes: 0
-```
-
-Interpretação histórica: subconjunto com clientes diferentes mudava os coeficientes e limites superiores, mas o sinal de todos os `c_i` continuava negativo pelo mesmo motivo da Execução 1.
-
-### Execução 3 - clientes de maior risco (PD > 0,5)
-
-Comando:
-
-```bash
-python apps/algoritmo_simplex/algoritmo_simplex.py <(awk -F, 'NR==1 || ($3+0 > 0.5 && $8+0 == 0 && $7+0 > 0)' apps/base_ref_M1_v2_amostra.csv)
-```
-
-Resultado:
-
-```text
-ValueError: Nao ha clientes com flag_contrato = 1 para calcular os baselines historicos de inadimplencia.
-```
-
-Interpretação: esse recorte não contém clientes com `flag_contrato = 1`, portanto não permite calcular `InadFis_base` nem `InadFin_base`. O comportamento esperado é interromper a execução em vez de usar um baseline fixo artificial.
-
-### Execução 4 - solver de referência (SciPy HiGHS)
-
-Comando:
-
-```bash
-python apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_ref.csv --sem-fallback
-```
-
-Resultado histórico:
-
-```text
-Funcao objetivo:
-max Z = (0.026534)*L1 + (0.017102)*L2 + (-0.004747)*L3 + (-0.043583)*L4 + (-0.065212)*L5
-
-Clientes escolhidos:
-L1 | token=16  | pd=0.073 | p_contrato=0.115 | limite_superior=9975.00
-L2 | token=45  | pd=0.229 | p_contrato=0.162 | limite_superior=4800.00
-L3 | token=267 | pd=0.397 | p_contrato=0.165 | limite_superior=750.00
-L4 | token=406 | pd=0.574 | p_contrato=0.256 | limite_superior=525.00
-L5 | token=760 | pd=0.868 | p_contrato=0.161 | limite_superior=50.00
-
-Restricao de risco financeiro:
-Baseline financeiro=0.000000 | rho=0.25
-(0.018250)*L1 + (0.057250)*L2 + (0.099250)*L3 + (0.143500)*L4 + (0.217000)*L5 <= 0
-
-RESULTADO SOLVER DE REFERENCIA
-Solver: SciPy linprog HiGHS
-Valor otimo continuo: 0.00000000
-L1 | token=16  | limite_continuo=0.000000
-L2 | token=45  | limite_continuo=0.000000
-L3 | token=267 | limite_continuo=0.000000
-L4 | token=406 | limite_continuo=0.000000
-L5 | token=760 | limite_continuo=0.000000
-Tentativas controle fisico: 0
-Inadimplencia fisica: 0.0 <= 0.0
-```
-
-Interpretação: mesmo com coeficientes positivos para parte dos clientes, a solução ótima continuou `L_i = 0` porque os contratos históricos presentes na base tinham `over30mob3` igual a zero ou vazio. Isso gerou `InadFis_base = 0` e `InadFin_base = 0`; com baseline financeiro zero, a restrição `soma(rho * PD_i - InadFin_base) * Li <= 0` ficou com todos os coeficientes positivos e só permitiu a origem.
-
-### Execução 5 - CSV controlado com ótimo positivo
-
-Para validar que o Simplex manual produz solução diferente de zero quando a base permite, foi criado um CSV controlado com 10 clientes:
+Arquivo:
 
 ```text
 apps/csv_teste.csv
@@ -532,7 +454,7 @@ InadFis_base = 3 / 10 = 0.30
 InadFin_base = (3 * 1000) / 10000 = 0.30
 ```
 
-Comando do Simplex manual:
+Comando:
 
 ```bash
 python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste.csv resultado_algoritmo_simplex_10_clientes.csv
@@ -541,50 +463,110 @@ python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste.csv resultado_
 Resultado:
 
 ```text
-Valor otimo: 2521.4531250000005
+Valor otimo continuo: 2521.45312500
 Iteracoes: 2
-Tentativas controle fisico: 0
-Inadimplencia fisica: 0.015 <= 0.3
+Clientes aprovados: 2/10
+Volume final aprovado: 10000.00
+Inadimplencia fisica: 0.015000 <= 0.300000 (Aprovado)
 ```
 
-Comando do solver de referência comparando com o CSV manual:
+Limites finais aprovados:
+
+```text
+L1 | token=9001 | limite_final=9000.00 | resultado=2310.75 | status=Aprovado
+L3 | token=9003 | limite_final=1000.00 | resultado=210.70  | status=Aprovado
+```
+
+Validação com solver:
 
 ```bash
-python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste.csv -o resultado_solver_referencia_10_clientes.csv --manual-csv resultado_algoritmo_simplex_10_clientes.csv --sem-fallback
+python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste.csv -o resultado_solver_otimo_positivo.csv --manual-csv resultado_algoritmo_simplex_10_clientes.csv --sem-fallback
 ```
 
-Resultado do solver de referência:
+### Execução 2 - baseline zero com solução nula
+
+Arquivo:
 
 ```text
-Valor otimo continuo: 2521.45312500
-L1 | token=9001 | limite_continuo=9000.000000
-L2 | token=9002 | limite_continuo=0.000000
-L3 | token=9003 | limite_continuo=1000.000000
-L4 | token=9004 | limite_continuo=0.000000
-L5 | token=9005 | limite_continuo=0.000000
-L6 | token=9006 | limite_continuo=0.000000
-L7 | token=9007 | limite_continuo=0.000000
-L8 | token=9008 | limite_continuo=0.000000
-L9 | token=9009 | limite_continuo=0.000000
-L10 | token=9010 | limite_continuo=0.000000
+apps/csv_teste_baseline_zero.csv
 ```
 
-Comparação com o Simplex manual:
+Esse arquivo mantém clientes com coeficientes positivos na função objetivo, mas todos os contratos históricos têm `over30mob3 = 0`. Portanto:
 
 ```text
-token=9001 | continuo_ref=9000.000000 | continuo_manual=9000.000000 | diff=0.000000 | final_ref=9000.00 | final_manual=9000.00
-token=9002 | continuo_ref=0.000000    | continuo_manual=0.000000    | diff=0.000000 | final_ref=0.00    | final_manual=0.00
-token=9003 | continuo_ref=1000.000000 | continuo_manual=1000.000000 | diff=0.000000 | final_ref=1000.00 | final_manual=1000.00
-token=9004 | continuo_ref=0.000000    | continuo_manual=0.000000    | diff=0.000000 | final_ref=0.00    | final_manual=0.00
-token=9005 | continuo_ref=0.000000    | continuo_manual=0.000000    | diff=0.000000 | final_ref=0.00    | final_manual=0.00
-token=9006 | continuo_ref=0.000000    | continuo_manual=0.000000    | diff=0.000000 | final_ref=0.00    | final_manual=0.00
-token=9007 | continuo_ref=0.000000    | continuo_manual=0.000000    | diff=0.000000 | final_ref=0.00    | final_manual=0.00
-token=9008 | continuo_ref=0.000000    | continuo_manual=0.000000    | diff=0.000000 | final_ref=0.00    | final_manual=0.00
-token=9009 | continuo_ref=0.000000    | continuo_manual=0.000000    | diff=0.000000 | final_ref=0.00    | final_manual=0.00
-token=9010 | continuo_ref=0.000000    | continuo_manual=0.000000    | diff=0.000000 | final_ref=0.00    | final_manual=0.00
+InadFis_base = 0 / 10 = 0.00
+InadFin_base = 0 / 10000 = 0.00
 ```
 
-Interpretação: o Simplex manual e o HiGHS chegam ao mesmo ótimo contínuo e aos mesmos limites finais. O modelo usa todo o volume disponível (`10000`), primeiro no cliente `9001`, que tem o maior coeficiente positivo, e depois no cliente `9003`, que tem o segundo melhor coeficiente positivo. Essa execução valida que a implementação manual não está presa à origem; o zero observado na base real ocorre por restrição/baseline da base, não por erro no algoritmo.
+Comando:
+
+```bash
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste_baseline_zero.csv resultado_algoritmo_simplex_baseline_zero.csv
+```
+
+Resultado:
+
+```text
+Valor otimo continuo: 0.00000000
+Iteracoes: 1
+Clientes aprovados: 0/10
+Volume final aprovado: 0.00
+Inadimplencia fisica: 0.000000 <= 0.000000 (Aprovado)
+```
+
+Interpretação: como `InadFin_base = 0`, a restrição financeira fica com coeficientes positivos para todos os clientes (`rho * PD_i - 0`). Qualquer limite positivo violaria `soma(Coef. risco_i * Li) <= 0`; por isso, a solução ótima viável é a origem.
+
+Validação com solver:
+
+```bash
+python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste_baseline_zero.csv -o resultado_solver_baseline_zero.csv --manual-csv resultado_algoritmo_simplex_baseline_zero.csv --sem-fallback
+```
+
+### Execução 3 - perfil alternativo com outro conjunto aprovado
+
+Arquivo:
+
+```text
+apps/csv_teste_perfil_alternativo.csv
+```
+
+Esse arquivo altera `pd_produto`, `score_propensao_contrato`, limites superiores e histórico de `over30mob3`. Ele possui 4 registros inadimplentes entre 10 contratos:
+
+```text
+InadFis_base = 4 / 10 = 0.40
+InadFin_base = (4 * 1000) / 10000 = 0.40
+```
+
+Comando:
+
+```bash
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste_perfil_alternativo.csv resultado_algoritmo_simplex_perfil_alternativo.csv
+```
+
+Resultado:
+
+```text
+Valor otimo continuo: 2118.75000000
+Iteracoes: 2
+Clientes aprovados: 2/10
+Volume final aprovado: 10000.00
+Inadimplencia fisica: 0.015000 <= 0.400000 (Aprovado)
+```
+
+Limites finais aprovados:
+
+```text
+L2 | token=9102 | limite_final=4000.00 | resultado=770.25  | status=Aprovado
+L4 | token=9104 | limite_final=6000.00 | resultado=1348.50 | status=Aprovado
+```
+
+Interpretação: a mudança nos valores de `PD`, propensão e limite superior altera a ordenação de atratividade econômica. O modelo continua usando todo o volume disponível, mas aprova outro conjunto de clientes (`9102` e `9104`) e gera ótimo diferente (`2118.75`).
+
+Validação com solver:
+
+```bash
+python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste_perfil_alternativo.csv -o resultado_solver_perfil_alternativo.csv --manual-csv resultado_algoritmo_simplex_perfil_alternativo.csv --sem-fallback
+```
 
 ### Verificação do algoritmo
 
