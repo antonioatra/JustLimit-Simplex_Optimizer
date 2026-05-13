@@ -1,9 +1,10 @@
-"""Funcao objetivo do Simplex: c_i = P_contrato_i * (u * r_ic - PD_i * LGD).
+"""Funcao objetivo do Simplex: c_i = P_contrato_i * (T * u * r_ic - PD_i * LGD).
 
 Pre-requisito: input ja filtrado (flag_filtros=0, delta_capacidade_pagamento>0).
 """
 
 PARAMS_DEFAULT = {
+    "tempo_medio_meses": 22,
     "taxa_utilizacao": 0.75,
     "taxa_interchange": 0.0175,
     "lgd": 0.80,
@@ -26,13 +27,20 @@ def normalizar_p_contrato(clientes, score_min, score_max):
 
 
 def calcular_coeficientes(clientes, score_min, score_max, params=None):
-    """Calcula c_i = P_contrato_i * (u * r_ic - PD_i * LGD) por cliente.
+    """Calcula c_i = P_contrato_i * (T * u * r_ic - PD_i * LGD) por cliente.
 
     Retorna lista de dicts {token, p_contrato, c_i}, mesma ordem do input.
-    params: {taxa_utilizacao, taxa_interchange, lgd}; faltantes caem em PARAMS_DEFAULT.
+    params: {tempo_medio_meses, taxa_utilizacao, taxa_interchange, lgd};
+    faltantes caem em PARAMS_DEFAULT. O fator T (tempo medio de permanencia
+    no produto, em meses) acumula a receita de interchange no mesmo horizonte
+    da PD ever-default usada na perda esperada.
     """
     config = {**PARAMS_DEFAULT, **(params or {})}
-    receita_unitaria = config["taxa_utilizacao"] * config["taxa_interchange"]
+    receita_unitaria = (
+        config["tempo_medio_meses"]
+        * config["taxa_utilizacao"]
+        * config["taxa_interchange"]
+    )
     lgd = config["lgd"]
     p_contratos = normalizar_p_contrato(clientes, score_min, score_max)
 

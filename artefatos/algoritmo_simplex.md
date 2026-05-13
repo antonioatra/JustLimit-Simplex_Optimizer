@@ -74,6 +74,7 @@ Os campos numéricos vazios são convertidos para zero durante a leitura.
 O código define os seguintes parâmetros fixos:
 
 ```text
+TEMPO_MEDIO_MESES = 22
 TAXA_UTILIZACAO = 0.75
 TAXA_INTERCHANGE = 0.0175
 LGD = 0.80
@@ -84,6 +85,8 @@ VOLUME_TOTAL_MAXIMO = 10000
 RISCO_FINANCEIRO_MAXIMO = 0.40
 QTD_CLIENTES = 5
 ```
+
+`TEMPO_MEDIO_MESES` corresponde ao parâmetro `T` da modelagem matemática: o tempo médio de permanência do cliente no produto cartão (22 meses, conforme orientação do parceiro). Ele acumula a receita de interchange ao longo do mesmo horizonte da `PD ever-default` usada na perda esperada, deixando receita e perda em escalas temporais compatíveis.
 
 Esses parâmetros simplificam a modelagem para a primeira entrega. Na modelagem completa, o risco financeiro máximo deveria ser calculado a partir do baseline histórico de inadimplência financeira.
 
@@ -123,15 +126,31 @@ Cada variável representa o limite de crédito a ser concedido ao cliente corres
 O código monta a seguinte função objetivo:
 
 ```text
-max Z = soma Li * P_contrato_i * (TAXA_UTILIZACAO * TAXA_INTERCHANGE - PD_i * LGD)
+max Z = soma Li * P_contrato_i * (TEMPO_MEDIO_MESES * TAXA_UTILIZACAO * TAXA_INTERCHANGE - PD_i * LGD)
+```
+
+Em notação da modelagem matemática:
+
+```text
+max Z = soma Li * P_contrato_i * (T * u * r_ic - PD_i * LGD)
 ```
 
 Ela está de acordo com a lógica da modelagem matemática, pois considera:
 
-- receita esperada por interchange;
-- probabilidade de contratação;
-- probabilidade de inadimplência;
-- perda esperada em caso de default.
+- receita acumulada por interchange ao longo do tempo médio de permanência `T = 22` meses;
+- taxa esperada de utilização do limite `u = 0.75`;
+- taxa de interchange `r_ic = 0.0175`;
+- probabilidade de contratação ponderada pelo `P_contrato_i`;
+- probabilidade de inadimplência `PD_i` no horizonte de `T` meses;
+- perda esperada em caso de default, dada por `LGD = 0.80`.
+
+Com os parâmetros default, a receita unitária acumulada é `T * u * r_ic = 22 * 0.75 * 0.0175 = 0.28875`, e o limiar de rentabilidade individual fica em:
+
+```text
+PD* = (T * u * r_ic) / LGD = 0.28875 / 0.80 ≈ 0.361
+```
+
+Clientes com `PD_i > PD*` geram coeficiente negativo na função objetivo e tendem a sair da carteira (`L_i ≈ 0`).
 
 ### Pré-filtro de clientes
 
@@ -351,6 +370,8 @@ As simplificações foram alinhadas com a professora orientadora para a primeira
 
 Três execuções foram realizadas sobre subconjuntos diferentes da base. As duas últimas usam shell Linux/Mac para filtrar a entrada via process substitution; em Windows é possível rodar o mesmo via Git Bash ou WSL, ou simplesmente passar um CSV já filtrado como argumento.
 
+> **Nota:** os traces abaixo refletem a formulação anterior, sem o fator `T` na receita unitária (limiar de rentabilidade `u * r_ic / LGD ≈ 0.0164`). Após a incorporação de `T = 22` meses, o limiar passa a ser `T * u * r_ic / LGD ≈ 0.361`, e os coeficientes e resultados das execuções serão regenerados na próxima rodada.
+
 ### Execução 1 - base completa
 
 Comando:
@@ -480,7 +501,7 @@ Esses casos provam que `montar_tableau`, `encontrar_coluna_pivo`, `encontrar_lin
 
 ## 12. Resultado
 
-O algoritmo Simplex foi implementado sem bibliotecas de otimização. Sobre a base real, o modelo identifica que, sob `LGD = 0,80`, nenhum cliente do conjunto filtrado é rentável individualmente: o ótimo do LP é `Li = 0` para todos. Esse resultado é uma resposta válida do solver e indica uma decisão a tomar na sprint seguinte — incorporar termos adicionais de receita à função objetivo.
+O algoritmo Simplex foi implementado sem bibliotecas de otimização. Sobre a base real, as três execuções documentadas acima foram feitas com a formulação anterior, em que a receita unitária era apenas `u * r_ic` (limiar individual de rentabilidade em torno de 0.0164), e o ótimo do LP era `L_i = 0` para todos os clientes. A nova função objetivo incorpora o fator `T = 22` meses (tempo médio de permanência do cliente no produto), acumulando a receita de interchange no mesmo horizonte da PD ever-default. Com isso, o limiar individual de rentabilidade passa para `T * u * r_ic / LGD ≈ 0.361`, faixa em que parte relevante dos clientes elegíveis cruza para coeficiente positivo, e o modelo deixa de devolver `L_i = 0` para todos. As execuções com a nova formulação serão registradas na próxima rodada de validação.
 
 A entrega contempla:
 

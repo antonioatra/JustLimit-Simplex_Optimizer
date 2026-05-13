@@ -62,7 +62,7 @@ class TestNormalizarPContrato(unittest.TestCase):
 class TestCalcularCoeficientes(unittest.TestCase):
 
     def test_pd_baixo_gera_c_positivo(self):
-        # u*r_ic = 0.013125; PD=0.01 * LGD=0.60 = 0.006 < 0.013125
+        # T*u*r_ic = 22*0.75*0.0175 = 0.28875; PD=0.01 * LGD=0.80 = 0.008 < 0.28875
         clientes = [
             cliente(0, 0.01, 100.0),
             cliente(1, 0.01, 200.0),
@@ -74,7 +74,7 @@ class TestCalcularCoeficientes(unittest.TestCase):
         self.assertGreater(resultado[2]["c_i"], 0.0)
 
     def test_pd_alto_gera_c_negativo(self):
-        # PD=0.80 * LGD=0.60 = 0.48 > u*r_ic = 0.013125 -> retorno liquido negativo
+        # PD=0.80 * LGD=0.80 = 0.64 > T*u*r_ic = 0.28875 -> retorno liquido negativo
         clientes = [
             cliente(0, 0.80, 100.0),
             cliente(1, 0.80, 500.0),
@@ -104,6 +104,20 @@ class TestCalcularCoeficientes(unittest.TestCase):
         c_default = fo.calcular_coeficientes(clientes, 100.0, 500.0)
         c_pessimista = fo.calcular_coeficientes(clientes, 100.0, 500.0, params={"lgd": 0.95})
         self.assertLess(c_pessimista[1]["c_i"], c_default[1]["c_i"])
+
+    def test_tempo_medio_amplifica_receita(self):
+        # PD=0.30 perto da fronteira: com T=22 vira positivo, com T=10 vira negativo
+        clientes = [cliente(0, 0.30, 100.0), cliente(1, 0.30, 500.0)]
+        c_22 = fo.calcular_coeficientes(clientes, 100.0, 500.0, params={"tempo_medio_meses": 22})
+        c_10 = fo.calcular_coeficientes(clientes, 100.0, 500.0, params={"tempo_medio_meses": 10})
+        self.assertGreater(c_22[1]["c_i"], 0.0)
+        self.assertLess(c_10[1]["c_i"], 0.0)
+
+    def test_default_t_22_meses(self):
+        # Coeficiente unitario com PD=0 e p_contrato=1 deve ser T*u*r_ic = 0.28875
+        clientes = [cliente(0, 0.0, 100.0), cliente(1, 0.0, 500.0)]
+        resultado = fo.calcular_coeficientes(clientes, 100.0, 500.0)
+        self.assertTrue(math.isclose(resultado[1]["c_i"], 0.28875, abs_tol=1e-9))
 
     def test_aceita_pd_e_score_como_string(self):
         clientes = [

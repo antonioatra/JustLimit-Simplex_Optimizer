@@ -6,6 +6,7 @@ import sys
 import funcao_objetivo
 
 
+TEMPO_MEDIO_MESES = 22
 TAXA_UTILIZACAO = 0.75
 TAXA_INTERCHANGE = 0.0175
 LGD = 0.80
@@ -17,6 +18,7 @@ RISCO_FINANCEIRO_MAXIMO = 0.40
 QTD_CLIENTES = 5
 
 PARAMS_FO = {
+    "tempo_medio_meses": TEMPO_MEDIO_MESES,
     "taxa_utilizacao": TAXA_UTILIZACAO,
     "taxa_interchange": TAXA_INTERCHANGE,
     "lgd": LGD,
@@ -422,6 +424,7 @@ def finalizar_resultados(clientes, solucao):
         receita = (
             limite_final
             * cliente["p_contrato"]
+            * TEMPO_MEDIO_MESES
             * TAXA_UTILIZACAO
             * TAXA_INTERCHANGE
         )
