@@ -319,7 +319,7 @@ L_i = R\$ 5.000
 $$
 
 
-### Cenário base ($T = 22$ meses)
+#### Cenário base ($T = 22$ meses)
 
 #### Cliente A
 
@@ -371,7 +371,7 @@ $$
 e o cliente é removido da carteira.
 
 
-### Cenário sensibilizado 1 — redução de $T$ para 18 meses
+#### Cenário sensibilizado 1 — redução de $T$ para 18 meses
 
 Nos cenários a seguir é conveniente isolar o produto $u \cdot r_{ic} = 0{,}75 \times 0{,}0175 = 0{,}013125$ (receita unitária mensal por real de limite), de modo que o coeficiente de receita acumulada fica $T \cdot 0{,}013125$.
 
@@ -390,7 +390,7 @@ $$
 
 O modelo torna-se mais conservador, com limiar abaixo da média dos aprovados ($PD = 0{,}32$).
 
-#### Cliente A
+##### Cliente A
 
 Novo coeficiente:
 
@@ -401,7 +401,7 @@ $$
 
 O cliente passa a ser descartado.
 
-#### Cliente B
+##### Cliente B
 
 Novo coeficiente:
 
@@ -413,7 +413,7 @@ $$
 O cliente permanece descartado, com prejuízo esperado ainda maior.
 
 
-### Cenário sensibilizado 2 — aumento de $T$ para 26 meses
+#### Cenário sensibilizado 2 — aumento de $T$ para 26 meses
 
 Considere:
 
@@ -430,7 +430,7 @@ $$
 
 O modelo torna-se menos conservador.
 
-#### Cliente A
+##### Cliente A
 
 Novo coeficiente:
 
@@ -441,7 +441,7 @@ $$
 
 A contribuição esperada mais que dobra em relação ao cenário base.
 
-#### Cliente B
+##### Cliente B
 
 Novo coeficiente:
 
@@ -453,13 +453,13 @@ $$
 O coeficiente torna-se positivo. Assim, o cliente passa da condição de descarte para a condição de elegível à oferta.
 
 
-### Leitura dos resultados
+#### Leitura dos resultados
 
 A análise evidencia a existência de uma região de fronteira no modelo. A faixa de PD que muda de classificação entre os cenários considerados é exatamente o intervalo entre os limiares $PD^{*}_{T=18} \approx 0{,}295$ e $PD^{*}_{T=26} \approx 0{,}427$: dentro dessa faixa, a elegibilidade do cliente depende do valor adotado para $T$. Clientes com $PD_i < 0{,}295$ permanecem lucrativos mesmo no cenário mais conservador, enquanto clientes com $PD_i > 0{,}427$ permanecem inviáveis em qualquer cenário razoável. Em torno desse intervalo, pequenas alterações em $\rho$ ou nos baselines de inadimplência também podem reclassificar clientes na fronteira.
 
 Vale notar que o efeito de $T$ não se limita à função objetivo. Como $T$ altera o limiar $PD^{*}$, ele muda implicitamente a composição da carteira $S$ que passa pelo pós-processamento, o que por sua vez muda a tensão das Restrições 1 e 2: um $T$ menor (mais conservador) reduz a carteira aceita e tende a folgar as restrições agregadas de inadimplência; um $T$ maior amplia a carteira, incluindo clientes de PD mais alta e apertando as restrições. Esse efeito cascata reforça a importância de $T$ como parâmetro gerencial estruturante, e não apenas como ajuste na escala da receita esperada.
 
-#### Veredito: a carteira é moderadamente frágil ao parâmetro $T$
+##### Veredito: a carteira é moderadamente frágil ao parâmetro $T$
 
 Com base nos cenários analisados, a solução ótima **não pode ser considerada robusta de forma uniforme**. Uma variação de ±18% no horizonte $T$ (de 22 para 18 ou 26 meses) — perfeitamente plausível em um contexto de mudanças de comportamento do cliente ou de estratégias de retenção — é suficiente para inverter a decisão de oferta de clientes com $PD$ na faixa de $[0{,}295; 0{,}427]$. Como a média do `pd_produto` dos aprovados na base é de aproximadamente $0{,}32$, **uma fração relevante da carteira recomendada está exatamente nessa zona de fronteira**, e não no núcleo robusto.
 
@@ -471,14 +471,102 @@ A leitura prática é a seguinte:
 
 Do ponto de vista gerencial, a análise de sensibilidade transforma a fragilidade identificada em insumo de governança: em vez de esconder a incerteza dentro de um único número de retorno esperado, ela explicita quais decisões podem ser delegadas ao modelo (núcleo robusto) e quais exigem julgamento humano (camada de fronteira).
 
-### Tomada de decisão em ambiente real
 
-Dado o contexto, a análise de sensibilidade contribui para as tomadas de decisão em múltiplos cenários, como baixa concessão de crédito, uma vez que permite observar o quanto é possível mexer em parâmetros mantendo a solução ótima. Os objetos de análise são:
 
-1. Os coeficientes da função objetivo (com range de validade da base ótima);
-2. Lados direitos das restrições (com preço-sombra e seu range de validade).
+#### Variação de demanda
 
-Nesse sentido, esse range fornece ao gestor um mapa de quanto cada decisão de política custa ou rende em termos de retorno esperado da carteira. Por exemplo, se o banco quiser aumentar a concessão de crédito, ele pode aumentar os parâmetros de forma gradual e acompanhar a resposta do modelo. Cabe ressaltar que a análise de sensibilidade clássica é **local**: cada preço-sombra e cada range de coeficiente vale apenas dentro de um intervalo em que a base ótima não muda. Para incertezas grandes, fora desse intervalo, a análise precisa ser reexecutada. Portanto, foram analisados quatro cenários aplicáveis em ambiente real:
+A demanda no modelo é representada pelo $score\_propensao\_contrato$, normalizado em $P\_contrato_i \in [0, 1]$. Esse parâmetro entra como fator multiplicativo do coeficiente da função objetivo:
+
+$$c_i = P\_contrato_i \cdot (u \cdot r_{ic} - PD_i \cdot LGD)$$
+
+Variações em $P\_contrato_i$ não afetam restrições, apenas o coeficiente $c_i$ do cliente $i$ na função objetivo. Cenários reais que ocasionam essa variação vão desde campanhas de marketing que aumentam a propensão de aceite até mudanças no cenário competitivo (concorrentes ofertando produtos mais atrativos reduzem $P\_contrato$) ou recalibrações do próprio modelo de propensão pelo time de Data Science.
+
+Para clientes **na carteira** (variáveis básicas), o range de variação de $c_i$ define a robustez da solução. Se $P\_contrato_i$ oscilar amplamente sem alterar a composição da carteira, a solução é robusta. Se uma pequena variação já desloca clientes da carteira, a solução é frágil naquele segmento.
+
+Para clientes **descartados** (variáveis não-básicas), aplica-se o conceito de **custo reduzido** $\bar{c}_i$, que indica o quanto $c_i$ precisaria aumentar para o cliente entrar na base ótima. Como $c_i$ é linear em $P\_contrato_i$, é possível calcular diretamente o valor mínimo de $P\_contrato_i$ que viabiliza o cliente:
+
+$$P\_contrato_i^{\text{mín}} = \frac{c_i + |\bar{c}_i|}{(u \cdot r_{ic} - PD_i \cdot LGD)}$$
+
+(válido apenas quando o termo entre parênteses é positivo, ou seja, quando o cliente tem retorno por real positivo).
+
+**Exemplo numérico:** considere um cliente com $PD_i = 0{,}35$, $LGD = 0{,}80$, $u = 0{,}75$, $r_{ic} = 0{,}0175$ e $P\_contrato_i = 0{,}20$ atualmente. O termo de retorno por real é:
+
+$$u \cdot r_{ic} - PD_i \cdot LGD = 0{,}013125 - 0{,}35 \cdot 0{,}80 = 0{,}013125 - 0{,}280 = -0{,}267$$
+
+Como o termo é negativo, esse cliente nunca entraria na carteira independentemente de $P\_contrato_i$, pois aumentar a propensão de um cliente com retorno por real negativo apenas amplifica a perda esperada.
+
+Isso ilustra que a variação de demanda só é capaz de "salvar" clientes cujo termo de risco-retorno por real já é positivo. Para clientes com $PD_i$ muito alto e $LGD = 0{,}80$, a única alavanca é a melhora do score interno (que reduz $PD_i$).
+
+Em contrapartida, um cliente com $PD_i = 0{,}015$ tem termo $0{,}013125 - 0{,}012 = 0{,}001125$, marginalmente positivo. Para esse cliente, pequenas variações em $P\_contrato_i$ alteram significativamente sua atratividade relativa, e ele é candidato natural a campanhas de ativação.
+
+#### Variação de custos
+
+Os custos do modelo estão concentrados no termo $PD_i \cdot LGD$ da função objetivo, que representa a perda esperada por real concedido. Considerando que o parceiro fornece $LGD = 0{,}80$ como parâmetro fixo de planejamento, a perda esperada por real para um cliente com $PD_i$ é $0{,}80 \cdot PD_i$. O coeficiente de cada cliente fica:
+
+$$c_i = P\_contrato_i \cdot (0{,}013125 - 0{,}80 \cdot PD_i)$$
+
+A variação dos custos pode vir por dois caminhos:
+
+**Variação do LGD:** embora fornecido como fixo, o LGD reflete a expectativa de recuperação em caso de default, e essa expectativa muda com o ciclo econômico. Em recessões, a recuperação piora (clientes inadimplentes têm menos ativos para pagar, processos de cobrança rendem menos), e o LGD efetivo pode subir. Em expansões, o oposto. Sensibilidade ao LGD é, portanto, sensibilidade ao ciclo macroeconômico.
+
+**Exemplo numérico:** considere um cliente com LGD de 0,80 (80%). O retorno por real é nulo quando:
+
+$$0{,}013125 - 0{,}80 \cdot PD_i = 0 \implies PD_i = \frac{0{,}013125}{0{,}80} = 0{,}01641$$
+
+Ou seja, com $LGD = 0{,}80$, apenas clientes com $PD_i < 1{,}64\%$ têm retorno por real positivo. Se um cenário recessivo elevar o LGD para 0,90, o ponto de quebra cai para $PD_i < 1{,}46\%$, e todos os clientes com $PD_i$ entre 1,46% e 1,64% saem da carteira. Inversamente, se uma melhora no ciclo reduzir o LGD para 0,70, o ponto de quebra sobe para $PD_i < 1{,}88\%$, ampliando o universo elegível.
+
+A relação entre variação de $Z^*$ e variação de LGD, mantendo a base ótima, é linear e direta dentro do range de validade da base atual:
+
+$$\Delta Z^* = -\Delta LGD \cdot \sum_{i \in \text{base}} P\_contrato_i \cdot PD_i \cdot L_i$$
+
+**Variação da receita ($r_{ic}$):** a taxa de interchange é regulada pelo Banco Central do Brasil, e mudanças regulatórias (como o teto imposto em 2022 para cartões de débito, e a discussão em andamento sobre cartões de crédito) alteram diretamente a receita por real concedido. Uma queda de $r_{ic}$ de $0{,}0175$ para $0{,}0150$ reduz o termo de receita de $0{,}013125$ para $0{,}01125$, apertando o ponto de quebra para $PD_i < 1{,}41\%$ (com LGD 0,80) e reduzindo proporcionalmente o retorno esperado de todos os clientes da carteira.
+
+#### Variação de política
+
+A política do banco é representada no modelo pelos parâmetros $L_{\max,i}$ (teto de limite por perfil, Restrição 3) e $\alpha_i$ (multiplicador de alavancagem por faixa de risco, parâmetro da Restrição 5), além dos baselines de inadimplência física e financeira (Restrições 1 e 2). Diferentemente dos parâmetros de capacidade, demanda e custos, esses são parâmetros **decididos** pelo banco, e a análise de sensibilidade fornece o argumento quantitativo para defender ou contestar cada decisão.
+
+**Teto de limite ($L_{\max,i}$):** se o banco quiser simular "vale a pena subir o teto de R\$ 25.000 para R\$ 30.000 para clientes de alta renda?", a resposta vem do preço-sombra $y_3^{(i)}$ da Restrição 3, dentro de seu range de validade. A relação é:
+
+$$\Delta Z^* = y_3^{(i)} \cdot \Delta L_{\max,i}$$
+
+**Exemplo numérico:** suponha que, para o segmento de alta renda, $y_3 = 0{,}006$ (ou seja, cada real adicional de teto rende 0,6 centavo de retorno esperado por cliente naquele segmento). Para uma elevação de $\Delta L_{\max} = R\$ 5.000$ e um segmento com 8.000 clientes, o ganho marginal total é:
+
+$$\Delta Z^* = 8000 \cdot 0{,}006 \cdot 5000 = R\$ 240.000$$
+
+A decisão de política passa, então, a ser informada: vale a pena subir o teto se o ganho de R\$ 240 mil supera o risco adicional capturado pela Restrição 2 de inadimplência financeira. Pela folga complementar, se a Restrição 3 está ativa para esse segmento ($y_3 > 0$) e a Restrição 2 não está ($y_2 = 0$), o aumento é dominantemente positivo. Se ambas estão ativas, há trade-off, e o ganho líquido depende da magnitude relativa dos preços-sombra.
+
+**Baseline de inadimplência financeira ($InadFin_{\text{base}}$):** o preço-sombra $y_2$ da Restrição 2 quantifica quanto o banco "deixa de ganhar" pela tolerância atual de inadimplência. Se $y_2 = 0{,}015$, afrouxar o baseline em 1 ponto percentual rende $0{,}015 \times 0{,}01 \times \sum L_i$ unidades adicionais em $Z^*$. Para uma carteira de R\$ 100 milhões, isso equivale a R\$ 15 mil de retorno adicional por ponto percentual de tolerância, fornecendo ao time de políticas a base quantitativa para negociar com o time de risco.
+
+---
+
+Em conjunto, as quatro análises fornecem ao time de políticas de crédito respostas quantitativas para perguntas como: vale a pena aumentar o teto de limite? Qual o impacto de uma redução no LGD? Que segmentos podem ser ativados caso a propensão de contrato aumente? Como a carteira se reorganiza diante de uma piora na capacidade financeira média dos clientes?
+
+Cada uma dessas decisões gera um custo ou ganho dentro do range de validade da base ótima. Para variações que ultrapassem esse range, o modelo deve ser reexecutado, e técnicas complementares podem ser consideradas para incorporar formalmente a incerteza paramétrica.
+
+O modelo proposto depende de dados que não descrevem toda a carteira: `over30mob3` mede apenas atraso nos três primeiros meses e só existe para clientes que já contrataram. Isso limita a análise de inadimplência, pois clientes recusados ou sem contratação não entram no histórico observado.
+
+Também há uma hipótese importante no uso do `score_propensao_contrato`: a normalização coloca o score entre 0 e 1, mas só muda a escala dos valores, sem calibrar esse número com a contratação observada. Por isso, ele não garante que represente a demanda real pelo cartão. Outro ponto é o tratamento do `delta_capacidade_pagamento` negativo, já que esses clientes são retirados antes da otimização, e não avaliados pelo próprio modelo.
+
+Se o custo da inadimplência aumentar, a parcela $PD_i \cdot LGD$ cresce na função objetivo e reduz o retorno líquido esperado do cliente. Com isso, a solução ótima tende a conceder limites menores e a retirar clientes de maior risco da oferta. Se o `delta_capacidade_pagamento` diminuir ou ficar negativo, a restrição $L_i \leq \alpha_i \cdot CP_i$ reduz diretamente o limite possível ou leva o cliente para a pré-filtragem.
+
+Na tomada de decisão da empresa, essas variações mudam quem recebe oferta e qual limite deve ser aprovado.
+
+### 3. Restrições e preços sombra
+
+### 4. Tomada de decisão em ambiente real
+
+Considerando a formulação do modelo de otimização apresentada nas seções anteriores, a análise de sensibilidade se torna peça fundamental para orientar a tomada de decisão em ambientes reais, permitindo avaliar como variações em parâmetros impactam a solução ótima em cenários como baixa concessão de crédito. Os objetos de análise são:
+
+1. **Coeficientes da função objetivo:** Indicam a sensibilidade da contribuição de cada cliente e o intervalo em que permanecem válidos.
+2. **Lados‑direitos das restrições:** Mostram onde há folga ou aperto, por meio do preço‑sombra e seu range de validade.
+
+Nesse sentido, esse range fornece ao gestor um mapa de quanto cada decisão de política custa ou rende em termos de retorno esperado da carteira. Por exemplo, se o banco quiser aumentar a concessão de crédito, ele pode aumentar os parâmetros de forma gradual e acompanhar a resposta do modelo.
+
+Cabe ressaltar que a análise de sensibilidade clássica é **local**: cada preço-sombra e cada range de coeficiente vale apenas dentro de um intervalo em que a base ótima não muda. Para incertezas grandes, fora desse intervalo, a análise precisa ser reexecutada.
+
+> **Observação:** ao analisar esses objetos, podemos ainda ganhar eficiência explorando a **dualidade** do modelo. Quando o número de variáveis (m) excede o número de restrições (n), a formulação dual apresenta menos restrições funcionais que a primal. Resolver o problema dual com o método simplex costuma demandar menos iterações, reduzindo significativamente o tempo de processamento e possibilitando simulações de política mais ágeis.
+
+Por conseguinte, foram analisados quatro cenários aplicáveis em ambiente real:
 
 #### Variação de capacidade
 
@@ -486,9 +574,9 @@ A capacidade do cliente está representada no modelo pelo $delta\_capacidade\_pa
 
 $$L_i \leq \alpha_i \cdot CP_i$$
 
-Diferentemente do teto de política, $CP_i$ é uma variável estimada e sujeita a incerteza, pois depende da renda estimada do cliente e das dívidas abertas observadas em horizonte de 30 dias, ambas podendo variar entre safras. Cenários reais que afetam essa capacidade incluem perda de emprego, redução de renda informal, contratação de outros produtos de crédito no mesmo período, ou choques macroeconômicos.
+$CP_i$ é uma variável estimada e sujeita a incerteza, pois depende da renda estimada do cliente e das dívidas abertas observadas em horizonte de 30 dias, ambas podendo variar entre safras. Alguns exemplos reais como perda de emprego, redução de renda informal, contratação de outros produtos de crédito no mesmo período ou choques macroeconômicos afetam essa variável.
 
-O impacto direto da variação de $CP_i$ é o estreitamento (ou afrouxamento) do teto de alavancagem para aquele cliente. Como a Restrição 5 é geralmente ativa para clientes de baixo a médio risco (já que o teto de capacidade tende a ser mais apertado que o teto de política para esses perfis), o preço-sombra $y_5^{(i)}$ associado a essa restrição é tipicamente positivo e a relação é:
+O impacto direto da variação de $CP_i$ é o estreitamento (ou afrouxamento) do teto de alavancagem para aquele cliente. Como a Restrição 5 é geralmente ativa para clientes de baixo a médio risco, ou seja, o valor da variável está exatamente no limite imposto pela restrição, o preço-sombra $y_5^{(i)}$ associado a essa restrição é tipicamente positivo e a relação é:
 
 $$\Delta Z^* = y_5^{(i)} \cdot \alpha_i \cdot \Delta CP_i$$
 
@@ -530,7 +618,7 @@ $$c_i = P\_contrato_i \cdot (0{,}013125 - 0{,}80 \cdot PD_i)$$
 
 A variação dos custos pode vir por dois caminhos:
 
-**Variação do LGD:** embora fornecido como fixo, o LGD reflete a expectativa de recuperação em caso de default, e essa expectativa muda com o ciclo econômico. Em recessões, a recuperação piora (clientes inadimplentes têm menos ativos para pagar, processos de cobrança rendem menos), e o LGD efetivo pode subir. Em expansões, o oposto. Sensibilidade ao LGD é, portanto, sensibilidade ao ciclo macroeconômico.
+**Variação do LGD (baseline 0,80):** embora fornecido como fixo, o LGD reflete a expectativa de recuperação em caso de default, e essa expectativa muda com o ciclo econômico. Em recessões, a recuperação piora (clientes inadimplentes têm menos ativos para pagar, processos de cobrança rendem menos), e o LGD efetivo pode subir. Em expansões, o oposto. Sensibilidade ao LGD é, portanto, sensibilidade ao ciclo macroeconômico.
 
 **Exemplo numérico:** considere um cliente com LGD de 0,80 (80%). O retorno por real é nulo quando:
 
