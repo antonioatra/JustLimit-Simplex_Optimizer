@@ -77,3 +77,6 @@ package-lock.json
 *.html
 
 *.parquet
+
+# Output do algoritmo_simplex (reproduzivel)
+resultado_*.csv

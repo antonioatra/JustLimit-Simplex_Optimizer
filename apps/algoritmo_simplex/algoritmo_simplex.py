@@ -3,8 +3,10 @@ import math
 import os
 import sys
 
+import funcao_objetivo
 
-# Parametros do problema
+
+TEMPO_MEDIO_MESES = 22
 TAXA_UTILIZACAO = 0.75
 TAXA_INTERCHANGE = 0.0175
 LGD = 0.80
@@ -12,8 +14,15 @@ LIMITE_MINIMO = 200
 LIMITE_MAXIMO = 25000
 MULTIPLO_LIMITE = 50
 VOLUME_TOTAL_MAXIMO = 10000
-RISCO_FINANCEIRO_MAXIMO = 0.40
-QTD_CLIENTES = 5
+RHO_INADIMPLENCIA = 0.25
+QTD_CLIENTES = 10
+
+PARAMS_FO = {
+    "tempo_medio_meses": TEMPO_MEDIO_MESES,
+    "taxa_utilizacao": TAXA_UTILIZACAO,
+    "taxa_interchange": TAXA_INTERCHANGE,
+    "lgd": LGD,
+}
 
 
 COLUNAS = [
@@ -37,14 +46,18 @@ COLUNAS = [
 ]
 
 
+def valor_vazio(valor):
+    return valor is None or str(valor).strip().lower() in {"", "null", "none", "nan"}
+
+
 def para_float(valor):
-    if valor is None or str(valor).strip() == "":
+    if valor_vazio(valor):
         return 0.0
     return float(valor)
 
 
 def para_int(valor):
-    if valor is None or str(valor).strip() == "":
+    if valor_vazio(valor):
         return 0
     return int(float(valor))
 
@@ -122,44 +135,38 @@ def motivo_reprovacao(cliente):
     return "Elegivel"
 
 
-def escolher_5_clientes(clientes):
-    escolhidos = []
-    indices_usados = []
+def escolher_clientes(clientes):
+    """Estratifica elegiveis por pd_produto e pega QTD_CLIENTES em quantis.
 
-    # Primeiro pego os 5 primeiros elegiveis
-    for i, cliente in enumerate(clientes):
-        if cliente_elegivel(cliente):
-            escolhidos.append(cliente)
-            indices_usados.append(i)
+    Se houver menos elegiveis, completa com inelegiveis pra manter o tamanho
+    do modelo. Determinismo: ordem por pd_produto + indices arredondados.
+    """
+    elegiveis = [c for c in clientes if cliente_elegivel(c)]
 
-        if len(escolhidos) == QTD_CLIENTES:
-            return escolhidos
+    if len(elegiveis) >= QTD_CLIENTES:
+        ordenados = sorted(elegiveis, key=lambda c: c["pd_produto"])
+        indices = [
+            round(i * (len(ordenados) - 1) / (QTD_CLIENTES - 1))
+            for i in range(QTD_CLIENTES)
+        ]
+        return [ordenados[i] for i in indices]
 
-    # Se nao tiver 5 elegiveis, completo com os proximos registros
-    for i, cliente in enumerate(clientes):
-        if i in indices_usados:
-            continue
-
-        escolhidos.append(cliente)
-
-        if len(escolhidos) == QTD_CLIENTES:
-            return escolhidos
-
-    return escolhidos
+    inelegiveis = [c for c in clientes if not cliente_elegivel(c)]
+    completar = inelegiveis[: QTD_CLIENTES - len(elegiveis)]
+    return list(elegiveis) + completar
 
 
-def normalizar_propensao(clientes):
-    scores = [cliente["score_propensao_contrato"] for cliente in clientes]
-    menor = min(scores)
-    maior = max(scores)
+def calcular_score_min_max_global(clientes):
+    """Min/max do score_propensao_contrato na base inteira de elegiveis.
 
-    for cliente in clientes:
-        if maior == menor:
-            cliente["p_contrato"] = 1.0
-        else:
-            cliente["p_contrato"] = (
-                cliente["score_propensao_contrato"] - menor
-            ) / (maior - menor)
+    Necessario porque a normalizacao de P_contrato e' parametro global da modelagem,
+    nao deve ser calculado apenas dentro da amostra selecionada.
+    """
+    elegiveis = [c for c in clientes if cliente_elegivel(c)]
+    if not elegiveis:
+        return 0.0, 0.0
+    scores = [c["score_propensao_contrato"] for c in elegiveis]
+    return min(scores), max(scores)
 
 
 def multiplicador_risco(pd_produto):
@@ -171,57 +178,103 @@ def multiplicador_risco(pd_produto):
         return 1.0
 
 
-def montar_modelo(clientes):
+def calcular_baselines_inadimplencia(clientes):
+    """Calcula baselines historicos em escala over30mob3.
+
+    Restricoes 1 e 2 comparam a carteira otimizada em escala PD convertida por
+    rho contra os baselines historicos observados em over30mob3.
+    """
+    contratos = [c for c in clientes if c["flag_contrato"] == 1]
+
+    if not contratos:
+        raise ValueError(
+            "Nao ha clientes com flag_contrato = 1 para calcular os baselines "
+            "historicos de inadimplencia."
+        )
+
+    inad_fis_base = sum(c["over30mob3"] for c in contratos) / len(contratos)
+
+    volume_concedido = sum(c["limite_ofertado"] for c in contratos)
+    if volume_concedido <= 0:
+        raise ValueError(
+            "A soma de limite_ofertado dos clientes contratados deve ser maior "
+            "que zero para calcular InadFin_base."
+        )
+
+    inad_fin_base = (
+        sum(c["over30mob3"] * c["limite_ofertado"] for c in contratos)
+        / volume_concedido
+    )
+
+    return {
+        "inad_fis_base": inad_fis_base,
+        "inad_fin_base": inad_fin_base,
+        "qtd_contratos": len(contratos),
+        "volume_concedido": volume_concedido,
+    }
+
+
+def montar_modelo(clientes, score_min_global, score_max_global, baselines=None):
+    """Monta A x <= b, vetor c, e propaga p_contrato/coef_objetivo aos clientes.
+
+    Funcao objetivo delegada ao modulo funcao_objetivo (min/max GLOBAL, params
+    centralizados em PARAMS_FO).
+    """
+    coefs = funcao_objetivo.calcular_coeficientes(
+        clientes, score_min_global, score_max_global, params=PARAMS_FO
+    )
+    c = funcao_objetivo.obter_vetor_c(coefs)
+
+    for cliente, item in zip(clientes, coefs):
+        cliente["p_contrato"] = item["p_contrato"]
+        cliente["coef_objetivo"] = item["c_i"]
+
     A = []
     b = []
-    c = []
     n = len(clientes)
+    baselines = baselines or calcular_baselines_inadimplencia(clientes)
+    inad_fin_base = baselines["inad_fin_base"]
 
     for i, cliente in enumerate(clientes):
         mult = multiplicador_risco(cliente["pd_produto"])
         cliente["multiplicador_risco"] = mult
+        cliente["rho_inadimplencia"] = RHO_INADIMPLENCIA
+        cliente["inad_fis_base"] = baselines["inad_fis_base"]
+        cliente["inad_fin_base"] = inad_fin_base
 
         if cliente_elegivel(cliente):
-            limite_superior = cliente["delta_capacidade_pagamento"] * mult
-            limite_superior = min(limite_superior, LIMITE_MAXIMO)
+            limite_superior = min(
+                cliente["delta_capacidade_pagamento"] * mult, LIMITE_MAXIMO
+            )
         else:
             limite_superior = 0.0
 
         cliente["limite_superior"] = limite_superior
         cliente["status_pre_filtro"] = motivo_reprovacao(cliente)
 
-        receita_por_real = TAXA_UTILIZACAO * TAXA_INTERCHANGE
-        perda_por_real = cliente["pd_produto"] * LGD
-        coef_objetivo = cliente["p_contrato"] * (receita_por_real - perda_por_real)
-        cliente["coef_objetivo"] = coef_objetivo
-
-        # Restricao individual: Li <= limite_superior_i
         linha = [0.0] * n
         linha[i] = 1.0
         A.append(linha)
         b.append(limite_superior)
 
-        c.append(coef_objetivo)
-
-    # Restricao global de volume: L1 + L2 + ... + L5 <= VOLUME_TOTAL_MAXIMO
     A.append([1.0] * n)
     b.append(float(VOLUME_TOTAL_MAXIMO))
 
-    # Restricao de risco: soma((PD_i - risco_maximo) * Li) <= 0
-    linha_risco = []
-    for cliente in clientes:
-        linha_risco.append(cliente["pd_produto"] - RISCO_FINANCEIRO_MAXIMO)
-
+    linha_risco = [
+        RHO_INADIMPLENCIA * cliente["pd_produto"] - inad_fin_base
+        for cliente in clientes
+    ]
     A.append(linha_risco)
     b.append(0.0)
 
     return A, b, c
 
 
-def imprimir_modelo(clientes, A, b, c):
+def imprimir_modelo(clientes, A, b, c, baselines=None):
     print("\nMODELO MONTADO")
     print("-" * 60)
-    print("Variaveis: L1, L2, L3, L4, L5")
+    variaveis = [f"L{i + 1}" for i in range(len(clientes))]
+    print("Variaveis: " + ", ".join(variaveis))
 
     print("\nFuncao objetivo:")
     partes = []
@@ -243,12 +296,19 @@ def imprimir_modelo(clientes, A, b, c):
         print(f"L{i + 1} <= {cliente['limite_superior']:.2f}")
 
     print("\nRestricao de volume:")
-    print("L1 + L2 + L3 + L4 + L5 <= " + str(VOLUME_TOTAL_MAXIMO))
+    print(" + ".join(variaveis) + " <= " + str(VOLUME_TOTAL_MAXIMO))
 
     print("\nRestricao de risco financeiro:")
+    if baselines is None:
+        baselines = calcular_baselines_inadimplencia(clientes)
+
+    print(
+        "Baseline financeiro="
+        f"{baselines['inad_fin_base']:.6f} | rho={RHO_INADIMPLENCIA:.2f}"
+    )
     partes = []
     for i, cliente in enumerate(clientes):
-        coef = cliente["pd_produto"] - RISCO_FINANCEIRO_MAXIMO
+        coef = RHO_INADIMPLENCIA * cliente["pd_produto"] - baselines["inad_fin_base"]
         partes.append(f"({coef:.6f})*L{i + 1}")
     print(" + ".join(partes) + " <= 0")
 
@@ -265,62 +325,174 @@ def imprimir_modelo(clientes, A, b, c):
 
 
 def montar_tableau(A, b, c):
-    # TODO SIMPLEX:
-    # Montar o tableau inicial.
-    # Precisa colocar as restricoes A, o vetor b e as variaveis de folga.
-    # A ultima linha deve ser a funcao objetivo com os coeficientes negativos de c.
-    raise NotImplementedError("Simplex ainda nao implementado: montar_tableau")
+    """Constroi tableau inicial pra max c^T x sujeito a A x <= b, x >= 0.
+
+    Formato (m+1) linhas x (n+m+1) colunas:
+        [A | I | b]    m restricoes com variaveis de folga (identidade m x m)
+        [-c | 0 | 0]   linha objetivo com coefs negados pra maximizacao
+    """
+    m = len(A)
+    n = len(c)
+
+    tableau = []
+    for i, linha_a in enumerate(A):
+        linha = list(linha_a)
+        for j in range(m):
+            linha.append(1.0 if j == i else 0.0)
+        linha.append(b[i])
+        tableau.append(linha)
+
+    linha_objetivo = [-coef for coef in c] + [0.0] * m + [0.0]
+    tableau.append(linha_objetivo)
+
+    return tableau
 
 
 def encontrar_coluna_pivo(tableau):
-    # TODO SIMPLEX:
-    # Procurar na ultima linha do tableau o coeficiente mais negativo.
-    # Essa coluna sera a coluna pivo.
-    # Se nao tiver valor negativo, o Simplex terminou.
-    raise NotImplementedError("Simplex ainda nao implementado: coluna pivo")
+    """Indice da coluna com coef mais negativo na linha objetivo (regra de Dantzig).
+
+    Ignora a ultima coluna (RHS). Retorna None se nenhum coef e' negativo,
+    indicando otimalidade.
+    """
+    coefs_objetivo = tableau[-1][:-1]
+    mais_negativo = min(coefs_objetivo)
+    if mais_negativo >= 0:
+        return None
+    return coefs_objetivo.index(mais_negativo)
 
 
 def encontrar_linha_pivo(tableau, coluna_pivo):
-    # TODO SIMPLEX:
-    # Fazer o teste da razao minima.
-    # Para cada linha, dividir o lado direito pelo valor positivo da coluna pivo.
-    # A menor razao define a linha pivo.
-    raise NotImplementedError("Simplex ainda nao implementado: linha pivo")
+    """Indice da linha vencedora no teste da razao minima.
+
+    Considera apenas linhas de restricao com tableau[i][coluna_pivo] > 0
+    e escolhe a menor razao b_i / a_i,coluna_pivo. Empate vai pra primeira
+    linha encontrada. Retorna None se nenhuma linha qualifica (LP ilimitado).
+    """
+    linhas_restricao = tableau[:-1]
+    melhor_razao = None
+    linha_escolhida = None
+    for i, linha in enumerate(linhas_restricao):
+        if linha[coluna_pivo] <= 0:
+            continue
+        razao = linha[-1] / linha[coluna_pivo]
+        if melhor_razao is None or razao < melhor_razao:
+            melhor_razao = razao
+            linha_escolhida = i
+    return linha_escolhida
 
 
 def pivotear(tableau, linha_pivo, coluna_pivo):
-    # TODO SIMPLEX:
-    # Dividir a linha pivo pelo elemento pivo.
-    # Depois zerar os outros valores da coluna pivo usando operacoes de linha.
-    raise NotImplementedError("Simplex ainda nao implementado: pivoteamento")
+    """Aplica Gauss-Jordan na coluna pivo. Retorna novo tableau, nao muta entrada.
+
+    Linha pivo e' dividida pelo elemento pivo (que vira 1). Outras linhas tem
+    a coluna pivo zerada subtraindo multiplo apropriado da linha pivo.
+    """
+    pivo = tableau[linha_pivo][coluna_pivo]
+    nova_linha_pivo = [valor / pivo for valor in tableau[linha_pivo]]
+
+    novo_tableau = []
+    for i, linha in enumerate(tableau):
+        if i == linha_pivo:
+            novo_tableau.append(nova_linha_pivo)
+            continue
+        fator = linha[coluna_pivo]
+        nova_linha = [linha[j] - fator * nova_linha_pivo[j] for j in range(len(linha))]
+        novo_tableau.append(nova_linha)
+    return novo_tableau
 
 
 def extrair_solucao(tableau, qtd_variaveis):
-    # TODO SIMPLEX:
-    # Depois do tableau final, descobrir quanto vale L1, L2, L3, L4 e L5.
-    # Se a coluna for basica, pega o valor da ultima coluna.
-    # Se nao for basica, o valor da variavel e zero.
-    raise NotImplementedError("Simplex ainda nao implementado: extrair solucao")
+    """Extrai os valores das primeiras qtd_variaveis colunas do tableau final.
+
+    Uma coluna e' basica se for um vetor unitario (exatamente um 1.0 numa linha
+    de restricao e zeros nas demais, incluindo linha objetivo). Variaveis nao
+    basicas valem zero.
+    """
+    solucao = [0.0] * qtd_variaveis
+    n_restricoes = len(tableau) - 1
+
+    for col in range(qtd_variaveis):
+        linha_do_um = None
+        eh_basica = True
+        for i, linha in enumerate(tableau):
+            valor = linha[col]
+            if math.isclose(valor, 1.0, abs_tol=1e-9):
+                if linha_do_um is not None:
+                    eh_basica = False
+                    break
+                linha_do_um = i
+            elif not math.isclose(valor, 0.0, abs_tol=1e-9):
+                eh_basica = False
+                break
+
+        if eh_basica and linha_do_um is not None and linha_do_um < n_restricoes:
+            solucao[col] = tableau[linha_do_um][-1]
+
+    return solucao
 
 
-def simplex(A, b, c):
-    # TODO SIMPLEX:
-    # Fluxo esperado:
-    # 1. montar_tableau(A, b, c)
-    # 2. enquanto existir coluna pivo:
-    #    - encontrar coluna pivo
-    #    - encontrar linha pivo
-    #    - pivotear
-    # 3. extrair solucao
-    # 4. retornar solucao, valor_otimo e quantidade de iteracoes
-    raise NotImplementedError("Simplex ainda nao implementado")
+def simplex(A, b, c, max_iteracoes=1000):
+    """Resolve max c^T x sujeito a A x <= b, x >= 0 pelo metodo Simplex.
+
+    Retorna (solucao, valor_otimo, iteracoes).
+    Levanta ValueError se o LP for ilimitado, RuntimeError se nao convergir.
+    """
+    tableau = montar_tableau(A, b, c)
+    iteracoes = 0
+
+    while iteracoes < max_iteracoes:
+        coluna_pivo = encontrar_coluna_pivo(tableau)
+        if coluna_pivo is None:
+            break
+
+        linha_pivo = encontrar_linha_pivo(tableau, coluna_pivo)
+        if linha_pivo is None:
+            raise ValueError("LP ilimitado: nenhuma linha pivo valida")
+
+        tableau = pivotear(tableau, linha_pivo, coluna_pivo)
+        iteracoes += 1
+
+    if iteracoes >= max_iteracoes:
+        raise RuntimeError(f"Simplex nao convergiu em {max_iteracoes} iteracoes")
+
+    solucao = extrair_solucao(tableau, len(c))
+    valor_otimo = tableau[-1][-1]
+    return solucao, valor_otimo, iteracoes
 
 
 def arredondar_50(valor):
     return math.floor(valor / MULTIPLO_LIMITE) * MULTIPLO_LIMITE
 
 
-def finalizar_resultados(clientes, solucao):
+def calcular_inad_fisica_resultado(resultados):
+    aprovados = [
+        item
+        for item in resultados
+        if item["limite_final"] >= LIMITE_MINIMO
+    ]
+
+    if not aprovados:
+        return 0.0
+
+    soma_pd = sum(item["cliente"]["pd_produto"] for item in aprovados)
+    return RHO_INADIMPLENCIA * soma_pd / len(aprovados)
+
+
+def anotar_controle_inadimplencia_fisica(resultados, inad_fis_base):
+    inad_fis_resultado = calcular_inad_fisica_resultado(resultados)
+    controle_ok = inad_fis_resultado <= inad_fis_base + 1e-12
+    status_controle = "Aprovado" if controle_ok else "Reprovado"
+
+    for item in resultados:
+        item["inad_fis_resultado"] = inad_fis_resultado
+        item["inad_fis_base"] = inad_fis_base
+        item["rho_inadimplencia"] = RHO_INADIMPLENCIA
+        item["controle_inad_fisica"] = status_controle
+
+    return inad_fis_resultado, controle_ok
+
+
+def finalizar_resultados(clientes, solucao, baselines=None):
     resultados = []
 
     for cliente, limite_continuo in zip(clientes, solucao):
@@ -336,6 +508,7 @@ def finalizar_resultados(clientes, solucao):
         receita = (
             limite_final
             * cliente["p_contrato"]
+            * TEMPO_MEDIO_MESES
             * TAXA_UTILIZACAO
             * TAXA_INTERCHANGE
         )
@@ -361,6 +534,13 @@ def finalizar_resultados(clientes, solucao):
             }
         )
 
+    if baselines is None:
+        baselines = calcular_baselines_inadimplencia(clientes)
+
+    anotar_controle_inadimplencia_fisica(resultados, baselines["inad_fis_base"])
+    for item in resultados:
+        item["inad_fin_base"] = baselines["inad_fin_base"]
+
     return resultados
 
 
@@ -375,6 +555,11 @@ def salvar_resultados(resultados, caminho_saida):
         "perda",
         "resultado",
         "status",
+        "rho_inadimplencia",
+        "inad_fis_resultado",
+        "inad_fis_base",
+        "inad_fin_base",
+        "controle_inad_fisica",
     ]
 
     with open(caminho_saida, "w", encoding="utf-8", newline="") as arquivo:
@@ -397,12 +582,66 @@ def salvar_resultados(resultados, caminho_saida):
             linha["perda"] = round(item["perda"], 2)
             linha["resultado"] = round(item["resultado"], 2)
             linha["status"] = item["status"]
+            linha["rho_inadimplencia"] = round(item["rho_inadimplencia"], 6)
+            linha["inad_fis_resultado"] = round(item["inad_fis_resultado"], 6)
+            linha["inad_fis_base"] = round(item["inad_fis_base"], 6)
+            linha["inad_fin_base"] = round(item["inad_fin_base"], 6)
+            linha["controle_inad_fisica"] = item["controle_inad_fisica"]
 
             escritor.writerow(linha)
 
 
+def resolver_com_controle_inadimplencia_fisica(
+    clientes,
+    score_min_global,
+    score_max_global,
+    baselines,
+):
+    """Resolve o LP e aperta o baseline financeiro se a fisica estourar."""
+    inad_fin_inicial = baselines["inad_fin_base"]
+    passo = min(0.01, inad_fin_inicial) if inad_fin_inicial > 0 else 0.0
+    tentativa = 0
+    inad_fin_atual = inad_fin_inicial
+
+    while True:
+        baselines_tentativa = dict(baselines)
+        baselines_tentativa["inad_fin_base"] = inad_fin_atual
+
+        A, b, c = montar_modelo(
+            clientes,
+            score_min_global,
+            score_max_global,
+            baselines=baselines_tentativa,
+        )
+        solucao, valor_otimo, iteracoes = simplex(A, b, c)
+        resultados = finalizar_resultados(clientes, solucao, baselines_tentativa)
+        controle_ok = all(
+            item["controle_inad_fisica"] == "Aprovado"
+            for item in resultados
+        )
+
+        if controle_ok or passo == 0.0 or inad_fin_atual == 0.0:
+            return (
+                A,
+                b,
+                c,
+                solucao,
+                valor_otimo,
+                iteracoes,
+                resultados,
+                baselines_tentativa,
+                tentativa,
+            )
+
+        tentativa += 1
+        inad_fin_atual = max(0.0, inad_fin_atual - passo)
+
+
 def main():
-    entrada = "algoritmo_simples/clientes_exemplo.csv"
+    pasta_script = os.path.dirname(os.path.abspath(__file__))
+    entrada = os.path.normpath(
+        os.path.join(pasta_script, os.pardir, "base_ref_M1_v2_amostra.csv")
+    )
     saida = "resultado_algoritmo_simplex.csv"
 
     if len(sys.argv) >= 2:
@@ -413,27 +652,47 @@ def main():
 
     entrada = achar_arquivo(entrada)
 
-    clientes = ler_clientes(entrada)
-    clientes = escolher_5_clientes(clientes)
-    normalizar_propensao(clientes)
-
-    A, b, c = montar_modelo(clientes)
-    imprimir_modelo(clientes, A, b, c)
+    clientes_base = ler_clientes(entrada)
+    score_min_global, score_max_global = calcular_score_min_max_global(clientes_base)
+    clientes = escolher_clientes(clientes_base)
+    baselines = calcular_baselines_inadimplencia(clientes_base)
 
     try:
-        solucao, valor_otimo, iteracoes = simplex(A, b, c)
+        (
+            A,
+            b,
+            c,
+            solucao,
+            valor_otimo,
+            iteracoes,
+            resultados,
+            baselines_modelo,
+            tentativas_controle,
+        ) = resolver_com_controle_inadimplencia_fisica(
+            clientes,
+            score_min_global,
+            score_max_global,
+            baselines,
+        )
     except NotImplementedError:
         print("\nSIMPLEX PENDENTE")
         print("Minha parte ja monta os clientes, a funcao objetivo e as restricoes.")
         print("O colega deve completar as funcoes marcadas com TODO SIMPLEX.")
         return
 
-    resultados = finalizar_resultados(clientes, solucao)
+    imprimir_modelo(clientes, A, b, c, baselines_modelo)
     salvar_resultados(resultados, saida)
 
     print("\nRESULTADO")
     print("Valor otimo:", valor_otimo)
     print("Iteracoes:", iteracoes)
+    print("Tentativas controle fisico:", tentativas_controle)
+    print(
+        "Inadimplencia fisica:",
+        resultados[0]["inad_fis_resultado"] if resultados else 0.0,
+        "<=",
+        baselines_modelo["inad_fis_base"],
+    )
     print("Arquivo salvo em:", saida)
 
 
