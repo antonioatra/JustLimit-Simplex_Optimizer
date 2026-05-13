@@ -16,7 +16,7 @@ from algoritmo_simplex import (
     achar_arquivo,
     calcular_baselines_inadimplencia,
     calcular_score_min_max_global,
-    escolher_5_clientes,
+    escolher_clientes,
     finalizar_resultados,
     imprimir_modelo,
     ler_clientes,
@@ -333,7 +333,7 @@ def processar(entrada, saida, manual_csv=None, permitir_fallback=True):
     clientes_base = ler_clientes(entrada)
     score_min, score_max = calcular_score_min_max_global(clientes_base)
     baselines = calcular_baselines_inadimplencia(clientes_base)
-    clientes = escolher_5_clientes(clientes_base)
+    clientes = escolher_clientes(clientes_base)
 
     (
         A,

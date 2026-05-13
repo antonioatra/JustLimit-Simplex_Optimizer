@@ -15,7 +15,7 @@ LIMITE_MAXIMO = 25000
 MULTIPLO_LIMITE = 50
 VOLUME_TOTAL_MAXIMO = 10000
 RHO_INADIMPLENCIA = 0.25
-QTD_CLIENTES = 5
+QTD_CLIENTES = 10
 
 PARAMS_FO = {
     "tempo_medio_meses": TEMPO_MEDIO_MESES,
@@ -135,10 +135,10 @@ def motivo_reprovacao(cliente):
     return "Elegivel"
 
 
-def escolher_5_clientes(clientes):
-    """Estratifica elegiveis por pd_produto e pega 5 em quantis (perfis diferentes).
+def escolher_clientes(clientes):
+    """Estratifica elegiveis por pd_produto e pega QTD_CLIENTES em quantis.
 
-    Se houver menos de 5 elegiveis, completa com inelegiveis pra manter o tamanho
+    Se houver menos elegiveis, completa com inelegiveis pra manter o tamanho
     do modelo. Determinismo: ordem por pd_produto + indices arredondados.
     """
     elegiveis = [c for c in clientes if cliente_elegivel(c)]
@@ -160,7 +160,7 @@ def calcular_score_min_max_global(clientes):
     """Min/max do score_propensao_contrato na base inteira de elegiveis.
 
     Necessario porque a normalizacao de P_contrato e' parametro global da modelagem,
-    nao deve ser calculado dentro da amostra de 5 selecionados.
+    nao deve ser calculado apenas dentro da amostra selecionada.
     """
     elegiveis = [c for c in clientes if cliente_elegivel(c)]
     if not elegiveis:
@@ -273,7 +273,8 @@ def montar_modelo(clientes, score_min_global, score_max_global, baselines=None):
 def imprimir_modelo(clientes, A, b, c, baselines=None):
     print("\nMODELO MONTADO")
     print("-" * 60)
-    print("Variaveis: L1, L2, L3, L4, L5")
+    variaveis = [f"L{i + 1}" for i in range(len(clientes))]
+    print("Variaveis: " + ", ".join(variaveis))
 
     print("\nFuncao objetivo:")
     partes = []
@@ -295,7 +296,7 @@ def imprimir_modelo(clientes, A, b, c, baselines=None):
         print(f"L{i + 1} <= {cliente['limite_superior']:.2f}")
 
     print("\nRestricao de volume:")
-    print("L1 + L2 + L3 + L4 + L5 <= " + str(VOLUME_TOTAL_MAXIMO))
+    print(" + ".join(variaveis) + " <= " + str(VOLUME_TOTAL_MAXIMO))
 
     print("\nRestricao de risco financeiro:")
     if baselines is None:
@@ -653,7 +654,7 @@ def main():
 
     clientes_base = ler_clientes(entrada)
     score_min_global, score_max_global = calcular_score_min_max_global(clientes_base)
-    clientes = escolher_5_clientes(clientes_base)
+    clientes = escolher_clientes(clientes_base)
     baselines = calcular_baselines_inadimplencia(clientes_base)
 
     try:
