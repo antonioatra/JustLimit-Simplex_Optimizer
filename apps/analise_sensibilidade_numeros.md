@@ -80,7 +80,7 @@ Estilo Excel Solver — Relatório de Sensibilidade, seção "Restrições". As 
 
 ## Tabela 3 — Sensibilidade: perturbação do LGD (cláusula da função objetivo)
 
-Cada linha modifica **apenas o LGD** e re-resolve o LP. Os demais parâmetros permanecem fixos.
+Cada linha modifica **apenas o LGD** e re-resol4. Tomada de decisão em ambiente realve o LP. Os demais parâmetros permanecem fixos.
 
 | Cenário | O que está sendo alterado | Valor original | Valor novo | Δ% | Z resultante | ΔZ | ΔZ % | Aprovados |
 |---|---|---|---|---|---|---|---|---|

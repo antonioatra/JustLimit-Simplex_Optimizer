@@ -553,22 +553,152 @@ Na tomada de decisão da empresa, essas variações mudam quem recebe oferta e q
 
 ### 3. Restrições e preços sombra
 
+A análise dos limites das restrições e dos preços-sombra é um dos pilares para a interpretação econômica do dual em programação linear. Cada restrição do modelo representa um recurso escasso ou uma regra de negócio, e o solver, ao encontrar a solução ótima, revela quanto cada uma dessas restrições está efetivamente "custando" (ou não) ao banco em termos de receita esperada não realizada.
+
+> **Fonte dos dados numéricos:** todos os valores reportados nesta seção foram extraídos da execução do modelo sobre o conjunto de teste de 10 clientes (`apps/csv_teste.csv`), via solver dual (`scipy.optimize.linprog/HiGHS`). O relatório completo de números brutos está disponível em [`apps/analise_sensibilidade_numeros.md`](../apps/analise_sensibilidade_numeros.md).
+
+#### Informação obtida a partir dos limites das restrições
+
+Os limites das restrições (RHS: *right-hand side*) trazem três informações operacionalmente relevantes:
+
+- **Folga (slack):** indica o quanto a restrição está "sobrando" no ótimo. Restrições com folga positiva não estão limitando a solução, pelo contrário, o banco poderia em tese apertar essa regra sem perder receita.
+
+- **Status (ativa vs. folga):** distingue restrições que estão efetivamente segurando a solução ótima daquelas que existem no modelo mas não têm efeito prático no ponto ótimo atual.
+
+- **Faixa de validade da RHS:** intervalo dentro do qual o preço-sombra permanece constante. Fora dessa faixa, a base ótima muda e o preço-sombra precisa ser recalculado.
+
+Aplicado ao modelo de concessão de limites, isso permite responder perguntas como:
+- *Quanto budget adicional ainda vale a pena alocar para a carteira?*
+- *Os tetos individuais por cliente estão sendo de fato limitantes ou são apenas regras conservadoras de governança?*
+- *A restrição de inadimplência financeira está apertada ou tem folga suficiente para absorver oscilações?*
+
+#### Informação obtida a partir dos preços-sombra
+
+O preço-sombra de uma restrição mede quanto a função objetivo varia para cada unidade adicional do recurso disponibilizado pela RHS daquela restrição. Em termos práticos:
+
+- **Preço-sombra positivo (restrição ativa):** afrouxar a restrição em 1 unidade gera ganho marginal de receita igual ao valor do preço-sombra. Restrições com preço-sombra alto são as mais valiosas para relaxar, pois cada unidade adicional do recurso retorna receita esperada significativa.
+
+- **Preço-sombra igual a zero (restrição com folga):** afrouxar a restrição não traz benefício algum, porque ela já não está limitando a solução. Restrições nessa condição podem ser apertadas até o valor da folga atual sem perda de receita, o que é útil para sustentar regras mais conservadoras de risco sem custo financeiro.
+
+Essa informação tem aplicação direta na priorização das decisões de política de crédito porque o banco saberá exatamente quais restrições, se afrouxadas, geram maior retorno marginal, e quais podem ser apertadas sem comprometer a receita esperada.
+
+#### Fundamentação matemática
+
+Formalmente, o preço-sombra $y_k^*$ associado à restrição $k$ corresponde à variável dual ótima, e mede a derivada parcial da função objetivo ótima em relação ao lado direito da restrição:
+
+$$y_k^* = \frac{\partial Z^*}{\partial b_k}$$
+
+A relação entre folga e preço-sombra é garantida pela condição de folga complementar do teorema da dualidade:
+
+$$y_k^* \cdot s_k = 0, \quad \forall k$$
+
+onde $s_k$ é a folga da restrição $k$.
+
+Essa identidade explica matematicamente o comportamento observado: se uma restrição tem folga positiva ($s_k > 0$), então necessariamente $y_k^* = 0$, ou seja, o recurso não está sendo plenamente utilizado e disponibilizar mais dele não agrega valor. Inversamente, restrições com $y_k^* > 0$ são exatamente as ativas no ótimo ($s_k = 0$), nas quais cada unidade adicional do recurso se traduz diretamente em ganho de função objetivo.
+
+#### Mapeamento das restrições para o modelo
+
+Antes de inspecionar os números, vale amarrar as restrições do solver às restrições formuladas na seção A.6. A notação $C_n$ identifica cada restrição na saída do solver e corresponde a:
+
+| Notação do solver | Restrição correspondente no modelo | Descrição |
+|---|---|---|
+| $C_1$ a $C_{10}$ | Restrição 3 — Teto máximo por perfil de renda ($L_i \leq L_{\max,i}$) | Teto individual de limite para cada um dos 10 clientes da amostra |
+| $C_{11}$ | Restrição de volume total — $\sum_i L_i \leq B$ | Limite agregado de capital alocável (orçamento $B$ definido pela Tesouraria) |
+| $C_{12}$ | Restrição 2 — Inadimplência financeira $\sum_i (\rho \cdot PD_i - \text{InadFin}_{\text{base}}) \cdot L_i \leq 0$ | Controle do risco financeiro agregado da carteira |
+
+Essa amarra é importante porque cada preço-sombra reportado a seguir tem uma contraparte gerencial direta na operação do banco, não é apenas uma derivada parcial abstrata, mas um valor monetário associado a uma decisão concreta (alocação de capital, ajuste de cap, apetite a risco).
+
+#### Exemplo numérico aplicado ao modelo
+
+A execução do modelo sobre o conjunto de 10 clientes (`csv_teste.csv`) produziu **Z\* = R\$ 2.521,45**. A análise das restrições nesse ponto ótimo revela:
+
+| Restrição | LHS no ótimo | RHS | Folga | Preço-sombra | Faixa de validade |
+|---|---|---|---|---|---|
+| Volume total da carteira — $C_{11}$ ($\sum L_i$) | 10.000,00 | 10.000,00 | 0,00 | **+0,2107** | [9.000; 15.000] |
+| Teto individual cliente 9001 — $C_1$ | 9.000,00 | 9.000,00 | 0,00 | **+0,0460** | [4.000; 10.000] |
+| Risco financeiro — $C_{12}$ (inad. financeira) | -2.890,00 | 0,00 | 2.890,00 | 0 | — |
+| Tetos individuais clientes 9002–9010 — $C_2$ a $C_{10}$ | — | — | folga positiva | 0 | — |
+
+**Interpretação econômica dos resultados:**
+
+1. **Restrição de volume total ($C_{11}$):** está ativa, com preço-sombra de R\$ 0,2107 por R\$ 1,00 adicional de budget. Isso significa que, se o banco disponibilizar R\$ 1.000 adicionais para a carteira, a receita esperada cresce em aproximadamente R\$ 210,70 desde que a RHS permaneça dentro da faixa [9.000; 15.000]. É a restrição mais valiosa para relaxar do modelo atual.
+
+2. **Restrição de teto individual do cliente 9001 ($C_1$):** está ativa, com preço-sombra de R\$ 0,0460 por R\$ 1,00. Significa que aumentar o teto individual desse cliente em R\$ 1.000 (de R\$ 9.000 para R\$ 10.000) gera R\$ 46 adicionais de receita esperada. É o único cliente cujo teto individual está limitando a solução.
+
+3. **Restrição de risco financeiro ($C_{12}$):** apresenta folga de R\$ 2.890,00 e preço-sombra zero. A carteira otimizada está bem abaixo do baseline de inadimplência financeira tolerado e há espaço para absorver clientes mais arriscados se o banco optar por isso, sem violar a restrição. Equivalentemente, o banco poderia apertar essa restrição (reduzir o teto de inadimplência tolerada) em até 2.890 unidades sem qualquer perda de receita.
+
+4. **Tetos individuais dos demais clientes ($C_2$ a $C_{10}$):** todos com folga, preços-sombra zero. Indica que o gargalo da carteira não está nos limites individuais, mas no orçamento agregado e na elegibilidade dos clientes (refletida nos coeficientes da função objetivo).
+
+**Por que os demais tetos individuais não estão ativos?** A folga nas restrições $C_2$ a $C_{10}$ não significa que os clientes 9002–9010 estão "subaprovados", pelo contrário, significa que esses clientes nem chegam a entrar na carteira otimizada, sendo descartados antes pela função objetivo (custo reduzido negativo, conforme analisado na Tabela 1 do [relatório de sensibilidade](../apps/analise_sensibilidade_numeros.md)).
+
+Em outras palavras, o gargalo da carteira é a elegibilidade pela margem de retorno por real, e não o teto físico do cliente. Essa é uma informação operacional relevante pois ajustar tetos individuais para a maioria dos clientes não muda a carteira, porque o filtro mais restritivo é o econômico, não o regulatório.
+
+#### Validação numérica dos preços-sombra
+
+Para confirmar a interpretação dos preços-sombra, foram realizadas perturbações unitárias em cada RHS, com re-otimização e comparação do ΔZ observado:
+
+| Restrição perturbada | Δ RHS | ΔZ observado | Preço-sombra × Δ RHS | Confere? |
+|---|---|---|---|---|
+| $C_1$ (teto 9001) | +1 | +0,046047 | +0,046047 | ✓ |
+| $C_2$ (teto 9002, com folga) | +1 | 0 | 0 | ✓ |
+| $C_{12}$ (risco financeiro, com folga) | ±1e-4 | 0 | 0 | ✓ (absorvido pela folga) |
+
+A correspondência entre ΔZ observado e o produto preço-sombra × Δ RHS valida que a interpretação econômica está correta dentro da faixa de validade e reforça que, fora dessa faixa, a base ótima muda e o preço-sombra precisa ser recalculado.
+
+#### Cenário integrado: variação simultânea de RHS
+
+Decisões de política raramente alteram uma única RHS por vez. Suponha que, em um mesmo trimestre, o time de Tesouraria libere **+R\$ 1.000 de budget agregado** ($C_{11}$)** enquanto o time de risco propõe **subir o teto individual do cliente 9001 em R\$ 500** ($C_1$). Como as duas mudanças estão dentro das respectivas faixas de validade, o efeito combinado é aditivo:
+
+$$\Delta Z^* = (0{,}2107 \cdot 1.000) + (0{,}0460 \cdot 500) = R\$ 210{,}70 + R\$ 23{,}00 = R\$ 233{,}70$$
+
+A linearidade do modelo permite essa decomposição enquanto a base ótima não muda. Como ambas as restrições estão ativas e a soma das perturbações cai dentro dos intervalos individuais, o preço-sombra de cada uma permanece válido durante a aplicação simultânea, o que não seria verdade se uma das restrições tivesse folga (caso em que a contribuição seria zero) ou se as perturbações ultrapassassem a faixa de validade conjunta (caso em que ambos os preços-sombra precisariam ser recalculados).
+
+Essa propriedade é o que torna a análise dual operacionalmente poderosa porque o gestor pode simular pacotes de mudanças somando contribuições marginais, sem precisar re-executar o solver para cada combinação testada, desde que respeite os limites de validade.
+
+#### Limitações da análise
+
+Três limitações da análise clássica de preços-sombra merecem destaque, e devem balizar o uso dessas informações em decisões reais:
+
+1. **Validade local:** os preços-sombra valem apenas dentro da faixa de validade de cada RHS. Variações fora da faixa alteram a base ótima e exigem re-otimização, não é correto extrapolar linearmente o ganho marginal para mudanças grandes.
+
+2. **Caráter MILP do problema:** o solver dual gera preços-sombra para o LP relaxado. O problema real tem $y_i \in \{0,1\}$ (decisão binária de oferta) e $L_i$ múltiplo de R\$ 50. Ou seja, os preços-sombra são uma aproximação contínua e mudanças que cruzem fronteiras de integralidade podem produzir desvios entre o $\Delta Z^*$ teórico e o efetivamente realizado pelo MILP completo.
+
+3. **Degeneração e múltiplas soluções duais:** em problemas com restrições redundantes ou degeneração primal/dual, o preço-sombra pode não ser único, sendo assim múltiplos vetores duais podem ser ótimos, e cada um sustenta interpretação diferente do "valor" do recurso. Nesses casos é recomendado usar o intervalo de preços-sombra duais, não um valor pontual.
+
+#### Conclusão
+
+A combinação entre análise dos limites das restrições e dos preços-sombra permite responder, com base em números, três perguntas estratégicas:
+
+- **Onde investir mais recurso?** Restrições com preço-sombra alto e dentro da faixa de validade são candidatas naturais a expansão (no caso do modelo, o volume total da carteira, com retorno marginal de R\$ 0,21/R\$).
+- **Onde apertar sem custo?** Restrições com folga positiva (como a de risco financeiro neste exemplo) podem ser tornadas mais conservadoras sem reduzir $Z^*$, oferecendo mais segurança regulatória sem custo de receita.
+- **O que monitorar com prioridade?** Restrições ativas com faixa de validade estreita devem ser monitoradas continuamente, pois pequenas oscilações nos parâmetros podem alterar a base ótima e exigir re-otimização.
+
+Esse mapeamento transforma a análise dual em um complemento da análise de sensibilidade e permite que cada mudança de política passe a ter um custo ou ganho explícito.
+
 ### 4. Tomada de decisão em ambiente real
 
-Considerando a formulação do modelo de otimização apresentada nas seções anteriores, a análise de sensibilidade se torna peça fundamental para orientar a tomada de decisão em ambientes reais, permitindo avaliar como variações em parâmetros impactam a solução ótima em cenários como baixa concessão de crédito. Os objetos de análise são:
+Considerando a formulação do modelo de otimização apresentada nas seções anteriores, os objetos de análise são:
 
 1. **Coeficientes da função objetivo:** Indicam a sensibilidade da contribuição de cada cliente e o intervalo em que permanecem válidos.
 2. **Lados‑direitos das restrições:** Mostram onde há folga ou aperto, por meio do preço‑sombra e seu range de validade.
 
 Nesse sentido, esse range fornece ao gestor um mapa de quanto cada decisão de política custa ou rende em termos de retorno esperado da carteira. Por exemplo, se o banco quiser aumentar a concessão de crédito, ele pode aumentar os parâmetros de forma gradual e acompanhar a resposta do modelo.
 
-Cabe ressaltar que a análise de sensibilidade clássica é **local**: cada preço-sombra e cada range de coeficiente vale apenas dentro de um intervalo em que a base ótima não muda. Para incertezas grandes, fora desse intervalo, a análise precisa ser reexecutada.
+Cabe ressaltar que a análise de sensibilidade clássica é local, ou seja, cada preço-sombra e cada range de coeficiente vale apenas dentro de um intervalo em que a base ótima não muda. Para incertezas grandes, fora desse intervalo, a análise precisa ser reexecutada.
 
-> **Observação:** ao analisar esses objetos, podemos ainda ganhar eficiência explorando a **dualidade** do modelo. Quando o número de variáveis (m) excede o número de restrições (n), a formulação dual apresenta menos restrições funcionais que a primal. Resolver o problema dual com o método simplex costuma demandar menos iterações, reduzindo significativamente o tempo de processamento e possibilitando simulações de política mais ágeis.
+> **Observação:** ao analisar esses objetos, podemos ganhar eficiência explorando a dualidade do modelo. Quando o número de variáveis (m) excede o número de restrições (n), a formulação dual apresenta menos restrições funcionais que a primal. Resolver o problema dual com o método simplex costuma demandar menos iterações, reduzindo significativamente o tempo de processamento e possibilitando simulações de política mais ágeis.
 
-Por conseguinte, foram analisados quatro cenários aplicáveis em ambiente real:
+No contexto operacional do Banco Pan/BTG, essa análise se traduz em três tipos de decisão recorrente:
 
-#### Variação de capacidade
+1. **Decisões de capital:** quanto do orçamento trimestral alocar para concessão de cartões;
+2. **Decisões de política:** onde apertar ou afrouxar tetos de limite e baselines de risco;
+3. **Decisões táticas:** quais segmentos priorizar em campanhas de ativação ou ajuste de oferta.
+
+Todos os exemplos numéricos desta seção foram extraídos da execução real do modelo sobre o conjunto de teste (10 clientes, `csv_teste.csv`), com $Z^* = R\$ 2.521{,}45$ no ponto ótimo de referência. Os preços-sombra, custos reduzidos e elasticidades reportados foram obtidos via solver dual (scipy.optimize.linprog/HiGHS) e validados por perturbações unitárias na RHS.
+
+Portanto, foram analisados quatro cenários aplicáveis em ambiente real:
+
+#### 1. Variação de capacidade
 
 A capacidade do cliente está representada no modelo pelo $delta\_capacidade\_pagamento$ ($CP_i$), parâmetro da Restrição 5 de alavancagem dinâmica:
 
@@ -576,15 +706,20 @@ $$L_i \leq \alpha_i \cdot CP_i$$
 
 $CP_i$ é uma variável estimada e sujeita a incerteza, pois depende da renda estimada do cliente e das dívidas abertas observadas em horizonte de 30 dias, ambas podendo variar entre safras. Alguns exemplos reais como perda de emprego, redução de renda informal, contratação de outros produtos de crédito no mesmo período ou choques macroeconômicos afetam essa variável.
 
+Vale destacar que o multiplicador $\alpha_i$ é dinâmico por faixa de score interno, ou seja, clientes de menor risco recebem $\alpha$ maior, e clientes de maior risco recebem $\alpha$ menor, o que faz com que choques de capacidade afetem diferentemente os segmentos da carteira.
+
 O impacto direto da variação de $CP_i$ é o estreitamento (ou afrouxamento) do teto de alavancagem para aquele cliente. Como a Restrição 5 é geralmente ativa para clientes de baixo a médio risco, ou seja, o valor da variável está exatamente no limite imposto pela restrição, o preço-sombra $y_5^{(i)}$ associado a essa restrição é tipicamente positivo e a relação é:
 
 $$\Delta Z^* = y_5^{(i)} \cdot \alpha_i \cdot \Delta CP_i$$
 
-**Exemplo numérico:** considere um cliente com $\alpha_i = 3$ e $CP_i = R\$ 2.000$, recebendo $L_i = R\$ 6.000$ na solução atual. Se uma reestimativa indicar $CP_i = R\$ 1.700$ (queda de R\$ 300), o novo teto viável passa a $L_i \leq 3 \times 1700 = R\$ 5.100$. Supondo $y_5^{(i)} = 0{,}010$ (cada real adicional de capacidade rende 1 centavo de retorno esperado), a perda em $Z^*$ por esse cliente é $0{,}010 \times 3 \times 300 = R\$ 9$. Em escala de carteira, com milhares de clientes afetados, o efeito agregado é substancial.
+##### Exemplo numérico:
+Na execução do modelo, o cliente 9001 está cravado no seu teto individual com preço-sombra $y = 0{,}0460$ por real, válido no intervalo de RHS [R\$ 4.000; R\$ 10.000]. Como a restrição de teto individual é estruturalmente análoga à restrição de alavancagem (ambas limitam $L_i$ superiormente em função de um parâmetro do cliente), esse valor serve como benchmark empírico para o preço-sombra da Restrição 5.
 
-Adicionalmente, se a queda de $CP_i$ for severa o suficiente para zerar ou tornar negativo o valor, o cliente sai da pré-filtragem e deixa de receber oferta, alterando estruturalmente a composição da carteira. Esse é o tipo de cenário em que o banco precisa decidir antecipadamente: revisar parâmetros $\alpha_i$ (multiplicador de alavancagem) para compensar ou aceitar a redução natural da carteira.
+Considere um cliente com $\alpha_i = 3$ e $CP_i = R\$ 2.000$, recebendo $L_i = R\$ 6.000$ na solução atual. Se uma reestimativa indicar $CP_i = R\$ 1.700$ (queda de R\$ 300), o novo teto viável passa a $L_i \leq 3 \times 1700 = R\$ 5.100$. Aplicando preço-sombra da mesma ordem de grandeza ($y_5^{(i)} \approx 0{,}046$), a perda em $Z^*$ por esse cliente é $0{,}046 \times 3 \times 300 \approx R\$ 41{,}40$. Em escala de carteira, com milhares de clientes afetados, o efeito agregado é substancial.
 
-#### Variação de demanda
+Além disso, se a queda de $CP_i$ for severa o suficiente para zerar ou tornar negativo o valor, o cliente sai da pré-filtragem e deixa de receber oferta, alterando estruturalmente a composição da carteira. Esse é o tipo de cenário em que o banco precisa decidir antecipadamente: revisar parâmetros $\alpha_i$ (multiplicador de alavancagem) para compensar ou aceitar a redução natural da carteira.
+
+#### 2. Variação de demanda
 
 A demanda no modelo é representada pelo $score\_propensao\_contrato$, normalizado em $P\_contrato_i \in [0, 1]$. Esse parâmetro entra como fator multiplicativo do coeficiente da função objetivo:
 
@@ -600,7 +735,12 @@ $$P\_contrato_i^{\text{mín}} = \frac{c_i + |\bar{c}_i|}{(u \cdot r_{ic} - PD_i 
 
 (válido apenas quando o termo entre parênteses é positivo, ou seja, quando o cliente tem retorno por real positivo).
 
-**Exemplo numérico:** considere um cliente com $PD_i = 0{,}35$, $LGD = 0{,}80$, $u = 0{,}75$, $r_{ic} = 0{,}0175$ e $P\_contrato_i = 0{,}20$ atualmente. O termo de retorno por real é:
+##### Exemplo numérico:
+A Tabela 1 do relatório de sensibilidade revela que o cliente 9002 (atualmente fora da carteira) tem custo reduzido $\bar{c}_2 = -0{,}0301$. Isso significa que, se o coeficiente $c_2$ aumentar em mais de R\$ 0,03, o que pode acontecer se $P\_contrato_{9002}$ subir por uma campanha de marketing, esse cliente entra automaticamente na carteira ótima.
+
+Em contraste, o cliente 9008 tem $\bar{c}_8 = -0{,}2263$: precisaria de um aumento muito maior no coeficiente para se tornar elegível, refletindo seu termo de retorno por real $c_i = -0{,}0156$ (já negativo).
+
+Considere ainda um cliente hipotético com $PD_i = 0{,}35$, $LGD = 0{,}80$, $u = 0{,}75$, $r_{ic} = 0{,}0175$ e $P\_contrato_i = 0{,}20$ atualmente. O termo de retorno por real é:
 
 $$u \cdot r_{ic} - PD_i \cdot LGD = 0{,}013125 - 0{,}35 \cdot 0{,}80 = 0{,}013125 - 0{,}280 = -0{,}267$$
 
@@ -610,46 +750,127 @@ Isso ilustra que a variação de demanda só é capaz de "salvar" clientes cujo 
 
 Em contrapartida, um cliente com $PD_i = 0{,}015$ tem termo $0{,}013125 - 0{,}012 = 0{,}001125$, marginalmente positivo. Para esse cliente, pequenas variações em $P\_contrato_i$ alteram significativamente sua atratividade relativa, e ele é candidato natural a campanhas de ativação.
 
-#### Variação de custos
+#### 3. Variação de custos e receita
 
-Os custos do modelo estão concentrados no termo $PD_i \cdot LGD$ da função objetivo, que representa a perda esperada por real concedido. Considerando que o parceiro fornece $LGD = 0{,}80$ como parâmetro fixo de planejamento, a perda esperada por real para um cliente com $PD_i$ é $0{,}80 \cdot PD_i$. O coeficiente de cada cliente fica:
+Os parâmetros internos da função objetivo se dividem em dois blocos:
+
+- **Lado do custo (risco):** $PD_i \cdot LGD$, perda esperada por real concedido.
+- **Lado da receita:** $u \cdot r_{ic}$, retorno bruto por real concedido.
+
+A análise de sensibilidade compara a elasticidade da carteira a perturbações em cada lado, revelando uma assimetria importante: a receita é cerca de 8x mais sensível que o custo. Considerando $LGD = 0{,}80$ fornecido pelo parceiro, o coeficiente de cada cliente fica:
 
 $$c_i = P\_contrato_i \cdot (0{,}013125 - 0{,}80 \cdot PD_i)$$
 
-A variação dos custos pode vir por dois caminhos:
-
 **Variação do LGD (baseline 0,80):** embora fornecido como fixo, o LGD reflete a expectativa de recuperação em caso de default, e essa expectativa muda com o ciclo econômico. Em recessões, a recuperação piora (clientes inadimplentes têm menos ativos para pagar, processos de cobrança rendem menos), e o LGD efetivo pode subir. Em expansões, o oposto. Sensibilidade ao LGD é, portanto, sensibilidade ao ciclo macroeconômico.
-
-**Exemplo numérico:** considere um cliente com LGD de 0,80 (80%). O retorno por real é nulo quando:
-
-$$0{,}013125 - 0{,}80 \cdot PD_i = 0 \implies PD_i = \frac{0{,}013125}{0{,}80} = 0{,}01641$$
-
-Ou seja, com $LGD = 0{,}80$, apenas clientes com $PD_i < 1{,}64\%$ têm retorno por real positivo. Se um cenário recessivo elevar o LGD para 0,90, o ponto de quebra cai para $PD_i < 1{,}46\%$, e todos os clientes com $PD_i$ entre 1,46% e 1,64% saem da carteira. Inversamente, se uma melhora no ciclo reduzir o LGD para 0,70, o ponto de quebra sobe para $PD_i < 1{,}88\%$, ampliando o universo elegível.
 
 A relação entre variação de $Z^*$ e variação de LGD, mantendo a base ótima, é linear e direta dentro do range de validade da base atual:
 
 $$\Delta Z^* = -\Delta LGD \cdot \sum_{i \in \text{base}} P\_contrato_i \cdot PD_i \cdot L_i$$
 
-**Variação da receita ($r_{ic}$):** a taxa de interchange é regulada pelo Banco Central do Brasil, e mudanças regulatórias (como o teto imposto em 2022 para cartões de débito, e a discussão em andamento sobre cartões de crédito) alteram diretamente a receita por real concedido. Uma queda de $r_{ic}$ de $0{,}0175$ para $0{,}0150$ reduz o termo de receita de $0{,}013125$ para $0{,}01125$, apertando o ponto de quebra para $PD_i < 1{,}41\%$ (com LGD 0,80) e reduzindo proporcionalmente o retorno esperado de todos os clientes da carteira.
+##### Exemplo numérico do LGD:
+Considere um cliente com LGD de 0,80 (80%). O retorno por real é nulo quando:
 
-#### Variação de política
+$$0{,}013125 - 0{,}80 \cdot PD_i = 0 \implies PD_i = \frac{0{,}013125}{0{,}80} = 0{,}01641$$
 
-A política do banco é representada no modelo pelos parâmetros $L_{\max,i}$ (teto de limite por perfil, Restrição 3) e $\alpha_i$ (multiplicador de alavancagem por faixa de risco, parâmetro da Restrição 5), além dos baselines de inadimplência física e financeira (Restrições 1 e 2). Diferentemente dos parâmetros de capacidade, demanda e custos, esses são parâmetros **decididos** pelo banco, e a análise de sensibilidade fornece o argumento quantitativo para defender ou contestar cada decisão.
+Ou seja, com $LGD = 0{,}80$, apenas clientes com $PD_i < 1{,}64\%$ têm retorno por real positivo. Se um cenário recessivo elevar o LGD para 0,90, o ponto de quebra cai para $PD_i < 1{,}46\%$, e todos os clientes com $PD_i$ entre 1,46% e 1,64% saem da carteira. Inversamente, se uma melhora no ciclo reduzir o LGD para 0,70, o ponto de quebra sobe para $PD_i < 1{,}88\%$, ampliando o universo elegível.
+
+**Validação cruzada teoria e empírico:** a Tabela 3 do relatório de sensibilidade mostra que:
+ $\Delta LGD = -10\%$ (de 0,80 para 0,72) produz $\Delta Z^* = +R\$ 34{,}80$.
+
+ Esse valor pode ser recuperado pela fórmula teórica, dada a base ótima de 2 clientes (9001 com $L = R\$ 9.000$ e 9003 com $L = R\$ 1.000$), o somatório $\sum P\_contrato_i \cdot PD_i \cdot L_i$ corresponde a aproximadamente R\$ 435,00, que multiplicado por $\Delta LGD = -0{,}08$ (com sinal trocado) reproduz exatamente os +R\$ 34,80 observados.
+
+ Quantitativamente, a elasticidade observada é **±1,38% em $Z^*$ para ±10% no LGD**, ou seja, sensibilidade limitada. Embora o LGD reflita o ciclo macroeconômico, o modelo é relativamente robusto a oscilações desse parâmetro.
+
+**Variação da receita ($r_{ic}$):** a taxa de interchange é regulada pelo Banco Central do Brasil, e mudanças regulatórias (como o teto imposto em 2022 para cartões de débito, e a discussão em andamento sobre cartões de crédito) alteram diretamente a receita por real concedido.
+
+##### Exemplo numérico no $r_{ic}$:
+Uma queda de $r_{ic}$ de $0{,}0175$ para $0{,}0150$ reduz o termo de receita de $0{,}013125$ para $0{,}01125$, apertando o ponto de quebra para $PD_i < 1{,}41\%$ (com LGD 0,80) e reduzindo proporcionalmente o retorno esperado de todos os clientes da carteira.
+
+A Tabela 4 do relatório revela que esse é o **parâmetro mais crítico da função objetivo**: uma variação de ±10% em $r_{ic}$ desloca $Z^*$ em ±11,38%, contra apenas ±1,38% para o LGD — elasticidade aproximadamente **8 vezes maior**. Em termos práticos, qualquer sinalização regulatória sobre interchange deve ser tratada como gatilho automático para re-otimização do modelo.
+
+#### 4. Variação de política
+
+A política do banco é representada no modelo pelos parâmetros $L_{\max,i}$ (teto de limite por perfil, Restrição 3) e $\alpha_i$ (multiplicador de alavancagem por faixa de risco, parâmetro da Restrição 5), além dos baselines de inadimplência física e financeira (Restrições 1 e 2).
+
+Diferentemente dos parâmetros de capacidade, demanda e custos, esses são parâmetros **decididos** pelo banco, e a análise de sensibilidade fornece o argumento quantitativo para defender ou contestar cada decisão.
+
+Adicionalmente, a política inclui o **orçamento agregado** alocado pela Tesouraria à carteira ($\sum_i L_i \leq B$), que se traduziu no preço-sombra mais expressivo da execução: $y = R\$ 0{,}2107$ por real adicional de RHS, válido na faixa [R\$ 9.000; R\$ 15.000].
+
+**Orçamento agregado:** se a Tesouraria sinalizar disponibilidade de R\$ 5.000 adicionais (de R\$ 10.000 para R\$ 15.000, dentro da faixa de validade), o retorno esperado adicional é:
+
+$$\Delta Z^* = 0{,}2107 \times 5.000 = R\$ 1.053{,}50$$
+
+Acima de R\$ 15.000 a base ótima muda, pois outro cliente atinge seu teto individual, e o preço-sombra precisa ser recalculado.
 
 **Teto de limite ($L_{\max,i}$):** se o banco quiser simular "vale a pena subir o teto de R\$ 25.000 para R\$ 30.000 para clientes de alta renda?", a resposta vem do preço-sombra $y_3^{(i)}$ da Restrição 3, dentro de seu range de validade. A relação é:
 
 $$\Delta Z^* = y_3^{(i)} \cdot \Delta L_{\max,i}$$
 
-**Exemplo numérico:** suponha que, para o segmento de alta renda, $y_3 = 0{,}006$ (ou seja, cada real adicional de teto rende 0,6 centavo de retorno esperado por cliente naquele segmento). Para uma elevação de $\Delta L_{\max} = R\$ 5.000$ e um segmento com 8.000 clientes, o ganho marginal total é:
+##### Exemplo numérico:
+Na execução de referência, o preço-sombra do teto individual do cliente 9001 foi $y_3^{(9001)} = 0{,}0460$.
+
+Em uma carteira real com centenas de milhares de clientes, esse valor varia por segmento. Para fins ilustrativos, suponha que, para o segmento de alta renda, $y_3 = 0{,}006$ (ou seja, cada real adicional de teto rende 0,6 centavo de retorno esperado por cliente naquele segmento). Para uma elevação de $\Delta L_{\max} = R\$ 5.000$ e um segmento com 8.000 clientes, o ganho marginal total é:
 
 $$\Delta Z^* = 8000 \cdot 0{,}006 \cdot 5000 = R\$ 240.000$$
 
 A decisão de política passa, então, a ser informada: vale a pena subir o teto se o ganho de R\$ 240 mil supera o risco adicional capturado pela Restrição 2 de inadimplência financeira. Pela folga complementar, se a Restrição 3 está ativa para esse segmento ($y_3 > 0$) e a Restrição 2 não está ($y_2 = 0$), o aumento é dominantemente positivo. Se ambas estão ativas, há trade-off, e o ganho líquido depende da magnitude relativa dos preços-sombra.
 
-**Baseline de inadimplência financeira ($InadFin_{\text{base}}$):** o preço-sombra $y_2$ da Restrição 2 quantifica quanto o banco "deixa de ganhar" pela tolerância atual de inadimplência. Se $y_2 = 0{,}015$, afrouxar o baseline em 1 ponto percentual rende $0{,}015 \times 0{,}01 \times \sum L_i$ unidades adicionais em $Z^*$. Para uma carteira de R\$ 100 milhões, isso equivale a R\$ 15 mil de retorno adicional por ponto percentual de tolerância, fornecendo ao time de políticas a base quantitativa para negociar com o time de risco.
+**Baseline de inadimplência financeira ($InadFin_{\text{base}}$):** a Tabela 2 do relatório revela que a Restrição 12 (risco financeiro) apresenta **folga de R\$ 2.890** e preço-sombra zero.
+
+Isso significa que, na configuração atual da carteira, a inadimplência financeira está bem abaixo do baseline tolerado, e o time de políticas tem duas alternativas equivalentes em termos de retorno:
+(i) manter a tolerância atual e usar a folga como margem de segurança regulatória ou
+(ii) **apertar o baseline** em até 2.890 unidades (~10% mais conservador) sem perder R\$ 1 de receita.
+
+Esta segunda opção é particularmente relevante em contextos de pressão regulatória do BCB para reduzir inadimplência, oferecendo argumento quantitativo para o time de risco negociar com o BTG: *"apertar 1 p.p. nesse baseline custa exatamente zero hoje"*.
+
+#### Cenário integrado
+
+Decisões reais raramente acontecem isoladas. Um trimestre típico pode combinar simultaneamente:
+(i) a Tesouraria libera +R\$ 5.000 de budget;
+(ii) o BCB anuncia teto de interchange reduzindo $r_{ic}$ em −5%;
+(iii) a recessão eleva o LGD em +5%.
+
+Qual a decisão líquida recomendada?
+
+Aplicando os preços-sombra e elasticidades medidas:
+
+| Choque | Magnitude | Efeito em $Z^*$ | Fonte |
+|---|---|---|---|
+| +R\$ 5.000 budget (capacity) | dentro do range | $+0{,}2107 \times 5.000 = +R\$ 1.053{,}50$ | Tabela 2 |
+| −5% em $r_{ic}$ (regulatório) | dentro do range | $-5{,}69\% \times Z^* = -R\$ 143{,}47$ | Tabela 4 |
+| +5% em LGD (macro) | dentro do range | $-0{,}69\% \times Z^* = -R\$ 17{,}40$ | Tabela 3 |
+| **Efeito líquido aproximado** | | **+R\$ 892,63** | soma |
+
+A linearidade do modelo permite essa decomposição aditiva dos efeitos enquanto a base ótima não muda — o que é garantido aqui, pois todos os três choques estão dentro das respectivas faixas de validade. A recomendação líquida, portanto, é **aceitar a expansão de budget** mesmo diante dos dois choques negativos simultâneos, pois o ganho marginal de cada real adicional supera a perda combinada. Para choques maiores (fora das faixas), a análise precisa ser re-executada para capturar a possível troca de base.
+
+#### Limitações e técnicas complementares
+
+Apesar de sua potência analítica, três limitações da análise clássica de sensibilidade merecem destaque:
+
+1. **Múltiplas restrições ativas simultaneamente:** quando duas ou mais restrições estão ativas (no caso desta execução, C_1 e C_11), os preços-sombra não são totalmente independentes — variar uma RHS pode mover a base e alterar os outros preços-sombra. Choques simultâneos em RHS interativas exigem re-otimização, não simples soma de efeitos.
+
+2. **Caráter MILP do problema:** o solver gera preços-sombra para o LP relaxado. O problema real tem $y_i \in \{0,1\}$ (decisão binária de oferta) e $L_i$ múltiplo de R\$ 50. Os preços-sombra são válidos como aproximação contínua; para um tratamento exato seria necessário aplicar técnicas específicas de sensibilidade em MILP.
+
+3. **Representatividade da amostra:** a análise foi feita sobre uma instância de 10 clientes (`csv_teste.csv`). A magnitude dos preços-sombra muda em produção (centenas de milhares de clientes), embora a interpretação econômica se mantenha. Para sustentar decisões de grande porte, recomenda-se re-executar a análise sobre a safra produtiva completa.
+
+Para superar essas limitações e incorporar formalmente a incerteza paramétrica, podem ser exploradas como evoluções futuras: **programação estocástica** (com distribuições de probabilidade sobre parâmetros incertos), **otimização robusta** (com conjuntos de incerteza limitados) e **simulação de Monte Carlo** sobre a base de clientes.
+
+#### Protocolo operacional recomendado
+
+A análise de sensibilidade só gera valor quando incorporada na rotina do time de políticas, não apenas executada uma vez. Recomenda-se:
+
+- **Re-otimização periódica:** mensal por padrão, alinhada ao ciclo de atualização da base de clientes.
+- **Re-otimização emergencial:** disparada automaticamente quando qualquer parâmetro variar acima dos thresholds: $\Delta r_{ic} > 5\%$ (alta elasticidade), $\Delta LGD > 10\%$, ou movimentação do baseline de inadimplência maior que 0,5 p.p.
+- **Painel de monitoramento contínuo:** acompanhamento em tempo real das faixas de validade das restrições ativas, com alerta visual quando o consumo da RHS se aproximar de 80% do limite superior da faixa, sinalizando proximidade de troca de base.
+- **Relatório dual exportável:** integração da análise de sensibilidade ao frontend do gestor, permitindo simular cenários *what-if* (alterar uma RHS ou um coeficiente e ver o impacto projetado em $Z^*$ antes de aplicar a mudança).
 
 ---
 
-Em conjunto, as quatro análises fornecem ao time de políticas de crédito respostas quantitativas para perguntas como: vale a pena aumentar o teto de limite? Qual o impacto de uma redução no LGD? Que segmentos podem ser ativados caso a propensão de contrato aumente? Como a carteira se reorganiza diante de uma piora na capacidade financeira média dos clientes?
+Em conjunto, as quatro análises principais, o cenário integrado, a discussão de limitações e o protocolo operacional fornecem ao time de políticas de crédito respostas quantitativas para perguntas como:
+
+- Vale a pena aumentar o teto de limite?
+- Qual o impacto de uma redução no LGD?
+- Que segmentos podem ser ativados caso a propensão de contrato aumente?
+- Como a carteira se reorganiza diante de uma piora na capacidade financeira média dos clientes?
 
 Cada uma dessas decisões gera um custo ou ganho dentro do range de validade da base ótima. Para variações que ultrapassem esse range, o modelo deve ser reexecutado, e técnicas complementares podem ser consideradas para incorporar formalmente a incerteza paramétrica.
