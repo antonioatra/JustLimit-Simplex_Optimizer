@@ -14,20 +14,18 @@ Atualmente, esse processo já é suportado por modelos internos avançados de na
 
 O desafio, portanto, é formular esse problema de decisão como um problema de otimização matemática que, dado um conjunto de clientes elegíveis com seus respectivos perfis de risco, propensão ao produto e capacidade de pagamento, determine qual limite deve ser concedido a cada um de forma a maximizar o retorno esperado ajustado ao risco de toda a carteira, respeitando as restrições operacionais e de política de crédito da instituição. Clientes para os quais o modelo sugere um limite inferior ao piso operacional de R$200 são identificados em etapa de pós-processamento e descartados da oferta, o que equivale, na prática, à decisão de não ofertar crédito.
 
-
-
 ### 2) Dados relevantes para a modelagem
 
 A base de dados contém informações de diferentes safras de clientes correntistas elegíveis ao cartão de crédito. Cada linha da base representa um cliente em uma safra específica, sem correlação entre clientes de safras diferentes. A seguir, são descritas as variáveis relevantes para a modelagem matemática do problema.
 
 | safra_ref_uso | score_interno | pd_produto | score_generico_1 | score_generico_2 | capacidade_pagamento | delta_capacidade_pagamento | flag_filtros | score_propensao_contrato | score_credito_cross | renda_estimada | fx_idade | limite_ofertado | flag_contrato | flag_ativacao | over30mob3 | token |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| M2 | 657 | 0.343 | 798 | 743 | 4600.0 | 3325.0 | 0 | 30.0 | 916 | 5450.0 | 21-30 | null | 0 | 0 | null | 0 |
-| M2 | 645 | 0.355 | 715 | 753 | 775.0 | 775.0 | 0 | 114.0 | 897 | 1600.0 | 18-20 | null | 0 | 0 | null | 1 |
-| M2 | 457 | 0.543 | 639 | 747 | 1100.0 | 975.0 | 1 | 515.0 | 887 | 2025.0 | 21-30 | null | 0 | 0 | null | 2 |
-| M2 | 747 | 0.253 | 558 | 808 | 3175.0 | 500.0 | 0 | 110.0 | 881 | 2125.0 | 31-40 | null | 0 | 0 | null | 3 |
-| M2 | 409 | 0.591 | 599 | 747 | 725.0 | -125.0 | 1 | 360.0 | 876 | 1625.0 | 31-40 | null | 0 | 0 | null | 4 |
-| M2 | 647 | 0.353 | 849 | 692 | 2175.0 | 1250.0 | 0 | 107.0 | 943 | 3825.0 | 31-40 | null | 0 | 0 | null | 5 |
+| ------------- | ------------- | ---------- | ---------------- | ---------------- | -------------------- | -------------------------- | ------------ | ------------------------ | ------------------- | -------------- | -------- | --------------- | ------------- | ------------- | ---------- | ----- |
+| M2            | 657           | 0.343      | 798              | 743              | 4600.0               | 3325.0                     | 0            | 30.0                     | 916                 | 5450.0         | 21-30    | null            | 0             | 0             | null       | 0     |
+| M2            | 645           | 0.355      | 715              | 753              | 775.0                | 775.0                      | 0            | 114.0                    | 897                 | 1600.0         | 18-20    | null            | 0             | 0             | null       | 1     |
+| M2            | 457           | 0.543      | 639              | 747              | 1100.0               | 975.0                      | 1            | 515.0                    | 887                 | 2025.0         | 21-30    | null            | 0             | 0             | null       | 2     |
+| M2            | 747           | 0.253      | 558              | 808              | 3175.0               | 500.0                      | 0            | 110.0                    | 881                 | 2125.0         | 31-40    | null            | 0             | 0             | null       | 3     |
+| M2            | 409           | 0.591      | 599              | 747              | 725.0                | -125.0                     | 1            | 360.0                    | 876                 | 1625.0         | 31-40    | null            | 0             | 0             | null       | 4     |
+| M2            | 647           | 0.353      | 849              | 692              | 2175.0               | 1250.0                     | 0            | 107.0                    | 943                 | 3825.0         | 31-40    | null            | 0             | 0             | null       | 5     |
 
 **pd_produto**
 Representa a probabilidade de inadimplência do cliente no produto cartão de crédito, derivada do score_interno. Na prática bancária, o padrão é trabalhar com probabilidades de default (PD) específicas por produto, pois um mesmo cliente pode ser excelente pagador no crédito consignado, cujas parcelas são descontadas diretamente em folha, e apresentar risco elevado no cartão de crédito, produto sem garantia e de uso discricionário. Por essa razão, o pd_produto é a variável mais adequada para representar o risco no contexto deste projeto, sendo utilizado diretamente como parâmetro de perda esperada na função objetivo.
@@ -66,8 +64,6 @@ Representa o limite de crédito que foi efetivamente ofertado ao cliente na deci
 **score_generico_1 e score_generico_2**
 São scores de crédito genéricos fornecidos por bureaus de crédito externos, como a Serasa. Diferentemente do score_interno, que é treinado especificamente para o produto cartão com dados do próprio banco, os scores genéricos refletem o comportamento de crédito do cliente no mercado de forma ampla, considerando múltiplos produtos e instituições. No contexto deste projeto, esses scores têm uso secundário: podem ser utilizados em análises exploratórias e na definição de restrições segmentadas, mas não entram diretamente na função objetivo, pois o pd_produto, derivado do score_interno, já captura de forma mais precisa o risco específico do produto cartão.
 
-
-
 ### 3) Definição das variáveis de decisão
 
 O modelo possui uma única variável de decisão por cliente $i$, que define o limite de crédito a ser ofertado. A decisão sobre quem recebe ou não oferta emerge naturalmente do resultado da otimização: clientes para os quais o modelo sugere um limite inferior a R$200 são descartados em etapa de pós-processamento, pois estão abaixo do piso operacional do banco.
@@ -83,8 +79,6 @@ A escolha de $L_i$ determina diretamente tanto a receita potencial quanto a perd
 Após a execução do modelo, aplica-se uma etapa de pós-processamento: clientes com $L_i < 200$ são descartados da oferta, pois o modelo sinalizou que nenhum limite viável para esse cliente gera retorno esperado positivo suficiente. Esse mecanismo substitui a necessidade de uma variável binária de decisão de oferta, simplificando o modelo para um LP puro e reduzindo significativamente o custo computacional.
 
 O resultado final é então discretizado: $L_i$ é arredondado para o múltiplo de R$50 imediatamente inferior, garantindo conformidade com os sistemas operacionais do banco.
-
-
 
 ### 4) Formulação matemática da tomada de decisão
 
@@ -110,8 +104,6 @@ O fator $P\_contrato_i$ escala o retorno líquido pela propensão relativa do cl
 
 O fator $L_i$ amplifica todos os efeitos acima proporcionalmente: um limite maior aumenta tanto a receita quanto a perda esperada na mesma razão, e o solver encontra, para cada cliente, o valor de $L_i$ que maximiza a contribuição individual à carteira dentro dos limites impostos pelas restrições.
 
-
-
 ### 5) Objetivo do modelo
 
 O modelo de otimização tem como objetivo determinar, de forma matemática e sistemática, qual limite pré-aprovado de cartão de crédito deve ser concedido a cada cliente correntista elegível, de modo a:
@@ -124,12 +116,9 @@ Controlar a qualidade da carteira resultante, garantindo que a inadimplência es
 
 Oferecer flexibilidade operacional ao time de políticas, permitindo que parâmetros como teto de limite por perfil de renda, multiplicador de alavancagem por faixa de risco, tempo médio de permanência $T$ e fator de conversão $\rho$ sejam configuráveis antes de cada execução, adaptando o modelo às diferentes estratégias e ciclos de crédito do banco sem necessidade de reformulação matemática.
 
-
-
 ### 6) Restrições que impactam a solução ótima
 
 #### Restrição 1 — Controle de inadimplência física da carteira
-
 
 $$\text{InadFis}_{\text{resultado}} \leq \text{InadFis}_{\text{base}}$$
 
@@ -285,7 +274,6 @@ $$
 
 Clientes com $PD_i > PD^{*}$ tendem a ser descartados pelo modelo.
 
-
 #### Exemplo numérico
 
 Considere os seguintes parâmetros:
@@ -308,16 +296,15 @@ ou aproximadamente $36{,}1\%$, logo acima da média do `pd_produto` dos aprovado
 Considere dois clientes hipotéticos:
 
 | Cliente | $PD_i$ | $P\_contrato_i$ |
-|---|---|---|
-| A | 0,30 | 0,70 |
-| B | 0,38 | 0,70 |
+| ------- | ------ | --------------- |
+| A       | 0,30   | 0,70            |
+| B       | 0,38   | 0,70            |
 
 Assuma, para fins ilustrativos:
 
 $$
 L_i = R\$ 5.000
 $$
-
 
 #### Cenário base ($T = 22$ meses)
 
@@ -341,7 +328,6 @@ $$
 $$
 
 Como a contribuição é positiva, o cliente permanece economicamente viável e tende a receber oferta de crédito.
-
 
 #### Cliente B
 
@@ -369,7 +355,6 @@ L_B \approx 0
 $$
 
 e o cliente é removido da carteira.
-
 
 #### Cenário sensibilizado 1 — redução de $T$ para 18 meses
 
@@ -412,7 +397,6 @@ $$
 
 O cliente permanece descartado, com prejuízo esperado ainda maior.
 
-
 #### Cenário sensibilizado 2 — aumento de $T$ para 26 meses
 
 Considere:
@@ -452,7 +436,6 @@ $$
 
 O coeficiente torna-se positivo. Assim, o cliente passa da condição de descarte para a condição de elegível à oferta.
 
-
 #### Leitura dos resultados
 
 A análise evidencia a existência de uma região de fronteira no modelo. A faixa de PD que muda de classificação entre os cenários considerados é exatamente o intervalo entre os limiares $PD^{*}_{T=18} \approx 0{,}295$ e $PD^{*}_{T=26} \approx 0{,}427$: dentro dessa faixa, a elegibilidade do cliente depende do valor adotado para $T$. Clientes com $PD_i < 0{,}295$ permanecem lucrativos mesmo no cenário mais conservador, enquanto clientes com $PD_i > 0{,}427$ permanecem inviáveis em qualquer cenário razoável. Em torno desse intervalo, pequenas alterações em $\rho$ ou nos baselines de inadimplência também podem reclassificar clientes na fronteira.
@@ -477,11 +460,11 @@ Os demais eixos de sensibilidade, variação de demanda ($P\_contrato_i$), varia
 
 A análise dos limites das restrições e dos preços-sombra é um dos pilares para a interpretação econômica do dual em programação linear. Cada restrição do modelo representa um recurso escasso ou uma regra de negócio, e o solver, ao encontrar a solução ótima, revela quanto cada uma dessas restrições está efetivamente "custando" (ou não) ao banco em termos de receita esperada não realizada.
 
-> **Fonte dos dados numéricos:** todos os valores reportados nesta seção foram extraídos da execução do modelo sobre o conjunto de teste de 10 clientes (`apps/csv_teste.csv`), via solver dual (`scipy.optimize.linprog/HiGHS`). O relatório completo de números brutos está disponível em [`apps/analise_sensibilidade_numeros.md`](../apps/analise_sensibilidade_numeros.md).
+> **Fonte dos dados numéricos:** todos os valores reportados nesta seção foram extraídos da execução do modelo sobre o conjunto de teste de 10 clientes (`apps/csv_teste.csv`), via solver dual (`scipy.optimize.linprog/HiGHS`). O relatório completo de números brutos está disponível em [`apps/algoritmo_simplex/analise_modelo/analise_sensibilidade_numeros.md`](../apps/algoritmo_simplex/analise_modelo/analise_sensibilidade_numeros.md).
 
 #### Informação obtida a partir dos limites das restrições
 
-Os limites das restrições (RHS: *right-hand side*) trazem três informações operacionalmente relevantes:
+Os limites das restrições (RHS: _right-hand side_) trazem três informações operacionalmente relevantes:
 
 - **Folga (slack):** indica o quanto a restrição está "sobrando" no ótimo. Restrições com folga positiva não estão limitando a solução, pelo contrário, o banco poderia em tese apertar essa regra sem perder receita.
 
@@ -490,9 +473,10 @@ Os limites das restrições (RHS: *right-hand side*) trazem três informações 
 - **Faixa de validade da RHS:** intervalo dentro do qual o preço-sombra permanece constante. Fora dessa faixa, a base ótima muda e o preço-sombra precisa ser recalculado.
 
 Aplicado ao modelo de concessão de limites, isso permite responder perguntas como:
-- *Quanto budget adicional ainda vale a pena alocar para a carteira?*
-- *Os tetos individuais por cliente estão sendo de fato limitantes ou são apenas regras conservadoras de governança?*
-- *A restrição de inadimplência financeira está apertada ou tem folga suficiente para absorver oscilações?*
+
+- _Quanto budget adicional ainda vale a pena alocar para a carteira?_
+- _Os tetos individuais por cliente estão sendo de fato limitantes ou são apenas regras conservadoras de governança?_
+- _A restrição de inadimplência financeira está apertada ou tem folga suficiente para absorver oscilações?_
 
 #### Informação obtida a partir dos preços-sombra
 
@@ -522,11 +506,11 @@ Essa identidade explica matematicamente o comportamento observado: se uma restri
 
 Antes de inspecionar os números, vale amarrar as restrições do solver às restrições formuladas na seção A, item 6 (Restrições que impactam a solução ótima). A notação $C_n$ identifica cada restrição na saída do solver e corresponde a:
 
-| Notação do solver | Restrição correspondente no modelo | Descrição |
-|---|---|---|
-| $C_1$ a $C_{10}$ | Restrição 3 — Teto máximo por perfil de renda ($L_i \leq L_{\max,i}$) | Teto individual de limite para cada um dos 10 clientes da amostra |
-| $C_{11}$ | Restrição de volume total — $\sum_i L_i \leq B$ | Limite agregado de capital alocável (orçamento $B$ definido pela Tesouraria) |
-| $C_{12}$ | Restrição 2 — Inadimplência financeira $\sum_i (\rho \cdot PD_i - \text{InadFin}_{\text{base}}) \cdot L_i \leq 0$ | Controle do risco financeiro agregado da carteira |
+| Notação do solver | Restrição correspondente no modelo                                                                                | Descrição                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| $C_1$ a $C_{10}$  | Restrição 3 — Teto máximo por perfil de renda ($L_i \leq L_{\max,i}$)                                             | Teto individual de limite para cada um dos 10 clientes da amostra            |
+| $C_{11}$          | Restrição de volume total — $\sum_i L_i \leq B$                                                                   | Limite agregado de capital alocável (orçamento $B$ definido pela Tesouraria) |
+| $C_{12}$          | Restrição 2 — Inadimplência financeira $\sum_i (\rho \cdot PD_i - \text{InadFin}_{\text{base}}) \cdot L_i \leq 0$ | Controle do risco financeiro agregado da carteira                            |
 
 Essa amarra é importante porque cada preço-sombra reportado a seguir tem uma contraparte gerencial direta na operação do banco, não é apenas uma derivada parcial abstrata, mas um valor monetário associado a uma decisão concreta (alocação de capital, ajuste de cap, apetite a risco).
 
@@ -534,12 +518,12 @@ Essa amarra é importante porque cada preço-sombra reportado a seguir tem uma c
 
 A execução do modelo sobre o conjunto de 10 clientes (`csv_teste.csv`) produziu **Z\* = R\$ 2.521,45**. A análise das restrições nesse ponto ótimo revela:
 
-| Restrição | LHS no ótimo | RHS | Folga | Preço-sombra | Faixa de validade |
-|---|---|---|---|---|---|
-| Volume total da carteira — $C_{11}$ ($\sum L_i$) | 10.000,00 | 10.000,00 | 0,00 | **+0,2107** | [9.000; 15.000] |
-| Teto individual cliente 9001 — $C_1$ | 9.000,00 | 9.000,00 | 0,00 | **+0,0460** | [4.000; 10.000] |
-| Risco financeiro — $C_{12}$ (inad. financeira) | -2.890,00 | 0,00 | 2.890,00 | 0 | — |
-| Tetos individuais clientes 9002–9010 — $C_2$ a $C_{10}$ | — | — | folga positiva | 0 | — |
+| Restrição                                               | LHS no ótimo | RHS       | Folga          | Preço-sombra | Faixa de validade |
+| ------------------------------------------------------- | ------------ | --------- | -------------- | ------------ | ----------------- |
+| Volume total da carteira — $C_{11}$ ($\sum L_i$)        | 10.000,00    | 10.000,00 | 0,00           | **+0,2107**  | [9.000; 15.000]   |
+| Teto individual cliente 9001 — $C_1$                    | 9.000,00     | 9.000,00  | 0,00           | **+0,0460**  | [4.000; 10.000]   |
+| Risco financeiro — $C_{12}$ (inad. financeira)          | -2.890,00    | 0,00      | 2.890,00       | 0            | —                 |
+| Tetos individuais clientes 9002–9010 — $C_2$ a $C_{10}$ | —            | —         | folga positiva | 0            | —                 |
 
 **Interpretação econômica dos resultados:**
 
@@ -551,7 +535,7 @@ A execução do modelo sobre o conjunto de 10 clientes (`csv_teste.csv`) produzi
 
 4. **Tetos individuais dos demais clientes ($C_2$ a $C_{10}$):** todos com folga, preços-sombra zero. Indica que o gargalo da carteira não está nos limites individuais, mas no orçamento agregado e na elegibilidade dos clientes (refletida nos coeficientes da função objetivo).
 
-**Por que os demais tetos individuais não estão ativos?** A folga nas restrições $C_2$ a $C_{10}$ não significa que os clientes 9002–9010 estão "subaprovados", pelo contrário, significa que esses clientes nem chegam a entrar na carteira otimizada, sendo descartados antes pela função objetivo (custo reduzido negativo, conforme analisado na Tabela 1 do [relatório de sensibilidade](../apps/analise_sensibilidade_numeros.md)).
+**Por que os demais tetos individuais não estão ativos?** A folga nas restrições $C_2$ a $C_{10}$ não significa que os clientes 9002–9010 estão "subaprovados", pelo contrário, significa que esses clientes nem chegam a entrar na carteira otimizada, sendo descartados antes pela função objetivo (custo reduzido negativo, conforme analisado na Tabela 1 do [relatório de sensibilidade](../apps/algoritmo_simplex/analise_modelo/analise_sensibilidade_numeros.md)).
 
 Em outras palavras, o gargalo da carteira é a elegibilidade pela margem de retorno por real, e não o teto físico do cliente. Essa é uma informação operacional relevante pois ajustar tetos individuais para a maioria dos clientes não muda a carteira, porque o filtro mais restritivo é o econômico, não o regulatório.
 
@@ -559,11 +543,11 @@ Em outras palavras, o gargalo da carteira é a elegibilidade pela margem de reto
 
 Para confirmar a interpretação dos preços-sombra, foram realizadas perturbações unitárias em cada RHS, com re-otimização e comparação do ΔZ observado:
 
-| Restrição perturbada | Δ RHS | ΔZ observado | Preço-sombra × Δ RHS | Confere? |
-|---|---|---|---|---|
-| $C_1$ (teto 9001) | +1 | +0,046047 | +0,046047 | ✓ |
-| $C_2$ (teto 9002, com folga) | +1 | 0 | 0 | ✓ |
-| $C_{12}$ (risco financeiro, com folga) | ±1e-4 | 0 | 0 | ✓ (absorvido pela folga) |
+| Restrição perturbada                   | Δ RHS | ΔZ observado | Preço-sombra × Δ RHS | Confere?                 |
+| -------------------------------------- | ----- | ------------ | -------------------- | ------------------------ |
+| $C_1$ (teto 9001)                      | +1    | +0,046047    | +0,046047            | ✓                        |
+| $C_2$ (teto 9002, com folga)           | +1    | 0            | 0                    | ✓                        |
+| $C_{12}$ (risco financeiro, com folga) | ±1e-4 | 0            | 0                    | ✓ (absorvido pela folga) |
 
 A correspondência entre ΔZ observado e o produto preço-sombra × Δ RHS valida que a interpretação econômica está correta dentro da faixa de validade e reforça que, fora dessa faixa, a base ótima muda e o preço-sombra precisa ser recalculado.
 
@@ -633,6 +617,7 @@ O impacto direto da variação de $CP_i$ é o estreitamento (ou afrouxamento) do
 $$\Delta Z^* = y_5^{(i)} \cdot \alpha_i \cdot \Delta CP_i$$
 
 ##### Exemplo numérico:
+
 Na execução do modelo, o cliente 9001 está cravado no seu teto individual com preço-sombra $y = 0{,}0460$ por real, válido no intervalo de RHS [R\$ 4.000; R\$ 10.000]. Como a restrição de teto individual é estruturalmente análoga à restrição de alavancagem (ambas limitam $L_i$ superiormente em função de um parâmetro do cliente), esse valor serve como benchmark empírico para o preço-sombra da Restrição 5.
 
 Considere um cliente com $\alpha_i = 3$ e $CP_i = R\$ 2.000$, recebendo $L_i = R\$ 6.000$ na solução atual. Se uma reestimativa indicar $CP_i = R\$ 1.700$ (queda de R\$ 300), o novo teto viável passa a $L_i \leq 3 \times 1700 = R\$ 5.100$. Aplicando preço-sombra da mesma ordem de grandeza ($y_5^{(i)} \approx 0{,}046$), a perda em $Z^*$ por esse cliente é $0{,}046 \times 3 \times 300 \approx R\$ 41{,}40$. Em escala de carteira, com milhares de clientes afetados, o efeito agregado é substancial.
@@ -643,7 +628,7 @@ Além disso, se a queda de $CP_i$ for severa o suficiente para zerar ou tornar n
 
 A demanda no modelo é representada pelo $score\_propensao\_contrato$, normalizado em $P\_contrato_i \in [0, 1]$. Esse parâmetro entra como fator multiplicativo do coeficiente da função objetivo:
 
-$$c_i = P\_contrato_i \cdot (u \cdot r_{ic} - PD_i \cdot LGD)$$
+$$c_i = P\_contrato_i \cdot (T \cdot u \cdot r_{ic} - PD_i \cdot LGD)$$
 
 Variações em $P\_contrato_i$ não afetam restrições, apenas o coeficiente $c_i$ do cliente $i$ na função objetivo. Cenários reais que ocasionam essa variação vão desde campanhas de marketing que aumentam a propensão de aceite até mudanças no cenário competitivo (concorrentes ofertando produtos mais atrativos reduzem $P\_contrato$) ou recalibrações do próprio modelo de propensão pelo time de Data Science.
 
@@ -651,24 +636,25 @@ Para clientes **na carteira** (variáveis básicas), o range de variação de $c
 
 Para clientes **descartados** (variáveis não-básicas), aplica-se o conceito de **custo reduzido** $\bar{c}_i$, que indica o quanto $c_i$ precisaria aumentar para o cliente entrar na base ótima. Como $c_i$ é linear em $P\_contrato_i$, é possível calcular diretamente o valor mínimo de $P\_contrato_i$ que viabiliza o cliente:
 
-$$P\_contrato_i^{\text{mín}} = \frac{c_i + |\bar{c}_i|}{(u \cdot r_{ic} - PD_i \cdot LGD)}$$
+$$P\_contrato_i^{\text{mín}} = \frac{c_i + |\bar{c}_i|}{(T \cdot u \cdot r_{ic} - PD_i \cdot LGD)}$$
 
 (válido apenas quando o termo entre parênteses é positivo, ou seja, quando o cliente tem retorno por real positivo).
 
 ##### Exemplo numérico:
+
 A Tabela 1 do relatório de sensibilidade revela que o cliente 9002 (atualmente fora da carteira) tem custo reduzido $\bar{c}_2 = -0{,}0301$. Isso significa que, se o coeficiente $c_2$ aumentar em mais de R\$ 0,03, o que pode acontecer se $P\_contrato_{9002}$ subir por uma campanha de marketing, esse cliente entra automaticamente na carteira ótima.
 
 Em contraste, o cliente 9008 tem $\bar{c}_8 = -0{,}2263$: precisaria de um aumento muito maior no coeficiente para se tornar elegível, refletindo seu termo de retorno por real $c_i = -0{,}0156$ (já negativo).
 
-Considere ainda um cliente hipotético com $PD_i = 0{,}35$, $LGD = 0{,}80$, $u = 0{,}75$, $r_{ic} = 0{,}0175$ e $P\_contrato_i = 0{,}20$ atualmente. O termo de retorno por real é:
+Considere ainda um cliente hipotético com $PD_i = 0{,}45$, $LGD = 0{,}80$, $T = 22$, $u = 0{,}75$, $r_{ic} = 0{,}0175$ e $P\_contrato_i = 0{,}20$ atualmente. O termo de retorno por real é:
 
-$$u \cdot r_{ic} - PD_i \cdot LGD = 0{,}013125 - 0{,}35 \cdot 0{,}80 = 0{,}013125 - 0{,}280 = -0{,}267$$
+$$T \cdot u \cdot r_{ic} - PD_i \cdot LGD = 0{,}28875 - 0{,}45 \cdot 0{,}80 = 0{,}28875 - 0{,}360 = -0{,}071$$
 
 Como o termo é negativo, esse cliente nunca entraria na carteira independentemente de $P\_contrato_i$, pois aumentar a propensão de um cliente com retorno por real negativo apenas amplifica a perda esperada.
 
 Isso ilustra que a variação de demanda só é capaz de "salvar" clientes cujo termo de risco-retorno por real já é positivo. Para clientes com $PD_i$ muito alto e $LGD = 0{,}80$, a única alavanca é a melhora do score interno (que reduz $PD_i$).
 
-Em contrapartida, um cliente com $PD_i = 0{,}015$ tem termo $0{,}013125 - 0{,}012 = 0{,}001125$, marginalmente positivo. Para esse cliente, pequenas variações em $P\_contrato_i$ alteram significativamente sua atratividade relativa, e ele é candidato natural a campanhas de ativação.
+Em contrapartida, um cliente com $PD_i = 0{,}015$ tem termo $0{,}28875 - 0{,}012 = 0{,}27675$, fortemente positivo. Para esse cliente, pequenas variações em $P\_contrato_i$ alteram significativamente sua atratividade relativa, e ele é candidato natural a campanhas de ativação.
 
 #### 3. Variação de custos e receita
 
@@ -679,7 +665,7 @@ Os parâmetros internos da função objetivo se dividem em dois blocos:
 
 A análise de sensibilidade compara a elasticidade da carteira a perturbações em cada lado, revelando uma assimetria importante: a receita é cerca de 8x mais sensível que o custo. Considerando $LGD = 0{,}80$ fornecido pelo parceiro, o coeficiente de cada cliente fica:
 
-$$c_i = P\_contrato_i \cdot (0{,}013125 - 0{,}80 \cdot PD_i)$$
+$$c_i = P\_contrato_i \cdot (0{,}28875 - 0{,}80 \cdot PD_i)$$
 
 **Variação do LGD (baseline 0,80):** embora fornecido como fixo, o LGD reflete a expectativa de recuperação em caso de default, e essa expectativa muda com o ciclo econômico. Em recessões, a recuperação piora (clientes inadimplentes têm menos ativos para pagar, processos de cobrança rendem menos), e o LGD efetivo pode subir. Em expansões, o oposto. Sensibilidade ao LGD é, portanto, sensibilidade ao ciclo macroeconômico.
 
@@ -688,23 +674,25 @@ A relação entre variação de $Z^*$ e variação de LGD, mantendo a base ótim
 $$\Delta Z^* = -\Delta LGD \cdot \sum_{i \in \text{base}} P\_contrato_i \cdot PD_i \cdot L_i$$
 
 ##### Exemplo numérico do LGD:
-Considere um cliente com LGD de 0,80 (80%). O retorno por real é nulo quando:
 
-$$0{,}013125 - 0{,}80 \cdot PD_i = 0 \implies PD_i = \frac{0{,}013125}{0{,}80} = 0{,}01641$$
+Considere um cliente com LGD de 0,80 (80%). O retorno por real (no horizonte de 22 meses) é nulo quando:
 
-Ou seja, com $LGD = 0{,}80$, apenas clientes com $PD_i < 1{,}64\%$ têm retorno por real positivo. Se um cenário recessivo elevar o LGD para 0,90, o ponto de quebra cai para $PD_i < 1{,}46\%$, e todos os clientes com $PD_i$ entre 1,46% e 1,64% saem da carteira. Inversamente, se uma melhora no ciclo reduzir o LGD para 0,70, o ponto de quebra sobe para $PD_i < 1{,}88\%$, ampliando o universo elegível.
+$$T \cdot u \cdot r_{ic} - LGD \cdot PD_i = 0 \implies PD_i = \frac{0{,}28875}{0{,}80} = 0{,}3609$$
+
+Ou seja, com $LGD = 0{,}80$, apenas clientes com $PD_i < 36{,}09\%$ têm retorno por real positivo, valor consistente com o limiar $PD^*$ derivado na Seção A. Se um cenário recessivo elevar o LGD para 0,90, o ponto de quebra cai para $PD_i < 32{,}08\%$, e todos os clientes com $PD_i$ entre 32,08% e 36,09% saem da carteira. Inversamente, se uma melhora no ciclo reduzir o LGD para 0,70, o ponto de quebra sobe para $PD_i < 41{,}25\%$, ampliando o universo elegível.
 
 **Validação cruzada teoria e empírico:** a Tabela 3 do relatório de sensibilidade mostra que:
- $\Delta LGD = -10\%$ (de 0,80 para 0,72) produz $\Delta Z^* = +R\$ 34{,}80$.
+$\Delta LGD = -10\%$ (de 0,80 para 0,72) produz $\Delta Z^* = +R\$ 34{,}80$.
 
- Esse valor pode ser recuperado pela fórmula teórica, dada a base ótima de 2 clientes (9001 com $L = R\$ 9.000$ e 9003 com $L = R\$ 1.000$), o somatório $\sum P\_contrato_i \cdot PD_i \cdot L_i$ corresponde a aproximadamente R\$ 435,00, que multiplicado por $\Delta LGD = -0{,}08$ (com sinal trocado) reproduz exatamente os +R\$ 34,80 observados.
+Esse valor pode ser recuperado pela fórmula teórica, dada a base ótima de 2 clientes (9001 com $L = R\$ 9.000$ e 9003 com $L = R\$ 1.000$), o somatório $\sum P\_contrato_i \cdot PD_i \cdot L_i$ corresponde a aproximadamente R\$ 435,00, que multiplicado por $\Delta LGD = -0{,}08$ (com sinal trocado) reproduz exatamente os +R\$ 34,80 observados.
 
- Quantitativamente, a elasticidade observada é **±1,38% em $Z^*$ para ±10% no LGD**, ou seja, sensibilidade limitada. Embora o LGD reflita o ciclo macroeconômico, o modelo é relativamente robusto a oscilações desse parâmetro.
+Quantitativamente, a elasticidade observada é **±1,38% em $Z^*$ para ±10% no LGD**, ou seja, sensibilidade limitada. Embora o LGD reflita o ciclo macroeconômico, o modelo é relativamente robusto a oscilações desse parâmetro.
 
 **Variação da receita ($r_{ic}$):** a taxa de interchange é regulada pelo Banco Central do Brasil, e mudanças regulatórias (como o teto imposto em 2022 para cartões de débito, e a discussão em andamento sobre cartões de crédito) alteram diretamente a receita por real concedido.
 
 ##### Exemplo numérico no $r_{ic}$:
-Uma queda de $r_{ic}$ de $0{,}0175$ para $0{,}0150$ reduz o termo de receita de $0{,}013125$ para $0{,}01125$, apertando o ponto de quebra para $PD_i < 1{,}41\%$ (com LGD 0,80) e reduzindo proporcionalmente o retorno esperado de todos os clientes da carteira.
+
+Uma queda de $r_{ic}$ de $0{,}0175$ para $0{,}0150$ reduz o termo de receita acumulada $T \cdot u \cdot r_{ic}$ de $0{,}28875$ para $0{,}2475$, apertando o ponto de quebra para $PD_i < 30{,}94\%$ (com LGD 0,80) e reduzindo proporcionalmente o retorno esperado de todos os clientes da carteira.
 
 A Tabela 4 do relatório revela que esse é o **parâmetro mais crítico da função objetivo**: uma variação de ±10% em $r_{ic}$ desloca $Z^*$ em ±11,38%, contra apenas ±1,38% para o LGD — elasticidade aproximadamente **8 vezes maior**. Em termos práticos, qualquer sinalização regulatória sobre interchange deve ser tratada como gatilho automático para re-otimização do modelo.
 
@@ -727,6 +715,7 @@ Acima de R\$ 15.000 a base ótima muda, pois outro cliente atinge seu teto indiv
 $$\Delta Z^* = y_3^{(i)} \cdot \Delta L_{\max,i}$$
 
 ##### Exemplo numérico:
+
 Na execução de referência, o preço-sombra do teto individual do cliente 9001 foi $y_3^{(9001)} = 0{,}0460$.
 
 Em uma carteira real com centenas de milhares de clientes, esse valor varia por segmento. Para fins ilustrativos, suponha que, para o segmento de alta renda, $y_3 = 0{,}006$ (ou seja, cada real adicional de teto rende 0,6 centavo de retorno esperado por cliente naquele segmento). Para uma elevação de $\Delta L_{\max} = R\$ 5.000$ e um segmento com 8.000 clientes, o ganho marginal total é:
@@ -741,7 +730,7 @@ Isso significa que, na configuração atual da carteira, a inadimplência financ
 (i) manter a tolerância atual e usar a folga como margem de segurança regulatória ou
 (ii) **apertar o baseline** em até 2.890 unidades (~10% mais conservador) sem perder R\$ 1 de receita.
 
-Esta segunda opção é particularmente relevante em contextos de pressão regulatória do BCB para reduzir inadimplência, oferecendo argumento quantitativo para o time de risco negociar com o BTG: *"apertar 1 p.p. nesse baseline custa exatamente zero hoje"*.
+Esta segunda opção é particularmente relevante em contextos de pressão regulatória do BCB para reduzir inadimplência, oferecendo argumento quantitativo para o time de risco negociar com o BTG: _"apertar 1 p.p. nesse baseline custa exatamente zero hoje"_.
 
 #### Cenário integrado
 
@@ -754,12 +743,12 @@ Qual a decisão líquida recomendada?
 
 Aplicando os preços-sombra e elasticidades medidas:
 
-| Choque | Magnitude | Efeito em $Z^*$ | Fonte |
-|---|---|---|---|
-| +R\$ 5.000 budget (capacity) | dentro do range | $+0{,}2107 \times 5.000 = +R\$ 1.053{,}50$ | Tabela 2 |
-| −5% em $r_{ic}$ (regulatório) | dentro do range | $-5{,}69\% \times Z^* = -R\$ 143{,}47$ | Tabela 4 |
-| +5% em LGD (macro) | dentro do range | $-0{,}69\% \times Z^* = -R\$ 17{,}40$ | Tabela 3 |
-| **Efeito líquido aproximado** | | **+R\$ 892,63** | soma |
+| Choque                        | Magnitude       | Efeito em $Z^*$                            | Fonte    |
+| ----------------------------- | --------------- | ------------------------------------------ | -------- |
+| +R\$ 5.000 budget (capacity)  | dentro do range | $+0{,}2107 \times 5.000 = +R\$ 1.053{,}50$ | Tabela 2 |
+| −5% em $r_{ic}$ (regulatório) | dentro do range | $-5{,}69\% \times Z^* = -R\$ 143{,}47$     | Tabela 4 |
+| +5% em LGD (macro)            | dentro do range | $-0{,}69\% \times Z^* = -R\$ 17{,}40$      | Tabela 3 |
+| **Efeito líquido aproximado** |                 | **+R\$ 892,63**                            | soma     |
 
 A linearidade do modelo permite essa decomposição aditiva dos efeitos enquanto a base ótima não muda — o que é garantido aqui, pois todos os três choques estão dentro das respectivas faixas de validade. A recomendação líquida, portanto, é **aceitar a expansão de budget** mesmo diante dos dois choques negativos simultâneos, pois o ganho marginal de cada real adicional supera a perda combinada. Para choques maiores (fora das faixas), a análise precisa ser re-executada para capturar a possível troca de base.
 
@@ -780,7 +769,7 @@ A análise de sensibilidade só gera valor quando incorporada na rotina do time 
 - **Re-otimização periódica:** mensal por padrão, alinhada ao ciclo de atualização da base de clientes.
 - **Re-otimização emergencial:** disparada automaticamente quando qualquer parâmetro variar acima dos thresholds: $\Delta r_{ic} > 5\%$ (alta elasticidade), $\Delta LGD > 10\%$, ou movimentação do baseline de inadimplência maior que 0,5 p.p.
 - **Painel de monitoramento contínuo:** acompanhamento em tempo real das faixas de validade das restrições ativas, com alerta visual quando o consumo da RHS se aproximar de 80% do limite superior da faixa, sinalizando proximidade de troca de base.
-- **Relatório dual exportável:** integração da análise de sensibilidade ao frontend do gestor, permitindo simular cenários *what-if* (alterar uma RHS ou um coeficiente e ver o impacto projetado em $Z^*$ antes de aplicar a mudança).
+- **Relatório dual exportável:** integração da análise de sensibilidade ao frontend do gestor, permitindo simular cenários _what-if_ (alterar uma RHS ou um coeficiente e ver o impacto projetado em $Z^*$ antes de aplicar a mudança).
 
 ---
 
