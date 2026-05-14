@@ -583,9 +583,7 @@ Três limitações da análise clássica de preços-sombra merecem destaque, e d
 
 1. **Validade local:** os preços-sombra valem apenas dentro da faixa de validade de cada RHS. Variações fora da faixa alteram a base ótima e exigem re-otimização, não é correto extrapolar linearmente o ganho marginal para mudanças grandes.
 
-2. **Caráter MILP do problema:** o solver dual gera preços-sombra para o LP relaxado. O problema real tem $y_i \in \{0,1\}$ (decisão binária de oferta) e $L_i$ múltiplo de R\$ 50. Ou seja, os preços-sombra são uma aproximação contínua e mudanças que cruzem fronteiras de integralidade podem produzir desvios entre o $\Delta Z^*$ teórico e o efetivamente realizado pelo MILP completo.
-
-3. **Degeneração e múltiplas soluções duais:** em problemas com restrições redundantes ou degeneração primal/dual, o preço-sombra pode não ser único, sendo assim múltiplos vetores duais podem ser ótimos, e cada um sustenta interpretação diferente do "valor" do recurso. Nesses casos é recomendado usar o intervalo de preços-sombra duais, não um valor pontual.
+2. **Degeneração e múltiplas soluções duais:** em problemas com restrições redundantes ou degeneração primal/dual, o preço-sombra pode não ser único, sendo assim múltiplos vetores duais podem ser ótimos, e cada um sustenta interpretação diferente do "valor" do recurso. Nesses casos é recomendado usar o intervalo de preços-sombra duais, não um valor pontual.
 
 #### Conclusão
 
@@ -771,9 +769,7 @@ Apesar de sua potência analítica, três limitações da análise clássica de 
 
 1. **Múltiplas restrições ativas simultaneamente:** quando duas ou mais restrições estão ativas (no caso desta execução, C_1 e C_11), os preços-sombra não são totalmente independentes — variar uma RHS pode mover a base e alterar os outros preços-sombra. Choques simultâneos em RHS interativas exigem re-otimização, não simples soma de efeitos.
 
-2. **Caráter MILP do problema:** o solver gera preços-sombra para o LP relaxado. O problema real tem $y_i \in \{0,1\}$ (decisão binária de oferta) e $L_i$ múltiplo de R\$ 50. Os preços-sombra são válidos como aproximação contínua; para um tratamento exato seria necessário aplicar técnicas específicas de sensibilidade em MILP.
-
-3. **Representatividade da amostra:** a análise foi feita sobre uma instância de 10 clientes (`csv_teste.csv`). A magnitude dos preços-sombra muda em produção (centenas de milhares de clientes), embora a interpretação econômica se mantenha. Para sustentar decisões de grande porte, recomenda-se re-executar a análise sobre a safra produtiva completa.
+2. **Representatividade da amostra:** a análise foi feita sobre uma instância de 10 clientes (`csv_teste.csv`). A magnitude dos preços-sombra muda em produção (centenas de milhares de clientes), embora a interpretação econômica se mantenha. Para sustentar decisões de grande porte, recomenda-se re-executar a análise sobre a safra produtiva completa.
 
 Para superar essas limitações e incorporar formalmente a incerteza paramétrica, podem ser exploradas como evoluções futuras: **programação estocástica** (com distribuições de probabilidade sobre parâmetros incertos), **otimização robusta** (com conjuntos de incerteza limitados) e **simulação de Monte Carlo** sobre a base de clientes.
 
