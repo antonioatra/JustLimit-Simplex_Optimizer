@@ -563,7 +563,7 @@ Essa propriedade é o que torna a análise dual operacionalmente poderosa porque
 
 #### Limitações da análise
 
-Três limitações da análise clássica de preços-sombra merecem destaque, e devem balizar o uso dessas informações em decisões reais:
+Duas limitações da análise clássica de preços-sombra merecem destaque, e devem balizar o uso dessas informações em decisões reais:
 
 1. **Validade local:** os preços-sombra valem apenas dentro da faixa de validade de cada RHS. Variações fora da faixa alteram a base ótima e exigem re-otimização, não é correto extrapolar linearmente o ganho marginal para mudanças grandes.
 
@@ -754,7 +754,7 @@ A linearidade do modelo permite essa decomposição aditiva dos efeitos enquanto
 
 #### Limitações e técnicas complementares
 
-Apesar de sua potência analítica, três limitações da análise clássica de sensibilidade merecem destaque:
+Apesar de sua potência analítica, duas limitações da análise clássica de sensibilidade merecem destaque:
 
 1. **Múltiplas restrições ativas simultaneamente:** quando duas ou mais restrições estão ativas (no caso desta execução, C_1 e C_11), os preços-sombra não são totalmente independentes — variar uma RHS pode mover a base e alterar os outros preços-sombra. Choques simultâneos em RHS interativas exigem re-otimização, não simples soma de efeitos.
 
