@@ -546,21 +546,23 @@ python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste_perfil_alterna
 Resultado:
 
 ```text
-Valor otimo continuo: 2118.75000000
-Iteracoes: 2
-Clientes aprovados: 2/10
+Valor otimo continuo: 1823.01562500
+Iteracoes: 4
+Clientes aprovados: 4/10
 Volume final aprovado: 10000.00
-Inadimplencia fisica: 0.015000 <= 0.400000 (Aprovado)
+Inadimplencia fisica: 0.020625 <= 0.400000 (Aprovado)
 ```
 
 Limites finais aprovados:
 
 ```text
-L2 | token=9102 | limite_final=4000.00 | resultado=770.25  | status=Aprovado
-L4 | token=9104 | limite_final=6000.00 | resultado=1348.50 | status=Aprovado
+L2 | token=9102 | limite_final=3000.00 | resultado=577.69 | status=Aprovado
+L3 | token=9103 | limite_final=2100.00 | resultado=252.79 | status=Aprovado
+L4 | token=9104 | limite_final=3900.00 | resultado=876.52 | status=Aprovado
+L5 | token=9105 | limite_final=1000.00 | resultado=116.02 | status=Aprovado
 ```
 
-Interpretação: a mudança nos valores de `PD`, propensão e limite superior altera a ordenação de atratividade econômica. O modelo continua usando todo o volume disponível, mas aprova outro conjunto de clientes (`9102` e `9104`) e gera ótimo diferente (`2118.75`).
+Interpretação: a mudança nos valores de `PD`, propensão e limite superior altera a ordenação de atratividade econômica. Como os tetos individuais dos clientes mais atrativos foram reduzidos, o modelo distribui o volume disponível entre quatro clientes (`9102`, `9103`, `9104` e `9105`) e gera ótimo diferente (`1823.015625`).
 
 Validação com solver:
 
