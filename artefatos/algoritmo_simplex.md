@@ -2,9 +2,9 @@
 
 ## 1. Objetivo
 
-Este artefato documenta a implementacao de uma versao simplificada do problema de definicao de limites pre-aprovados de cartao de credito. A proposta da entrega e montar um modelo de programacao linear com quantidade reduzida de clientes e resolver esse modelo pelo metodo Simplex, sem o uso de bibliotecas prontas de otimizacao.
+Este artefato documenta a implementação de uma versão simplificada do problema de definição de limites pré-aprovados de cartão de crédito. A proposta da entrega é montar um modelo de programação linear com quantidade reduzida de clientes e resolver esse modelo pelo método Simplex, sem o uso de bibliotecas prontas de otimização.
 
-No estado atual, a aplicacao ja le os dados de entrada, seleciona uma amostra reduzida de clientes, calcula os parametros necessarios, monta a funcao objetivo e monta as restricoes lineares do problema. A parte numerica do Simplex ainda esta reservada para implementacao.
+No estado atual, a aplicação lê os dados de entrada, seleciona uma amostra reduzida de clientes, calcula os parâmetros necessários, monta a função objetivo, monta as restrições lineares, resolve o LP pelo método Simplex e grava o resultado em CSV. O Simplex foi implementado sem bibliotecas de otimização, usando apenas `csv` e `math` da biblioteca padrão.
 
 Arquivo principal:
 
@@ -12,42 +12,40 @@ Arquivo principal:
 apps/algoritmo_simplex/algoritmo_simplex.py
 ```
 
-Arquivo de validacao por solver de referencia:
+Arquivo de validação por solver de referência:
 
 ```text
 apps/algoritmo_simplex/solver_referencia.py
 ```
 
-## 2. Escopo simplificado da solucao
+## 2. Escopo simplificado da solução
 
-A modelagem matematica completa considera a carteira inteira de clientes elegiveis. Para a primeira versao do algoritmo, foi adotada uma simplificacao:
+A modelagem matemática completa considera a carteira inteira de clientes elegíveis. Para a primeira versão do algoritmo, foi adotada uma simplificação:
 
-- o modelo usa apenas 5 clientes por execucao;
-- os 5 primeiros clientes elegiveis sao escolhidos;
-- se houver menos de 5 elegiveis, o codigo completa com os proximos registros disponiveis;
-- cada cliente selecionado gera uma variavel de decisao `Li`;
-- `Li` representa o limite de credito ofertado ao cliente `i`;
-- a aplicacao trabalha com entrada em arquivo CSV;
-- a saida atual e impressa no console;
-- a gravacao do CSV de saida ja esta prevista no codigo, mas depende da conclusao do Simplex.
+- o modelo usa 10 clientes por execução;
+- os clientes são selecionados por estratificação em quantis de `pd_produto`, garantindo perfis diferentes entre eles;
+- se houver menos de 10 elegíveis, o código completa com os próximos registros disponíveis;
+- cada cliente selecionado gera uma variável de decisão `Li`, que representa o limite de crédito ofertado;
+- o min/max de `score_propensao_contrato` usado na normalização é calculado na base inteira de elegíveis, não na amostra de 10;
+- a aplicação trabalha com entrada em arquivo CSV e saída em CSV, além da impressão no console.
 
-Essa versao reduzida permite demonstrar a montagem do problema linear antes da aplicacao em escala maior.
+A função objetivo está isolada no módulo `apps/algoritmo_simplex/funcao_objetivo.py`, que oferece quatro funções públicas e é coberto por 18 testes unittest. O Simplex em si está em `apps/algoritmo_simplex/algoritmo_simplex.py`, com 27 testes adicionais cobrindo montagem de tableau, escolha de pivô, pivoteamento, LPs de referência com ótimos conhecidos e as regras de inadimplência física/financeira. O solver de referência possui 2 testes próprios.
 
-## 3. Entrada da aplicacao
+## 3. Entrada da aplicação
 
-A entrada e feita por arquivo de texto no formato CSV. O caminho do arquivo pode ser informado pelo console:
+A entrada é feita por arquivo de texto no formato CSV. O caminho do arquivo pode ser informado pelo console:
 
 ```bash
-python3 apps/algoritmo_simplex/algoritmo_simplex.py apps/base_ref_M1_v2_amostra.csv
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste.csv
 ```
 
-Tambem e possivel informar um segundo argumento com o caminho do arquivo de saida:
+Também é possível informar um segundo argumento com o caminho do arquivo de saída:
 
 ```bash
-python3 apps/algoritmo_simplex/algoritmo_simplex.py entrada.csv saida.csv
+python apps/algoritmo_simplex/algoritmo_simplex.py entrada.csv saida.csv
 ```
 
-As colunas esperadas sao:
+As colunas esperadas são:
 
 ```text
 safra_ref_uso
@@ -69,13 +67,14 @@ over30mob3
 token
 ```
 
-Os campos numericos vazios sao convertidos para zero durante a leitura.
+Os campos numéricos vazios são convertidos para zero durante a leitura. Também são tratados como vazios os valores textuais `null`, `none` e `nan`.
 
-## 4. Parametros usados
+## 4. Parâmetros usados
 
-O codigo define os seguintes parametros fixos:
+O código define os seguintes parâmetros fixos:
 
 ```text
+TEMPO_MEDIO_MESES = 22
 TAXA_UTILIZACAO = 0.75
 TAXA_INTERCHANGE = 0.0175
 LGD = 0.80
@@ -83,59 +82,87 @@ LIMITE_MINIMO = 200
 LIMITE_MAXIMO = 25000
 MULTIPLO_LIMITE = 50
 VOLUME_TOTAL_MAXIMO = 10000
-RISCO_FINANCEIRO_MAXIMO = 0.40
-QTD_CLIENTES = 5
+RHO_INADIMPLENCIA = 0.25
+QTD_CLIENTES = 10
 ```
 
-Esses parametros simplificam a modelagem para a primeira entrega. Na modelagem completa, o risco financeiro maximo deveria ser calculado a partir do baseline historico de inadimplencia financeira.
+`TEMPO_MEDIO_MESES` corresponde ao parâmetro `T` da modelagem matemática: o tempo médio de permanência do cliente no produto cartão, definido como 22 meses. Ele acumula a receita de interchange ao longo do mesmo horizonte da `PD ever-default` usada na perda esperada, deixando receita e perda em escalas temporais compatíveis.
+
+O parâmetro `RHO_INADIMPLENCIA = 0.25` converte a carteira otimizada, expressa em `pd_produto`, para a escala histórica de `over30mob3`. A base de entrada precisa conter histórico de contratos para que os baselines sejam calculados; o código não utiliza baseline fixo quando esse histórico está ausente.
 
 ## 5. Fluxo implementado
 
-O fluxo atual da aplicacao e:
+O fluxo atual da aplicação é:
 
-1. Le o arquivo CSV informado.
+1. Lê o arquivo CSV informado.
 2. Valida se todas as colunas esperadas existem.
-3. Converte campos numericos para `int` ou `float`.
-4. Identifica clientes elegiveis.
-5. Seleciona ate 5 clientes para o modelo.
-6. Normaliza `score_propensao_contrato` por min-max para obter `p_contrato`.
-7. Calcula o multiplicador de risco com base em `pd_produto`.
-8. Calcula o limite superior individual.
-9. Monta a funcao objetivo.
-10. Monta as restricoes lineares no formato `A x <= b`.
-11. Imprime no console o modelo montado.
-12. Interrompe na etapa do Simplex, que ainda esta pendente.
+3. Converte campos numéricos para `int` ou `float`.
+4. Identifica clientes elegíveis.
+5. Calcula min/max global de `score_propensao_contrato` na base filtrada inteira.
+6. Estratifica os elegíveis por `pd_produto` e seleciona 10 em quantis.
+7. Calcula os baselines históricos de inadimplência física e financeira em escala `over30mob3`.
+8. Calcula `p_contrato` por normalização min-max usando os limites globais.
+9. Calcula o multiplicador de risco e o limite superior individual.
+10. Monta a função objetivo via módulo `funcao_objetivo.py`.
+11. Monta as restrições lineares no formato `A x <= b`, incluindo a restrição financeira com `rho * PD_i`.
+12. Resolve o LP pelo método Simplex e retorna a solução ótima.
+13. Aplica pós-processamento: arredondamento para múltiplo de R$50, descarte de limites abaixo de R$200 e validação da inadimplência física.
+14. Se a inadimplência física ultrapassar o baseline, reduz o baseline financeiro em pequenos incrementos e reexecuta o modelo.
+15. Imprime no console o modelo final montado.
+16. Grava CSV de saída com colunas originais, métricas de limite/resultado e métricas de controle de inadimplência.
 
-## 6. Formulacao montada pelo codigo
+## 6. Formulação montada pelo código
 
-### Variaveis de decisao
+### Variáveis de decisão
 
-Para os 5 clientes selecionados, o codigo cria as variaveis:
-
-```text
-L1, L2, L3, L4, L5
-```
-
-Cada variavel representa o limite de credito a ser concedido ao cliente correspondente.
-
-### Funcao objetivo
-
-O codigo monta a seguinte funcao objetivo:
+Para os 10 clientes selecionados, o código cria as variáveis:
 
 ```text
-max Z = soma Li * P_contrato_i * (TAXA_UTILIZACAO * TAXA_INTERCHANGE - PD_i * LGD)
+L1, L2, L3, L4, L5, L6, L7, L8, L9, L10
 ```
 
-Ela esta de acordo com a logica da modelagem matematica, pois considera:
+Cada variável representa o limite de crédito a ser concedido ao cliente correspondente.
 
-- receita esperada por interchange;
-- probabilidade de contratacao;
-- probabilidade de inadimplencia;
-- perda esperada em caso de default.
+### Função objetivo
 
-### Pre-filtro de clientes
+O código monta a seguinte função objetivo:
 
-O codigo considera o cliente inelegivel quando:
+```text
+max Z = soma Li * P_contrato_i * (TEMPO_MEDIO_MESES * TAXA_UTILIZACAO * TAXA_INTERCHANGE - PD_i * LGD)
+```
+
+Em notação da modelagem matemática:
+
+```text
+max Z = soma Li * P_contrato_i * (T * u * r_ic - PD_i * LGD)
+```
+
+Ela considera:
+
+- receita acumulada por interchange ao longo do tempo médio de permanência `T = 22` meses;
+- taxa esperada de utilização do limite `u = 0.75`;
+- taxa de interchange `r_ic = 0.0175`;
+- probabilidade de contratação ponderada por `P_contrato_i`;
+- probabilidade de inadimplência `PD_i` no horizonte de `T` meses;
+- perda esperada em caso de default, dada por `LGD = 0.80`.
+
+Com os parâmetros default, a receita unitária acumulada é:
+
+```text
+T * u * r_ic = 22 * 0.75 * 0.0175 = 0.28875
+```
+
+O limiar de rentabilidade individual fica em:
+
+```text
+PD* = (T * u * r_ic) / LGD = 0.28875 / 0.80 ≈ 0.361
+```
+
+Clientes com `PD_i > PD*` geram coeficiente negativo na função objetivo e tendem a sair da carteira (`L_i ≈ 0`).
+
+### Pré-filtro de clientes
+
+O código considera o cliente inelegível quando:
 
 ```text
 flag_filtros = 1
@@ -149,9 +176,9 @@ delta_capacidade_pagamento <= 0
 
 Nesses casos, o limite superior do cliente fica igual a zero.
 
-### Restricao de alavancagem e teto individual
+### Restrição de alavancagem e teto individual
 
-Para clientes elegiveis, o limite superior e calculado como:
+Para clientes elegíveis, o limite superior é calculado como:
 
 ```text
 limite_superior_i = min(delta_capacidade_pagamento_i * multiplicador_i, 25000)
@@ -165,26 +192,26 @@ se pd_produto <= 0.45: multiplicador = 2.0
 caso contrario: multiplicador = 1.0
 ```
 
-Depois, o codigo adiciona uma restricao individual:
+Depois, o código adiciona uma restrição individual:
 
 ```text
 Li <= limite_superior_i
 ```
 
-Matematicamente, essa restricao pode ser escrita como:
+Matematicamente, essa restrição pode ser escrita como:
 
 ```text
 L_i <= min(alpha_i * CP_i, L_max)
 ```
 
-Na implementacao atual:
+Na implementação atual:
 
 ```text
 CP_i = delta_capacidade_pagamento_i
 L_max = 25000
 ```
 
-Quando o cliente nao passa no pre-filtro, o codigo define:
+Quando o cliente não passa no pré-filtro, o código define:
 
 ```text
 limite_superior_i = 0
@@ -196,155 +223,185 @@ o que equivale a impor:
 L_i <= 0
 ```
 
-### Restricao de volume total
+### Restrição de volume total
 
-O codigo tambem adiciona uma restricao global simplificada:
-
-```text
-L1 + L2 + L3 + L4 + L5 <= 10000
-```
-
-Essa restricao nao faz parte da modelagem matematica completa, mas foi incluida como controle operacional simples para a versao reduzida do problema.
-
-Como ela e linear e envolve as variaveis de decisao, caso seja mantida no codigo ela deve ser considerada e documentada matematicamente.
-
-### Restricao simplificada de inadimplencia financeira
-
-O codigo monta:
+O código também adiciona uma restrição global simplificada:
 
 ```text
-soma (PD_i - RISCO_FINANCEIRO_MAXIMO) * Li <= 0
+L1 + L2 + L3 + L4 + L5 + L6 + L7 + L8 + L9 + L10 <= 10000
 ```
 
-com:
+Essa restrição não faz parte da modelagem matemática completa, mas foi incluída como controle operacional simples para a versão reduzida do problema. Como ela é linear e envolve as variáveis de decisão, deve ser considerada e documentada matematicamente enquanto permanecer no código.
+
+### Baselines históricos de inadimplência
+
+Antes de montar a restrição financeira, o código calcula os baselines históricos usando apenas clientes com:
 
 ```text
-RISCO_FINANCEIRO_MAXIMO = 0.40
+flag_contrato = 1
 ```
 
-Na modelagem completa, esse valor deveria ser calculado a partir da base historica:
+A inadimplência física de referência é:
+
+```text
+InadFis_base = soma(over30mob3) / n_concedidos
+```
+
+A inadimplência financeira de referência é:
 
 ```text
 InadFin_base = soma(over30mob3 * limite_ofertado) / soma(limite_ofertado)
 ```
 
-Portanto, esta restricao esta implementada de forma simplificada.
+Se não houver contratos históricos na base de entrada, ou se a soma de `limite_ofertado` dos contratados for zero, o algoritmo interrompe a execução com erro explícito. Essa decisão evita rodar a otimização com um baseline artificial.
 
-### Restricao de nao negatividade
+### Restrição de inadimplência financeira
 
-O modelo tambem pressupoe:
+O código monta:
+
+```text
+soma (RHO_INADIMPLENCIA * PD_i - InadFin_base) * Li <= 0
+```
+
+com:
+
+```text
+RHO_INADIMPLENCIA = 0.25
+```
+
+Essa forma é equivalente a:
+
+```text
+soma (RHO_INADIMPLENCIA * PD_i * Li) <= InadFin_base * soma(Li)
+```
+
+O fator `rho` é necessário porque o baseline histórico é calculado em escala `over30mob3`, enquanto a carteira otimizada usa `pd_produto`.
+
+### Restrição de não negatividade
+
+O modelo também pressupõe:
 
 ```text
 L_i >= 0
 ```
 
-Essa restricao e linear e deve ser considerada pelo metodo Simplex. Na forma canonica `A x <= b`, ela pode ser tratada pela propria estrutura do Simplex, que assume variaveis nao negativas.
+Essa restrição é linear e é tratada pela própria estrutura do Simplex, que assume variáveis não negativas.
 
-### Restricoes deixadas fora do modelo linear desta entrega
+### Regras tratadas fora do LP contínuo
 
-Algumas regras da modelagem completa nao entram diretamente no LP simplificado atual:
+Algumas regras da modelagem completa não entram diretamente como linhas da matriz `A`, mas são tratadas depois da solução contínua:
 
-- `InadFis_resultado <= InadFis_base`: depende do conjunto de clientes aprovados depois do corte de R$200. Sem variavel binaria de aprovacao, nao e uma restricao linear direta em um LP puro. Por isso, fica como pos-processamento.
-- `limite_final` multiplo de R$50: envolve arredondamento com piso, portanto nao e restricao linear continua. Fica como pos-processamento.
-- corte de limite minimo de R$200: na modelagem foi definido como pos-processamento. Impor diretamente `L_i = 0` ou `L_i >= 200` exigiria uma variavel binaria de oferta.
-- reexecucao do modelo caso a inadimplencia fisica ultrapasse o baseline: e uma regra algoritmica externa ao LP, nao uma unica restricao linear.
+- `limite_final` múltiplo de R$50: envolve arredondamento com piso, portanto não é restrição linear contínua. Fica como pós-processamento.
+- corte de limite mínimo de R$200: na modelagem foi definido como pós-processamento. Impor diretamente `L_i = 0` ou `L_i >= 200` exigiria uma variável binária de oferta.
+- `InadFis_resultado <= InadFis_base`: depende do conjunto de clientes aprovados depois do corte de R$200. O código calcula essa métrica no pós-processamento e, se ela ultrapassar o baseline, reexecuta o modelo apertando gradualmente `InadFin_base`.
 
-### Pos-processamento previsto
+### Pós-processamento previsto
 
-A funcao `finalizar_resultados` ja preve:
+A função `finalizar_resultados` prevê:
 
-- arredondar o limite para baixo em multiplos de R$50;
+- arredondar o limite para baixo em múltiplos de R$50;
 - zerar limites abaixo de R$200;
-- zerar clientes inelegiveis;
+- zerar clientes inelegíveis;
 - calcular receita esperada;
 - calcular perda esperada;
 - calcular resultado esperado;
+- calcular a inadimplência física em escala `over30mob3`;
+- comparar `InadFis_resultado` com `InadFis_base`;
 - gerar status final do cliente.
 
-Essa etapa so e executada depois que a funcao `simplex` retornar uma solucao.
+Essa etapa só é executada depois que a função `simplex` retornar uma solução.
 
-## 7. Espaco reservado para o Simplex
+## 7. Implementação do Simplex
 
-As funcoes abaixo estao reservadas para a implementacao manual do metodo Simplex:
+As seis funções do método Simplex estão em `apps/algoritmo_simplex/algoritmo_simplex.py`:
 
-```text
-montar_tableau(A, b, c)
-encontrar_coluna_pivo(tableau)
-encontrar_linha_pivo(tableau, coluna_pivo)
-pivotear(tableau, linha_pivo, coluna_pivo)
-extrair_solucao(tableau, qtd_variaveis)
-simplex(A, b, c)
+| Função | Responsabilidade |
+|---|---|
+| `montar_tableau(A, b, c)` | Constrói tableau `(m+1) x (n+m+1)` no formato `[A \| I \| b]` + linha objetivo com `-c`. |
+| `encontrar_coluna_pivo(tableau)` | Regra de Dantzig: escolhe a coluna com coeficiente mais negativo na linha objetivo. Retorna `None` se a otimalidade foi alcançada. |
+| `encontrar_linha_pivo(tableau, col)` | Teste da razão mínima sobre linhas com pivô positivo. Retorna `None` se o LP for ilimitado. |
+| `pivotear(tableau, linha, col)` | Gauss-Jordan: divide a linha pivô pelo elemento pivô e zera a coluna pivô nas demais linhas. Retorna novo tableau sem mutar entrada. |
+| `extrair_solucao(tableau, qtd_vars)` | Identifica colunas básicas e atribui o RHS. Variáveis não básicas valem zero. |
+| `simplex(A, b, c, max_iteracoes=1000)` | Orquestra o loop. Retorna `(solucao, valor_otimo, iteracoes)`. Levanta `ValueError` se ilimitado e `RuntimeError` se não convergir. |
+
+Decisões de design:
+
+- Implementação funcional pura: `pivotear` retorna novo tableau em vez de mutar. Custo de cópia é irrelevante na escala do problema e o ganho em testabilidade compensa.
+- Comparações com `math.isclose(abs_tol=1e-9)` em `extrair_solucao` evitam falsos negativos na detecção de colunas básicas por erro de ponto flutuante.
+- `max_iteracoes=1000` serve como proteção contra ciclos em casos degenerados.
+
+Comando para executar o Simplex manual com o CSV de 10 clientes:
+
+```bash
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste.csv resultado_algoritmo_simplex_10_clientes.csv
 ```
 
-O comportamento esperado para essa etapa e:
+Para imprimir também as matrizes `A`, `b` e `c`, use:
 
-1. Montar o tableau inicial com variaveis de folga.
-2. Inserir a funcao objetivo com coeficientes negativos.
-3. Escolher a coluna pivo pelo coeficiente mais negativo da linha objetivo.
-4. Escolher a linha pivo pelo teste da razao minima.
-5. Normalizar a linha pivo.
-6. Zerar os demais valores da coluna pivo.
-7. Repetir ate nao existirem coeficientes negativos na linha objetivo.
-8. Extrair os valores de `L1`, `L2`, `L3`, `L4` e `L5`.
-9. Retornar a solucao, o valor otimo e o numero de iteracoes.
+```bash
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste.csv resultado_algoritmo_simplex_10_clientes.csv --detalhado
+```
 
-## 8. Solver de referencia para validacao
+A suíte de testes em `apps/algoritmo_simplex/test_funcao_objetivo.py` cobre 18 cenários da função objetivo. A suíte em `apps/algoritmo_simplex/test_simplex.py` cobre 27 cenários: tableau inicial, escolha de pivô, pivoteamento, extração de solução, LPs de referência 1D, 2D e 3D com ótimos analíticos conhecidos e validações das regras de inadimplência. Há ainda 2 testes em `apps/algoritmo_simplex/test_solver_referencia.py`, cobrindo a função objetivo da referência e o controle físico. A execução completa (`python -m unittest discover apps/algoritmo_simplex`) totaliza 47 testes verdes.
 
-Para validar a implementacao manual do Simplex, foi criado um segundo codigo:
+## 8. Solver de referência para validação
+
+Em paralelo à implementação manual, foi criado um segundo código que resolve o mesmo modelo usando uma biblioteca de otimização consolidada:
 
 ```text
 apps/algoritmo_simplex/solver_referencia.py
 ```
 
-Esse codigo reaproveita exatamente a mesma montagem do modelo feita em `algoritmo_simplex.py`, ou seja, usa os mesmos clientes selecionados, a mesma funcao objetivo, a mesma matriz `A`, o mesmo vetor `b` e o mesmo vetor `c`.
+Esse script reaproveita a mesma seleção de clientes, as mesmas restrições, os mesmos baselines históricos e o mesmo controle de inadimplência física com reexecução quando necessário. A função objetivo também usa o horizonte médio `T = 22`, de modo que o solver de referência serve como conferência do ótimo contínuo contra um solver de mercado.
 
-O caminho principal do solver de referencia usa:
+O caminho principal usa `scipy.optimize.linprog(method="highs")`. HiGHS é um solver de programação linear amplamente usado em mercado e pesquisa. Como fallback, caso SciPy não esteja instalado, o código tem uma enumeração de vértices com NumPy, viável para problemas pequenos como o de 10 variáveis.
 
-```text
-scipy.optimize.linprog(method="highs")
-```
-
-O HiGHS e um solver de programacao linear conhecido e usado em mercado e pesquisa. O script tambem possui um fallback por enumeracao de vertices com NumPy para resolver o caso pequeno de 5 variaveis caso o SciPy nao esteja instalado.
-
-Dependencias do solver de referencia:
+Dependências adicionais, além da stdlib do Python:
 
 ```bash
-python3 -m pip install -r apps/algoritmo_simplex/requirements.txt
+python -m pip install -r apps/algoritmo_simplex/requirements.txt
 ```
 
-Comando de execucao:
+Execução básica:
 
 ```bash
-python3 apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_referencia.csv
+python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste.csv -o resultado_solver_referencia.csv
 ```
 
-Quando o Simplex manual estiver implementado e gerar um CSV, a comparacao pode ser feita com:
+Comparação automática com o resultado do Simplex manual:
 
 ```bash
-python3 apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o resultado_solver_referencia.csv --manual-csv resultado_algoritmo_simplex.csv
+python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste.csv -o resultado_solver_referencia.csv --manual-csv resultado_algoritmo_simplex.csv
 ```
 
-A comparacao mostra, para cada cliente, o limite continuo do solver de referencia, o limite continuo do Simplex manual e a diferenca entre eles.
+A comparação imprime uma tabela compacta com limite contínuo, limite final, diferença entre solver e Simplex manual, igualdade de status e igualdade do controle físico. Diferenças próximas de zero e status iguais indicam que a implementação manual converge para o mesmo ótimo do HiGHS e preserva o mesmo pós-processamento.
 
-## 9. Saida da aplicacao
+Para diagnóstico completo, o solver também aceita:
 
-No estado atual, a saida e apresentada no console. A aplicacao imprime:
+```bash
+python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste.csv -o resultado_solver_referencia.csv --detalhado
+```
 
-- variaveis do modelo;
-- funcao objetivo;
-- clientes escolhidos;
-- PD de cada cliente;
-- `p_contrato` de cada cliente;
-- limite superior de cada cliente;
-- restricoes individuais;
-- restricao de volume;
-- restricao de risco financeiro;
-- matriz `A`;
-- vetor `b`;
-- vetor `c`;
-- mensagem informando que o Simplex esta pendente.
+## 9. Saída da aplicação
 
-Apos a implementacao do Simplex, o codigo tambem deve salvar um CSV com:
+A aplicação imprime no console uma visão resumida e tabular do modelo montado, incluindo:
+
+- quantidade de variáveis e restrições;
+- baselines físico e financeiro;
+- tabela de clientes com `PD`, `p_contrato`, limite superior, coeficiente da função objetivo e coeficiente da restrição de risco;
+- restrições globais de volume e risco financeiro;
+- resumo do resultado ótimo;
+- tabela de limites finais por cliente.
+
+Por padrão, as matrizes `A`, `b` e `c` ficam ocultas para evitar uma saída longa demais. Para imprimir o diagnóstico completo, use:
+
+```bash
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste.csv resultado_algoritmo_simplex.csv --detalhado
+```
+
+O solver de referência usa o mesmo formato resumido e também aceita `--detalhado`.
+
+Em paralelo, grava um CSV de saída com todas as colunas originais da entrada acrescidas de:
 
 ```text
 p_contrato
@@ -356,149 +413,188 @@ receita
 perda
 resultado
 status
+rho_inadimplencia
+inad_fis_resultado
+inad_fis_base
+inad_fin_base
+controle_inad_fisica
 ```
 
-alem das colunas originais da entrada.
+O caminho do CSV pode ser passado como segundo argumento na linha de comando. Default: `resultado_algoritmo_simplex.csv` no diretório corrente.
 
-## 10. O que ainda nao foi implementado
+## 10. Limitações documentadas
 
-As principais pendencias sao:
+A entrega assume duas simplificações principais em relação à modelagem completa:
 
-- implementacao completa do metodo Simplex;
-- calculo real do baseline de inadimplencia financeira com `over30mob3` e `limite_ofertado`;
-- controle de inadimplencia fisica no pos-processamento;
-- reexecucao do modelo caso a inadimplencia fisica ultrapasse o baseline;
-- teto maximo variavel por perfil de renda;
-- aplicacao do min-max de `score_propensao_contrato` usando a base inteira, e nao apenas os 5 clientes selecionados;
-- comparacao final com o CSV gerado pelo Simplex manual, assim que a implementacao manual estiver concluida.
+- Teto máximo `LIMITE_MAXIMO = 25000` fixo em vez de variável por perfil de renda.
+- Restrição operacional adicional de volume total agregado (`L1 + ... + L10 <= 10000`) introduzida pelo time, fora do escopo da modelagem matemática original.
 
-## 11. Testes executados
+Não há fallback fixo para inadimplência financeira ou física. O arquivo de entrada deve permitir o cálculo de `InadFis_base` e `InadFin_base`.
 
-Como a etapa do Simplex ainda esta pendente, os testes abaixo validam a leitura dos dados, a selecao dos clientes, a normalizacao da propensao, o calculo dos coeficientes e a montagem das restricoes.
+## 11. Execuções documentadas
 
-### Execucao 1 - amostra completa
+Foram executados três CSVs diferentes para evidenciar comportamento em cenários distintos de entrada. Em todos os casos, o solver de referência foi executado com `--manual-csv` e retornou:
+
+```text
+Resumo: maior diff continuo=0.000000 | maior diff final=0.00 | status divergentes=0 | controles divergentes=0
+```
+
+### Execução 1 - ótimo positivo com CSV principal
+
+Arquivo:
+
+```text
+apps/csv_teste.csv
+```
+
+Esse arquivo possui 10 contratos históricos (`flag_contrato = 1`), todos com `limite_ofertado = 1000`, e 3 registros com `over30mob3 = 1`. Portanto:
+
+```text
+InadFis_base = 3 / 10 = 0.30
+InadFin_base = (3 * 1000) / 10000 = 0.30
+```
 
 Comando:
 
 ```bash
-python3 apps/algoritmo_simplex/algoritmo_simplex.py apps/base_ref_M1_v2_amostra.csv
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste.csv resultado_algoritmo_simplex_10_clientes.csv
 ```
 
-Resultado resumido:
+Resultado:
 
 ```text
-Variaveis: L1, L2, L3, L4, L5
-
-Funcao objetivo:
-max Z = (-0.000000)*L1 + (-0.270875)*L2 + (-0.180262)*L3 + (-0.246835)*L4 + (-0.090329)*L5
-
-Clientes escolhidos:
-L1 token=0 | pd=0.343 | p_contrato=0.000 | limite_superior=6650.00
-L2 token=1 | pd=0.355 | p_contrato=1.000 | limite_superior=1550.00
-L3 token=3 | pd=0.253 | p_contrato=0.952 | limite_superior=1500.00
-L4 token=5 | pd=0.353 | p_contrato=0.917 | limite_superior=2500.00
-L5 token=6 | pd=0.266 | p_contrato=0.452 | limite_superior=2475.00
-
-Restricao de volume:
-L1 + L2 + L3 + L4 + L5 <= 10000
-
-Restricao de risco financeiro:
-(-0.057000)*L1 + (-0.045000)*L2 + (-0.147000)*L3 + (-0.047000)*L4 + (-0.134000)*L5 <= 0
-
-SIMPLEX PENDENTE
+Valor otimo continuo: 2521.45312500
+Iteracoes: 2
+Clientes aprovados: 2/10
+Volume final aprovado: 10000.00
+Inadimplencia fisica: 0.015000 <= 0.300000 (Aprovado)
 ```
 
-Interpretacao: a aplicacao leu a base, escolheu 5 clientes elegiveis e montou corretamente a funcao objetivo e as restricoes. Todos os coeficientes da funcao objetivo ficaram menores ou iguais a zero, indicando que, com os parametros atuais, a perda esperada supera a receita esperada para esses clientes.
+Limites finais aprovados:
 
-### Execucao 2 - recorte intermediario da base
+```text
+L1 | token=9001 | limite_final=9000.00 | resultado=2310.75 | status=Aprovado
+L3 | token=9003 | limite_final=1000.00 | resultado=210.70  | status=Aprovado
+```
+
+Validação com solver:
+
+```bash
+python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste.csv -o resultado_solver_otimo_positivo.csv --manual-csv resultado_algoritmo_simplex_10_clientes.csv --sem-fallback
+```
+
+### Execução 2 - baseline zero com solução nula
+
+Arquivo:
+
+```text
+apps/csv_teste_baseline_zero.csv
+```
+
+Esse arquivo mantém clientes com coeficientes positivos na função objetivo, mas todos os contratos históricos têm `over30mob3 = 0`. Portanto:
+
+```text
+InadFis_base = 0 / 10 = 0.00
+InadFin_base = 0 / 10000 = 0.00
+```
 
 Comando:
 
 ```bash
-python3 apps/algoritmo_simplex/algoritmo_simplex.py <(awk 'NR==1 || (NR>=70 && NR<=90)' apps/base_ref_M1_v2_amostra.csv)
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste_baseline_zero.csv resultado_algoritmo_simplex_baseline_zero.csv
 ```
 
-Resultado resumido:
+Resultado:
 
 ```text
-Funcao objetivo:
-max Z = (-0.062407)*L1 + (-0.010248)*L2 + (-0.007356)*L3 + (-0.000000)*L4 + (-0.216475)*L5
-
-Clientes escolhidos:
-L1 token=68 | pd=0.449 | p_contrato=0.180 | limite_superior=500.00
-L2 token=69 | pd=0.219 | p_contrato=0.063 | limite_superior=8175.00
-L3 token=70 | pd=0.180 | p_contrato=0.056 | limite_superior=11850.00
-L4 token=71 | pd=0.144 | p_contrato=0.000 | limite_superior=12375.00
-L5 token=73 | pd=0.287 | p_contrato=1.000 | limite_superior=5250.00
-
-Restricao de risco financeiro:
-(0.049000)*L1 + (-0.181000)*L2 + (-0.220000)*L3 + (-0.256000)*L4 + (-0.113000)*L5 <= 0
-
-SIMPLEX PENDENTE
-```
-
-Interpretacao: com outro conjunto de entrada, os clientes selecionados, os limites superiores e os coeficientes mudaram. A restricao de risco financeiro passou a ter um coeficiente positivo para `L1`, pois esse cliente tem `PD` maior que `0.40`.
-
-### Execucao 3 - clientes de maior risco
-
-Comando:
-
-```bash
-python3 apps/algoritmo_simplex/algoritmo_simplex.py <(awk -F, 'NR==1 || ($3+0 > 0.5 && $8+0 == 0 && $7+0 > 0)' apps/base_ref_M1_v2_amostra.csv)
-```
-
-Resultado resumido:
-
-```text
-Funcao objetivo:
-max Z = (-0.548475)*L1 + (-0.000000)*L2 + (-0.269611)*L3 + (-0.092038)*L4 + (-0.255418)*L5
-
-Clientes escolhidos:
-L1 token=9  | pd=0.702 | p_contrato=1.000 | limite_superior=150.00
-L2 token=10 | pd=0.738 | p_contrato=0.000 | limite_superior=75.00
-L3 token=16 | pd=0.694 | p_contrato=0.497 | limite_superior=75.00
-L4 token=21 | pd=0.650 | p_contrato=0.182 | limite_superior=300.00
-L5 token=25 | pd=0.586 | p_contrato=0.561 | limite_superior=300.00
-
-Restricao de risco financeiro:
-(0.302000)*L1 + (0.338000)*L2 + (0.294000)*L3 + (0.250000)*L4 + (0.186000)*L5 <= 0
-
-SIMPLEX PENDENTE
-```
-
-Interpretacao: nesse recorte, todos os clientes selecionados possuem `PD` superior a `0.40`. Por isso, todos os coeficientes da restricao de risco financeiro ficaram positivos. Como o lado direito da restricao e zero, a tendencia do modelo e limitar fortemente ou zerar os limites desses clientes quando o Simplex for implementado.
-
-### Execucao 4 - solver de referencia
-
-Comando:
-
-```bash
-python3 apps/algoritmo_simplex/solver_referencia.py apps/base_ref_M1_v2_amostra.csv -o /tmp/resultado_solver_referencia.csv
-```
-
-Resultado resumido:
-
-```text
-RESULTADO SOLVER DE REFERENCIA
-Solver: SciPy linprog HiGHS
 Valor otimo continuo: 0.00000000
-L1 token=0 | limite_continuo=0.000000
-L2 token=1 | limite_continuo=0.000000
-L3 token=3 | limite_continuo=0.000000
-L4 token=5 | limite_continuo=0.000000
-L5 token=6 | limite_continuo=0.000000
+Iteracoes: 1
+Clientes aprovados: 0/10
+Volume final aprovado: 0.00
+Inadimplencia fisica: 0.000000 <= 0.000000 (Aprovado)
 ```
 
-Interpretacao: para a amostra testada, todos os coeficientes relevantes da funcao objetivo sao menores ou iguais a zero. Assim, a melhor solucao continua encontrada pelo solver de referencia e conceder limite zero, com valor otimo igual a zero.
+Interpretação: como `InadFin_base = 0`, a restrição financeira fica com coeficientes positivos para todos os clientes (`rho * PD_i - 0`). Qualquer limite positivo violaria `soma(Coef. risco_i * Li) <= 0`; por isso, a solução ótima viável é a origem.
 
-## 12. Resultado obtido ate o momento
+Validação com solver:
 
-A aplicacao ainda nao entrega a solucao otima, porque o metodo Simplex nao foi implementado. Mesmo assim, ela ja apresenta uma etapa essencial da solucao: a transformacao dos dados reais da base em um problema linear no formato:
+```bash
+python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste_baseline_zero.csv -o resultado_solver_baseline_zero.csv --manual-csv resultado_algoritmo_simplex_baseline_zero.csv --sem-fallback
+```
+
+### Execução 3 - perfil alternativo com outro conjunto aprovado
+
+Arquivo:
 
 ```text
-max c^T x
-sujeito a A x <= b
-x >= 0
+apps/csv_teste_perfil_alternativo.csv
 ```
 
-Assim, o estado atual da entrega pode ser classificado como "No caminho": a largada foi dada, a entrada e a montagem do modelo funcionam, mas falta concluir o algoritmo Simplex para chegar a uma solucao final.
+Esse arquivo altera `pd_produto`, `score_propensao_contrato`, limites superiores e histórico de `over30mob3`. Ele possui 4 registros inadimplentes entre 10 contratos:
+
+```text
+InadFis_base = 4 / 10 = 0.40
+InadFin_base = (4 * 1000) / 10000 = 0.40
+```
+
+Comando:
+
+```bash
+python apps/algoritmo_simplex/algoritmo_simplex.py apps/csv_teste_perfil_alternativo.csv resultado_algoritmo_simplex_perfil_alternativo.csv
+```
+
+Resultado:
+
+```text
+Valor otimo continuo: 1823.01562500
+Iteracoes: 4
+Clientes aprovados: 4/10
+Volume final aprovado: 10000.00
+Inadimplencia fisica: 0.020625 <= 0.400000 (Aprovado)
+```
+
+Limites finais aprovados:
+
+```text
+L2 | token=9102 | limite_final=3000.00 | resultado=577.69 | status=Aprovado
+L3 | token=9103 | limite_final=2100.00 | resultado=252.79 | status=Aprovado
+L4 | token=9104 | limite_final=3900.00 | resultado=876.52 | status=Aprovado
+L5 | token=9105 | limite_final=1000.00 | resultado=116.02 | status=Aprovado
+```
+
+Interpretação: a mudança nos valores de `PD`, propensão e limite superior altera a ordenação de atratividade econômica. Como os tetos individuais dos clientes mais atrativos foram reduzidos, o modelo distribui o volume disponível entre quatro clientes (`9102`, `9103`, `9104` e `9105`) e gera ótimo diferente (`1823.015625`).
+
+Validação com solver:
+
+```bash
+python apps/algoritmo_simplex/solver_referencia.py apps/csv_teste_perfil_alternativo.csv -o resultado_solver_perfil_alternativo.csv --manual-csv resultado_algoritmo_simplex_perfil_alternativo.csv --sem-fallback
+```
+
+### Verificação do algoritmo
+
+Para verificar que o Simplex executa corretamente o loop de iterações, a suíte de testes inclui LPs sintéticos com ótimos analiticamente conhecidos:
+
+- `max 3x + 5y` s.a. `x + y <= 10`, `2x + 3y <= 15`, `x, y >= 0` → ótimo em `(0, 5)`, `Z = 25`;
+- `max 2x + 3y + z` s.a. `x + y + z <= 4`, `2x + y <= 5`, `y + 2z <= 6` → ótimo em `(0, 4, 0)`, `Z = 12`;
+- LP ilimitado: `max x` s.a. `-x <= 5` → levanta `ValueError`.
+
+Esses casos provam que `montar_tableau`, `encontrar_coluna_pivo`, `encontrar_linha_pivo`, `pivotear` e `extrair_solucao` operam corretamente.
+
+## 12. Resultado
+
+O algoritmo Simplex foi implementado sem bibliotecas de otimização. A função objetivo atual incorpora `T = 22` meses, acumulando a receita de interchange no mesmo horizonte da PD ever-default. A restrição financeira usa baselines históricos da base e conversão `rho * PD_i`, sem fallback fixo.
+
+A entrega contempla:
+
+- montagem do problema linear no formato `max c^T x` sujeito a `A x <= b`, `x >= 0`;
+- seleção estratificada de 10 clientes com perfis diferentes;
+- normalização do `p_contrato` com escopo global;
+- função objetivo com horizonte médio `T = 22`;
+- cálculo de baselines históricos de inadimplência física e financeira em escala `over30mob3`;
+- restrição financeira com conversão `rho * PD_i`;
+- controle de inadimplência física em pós-processamento, com reexecução quando necessário;
+- implementação manual do Simplex;
+- solver de referência com SciPy HiGHS para validação;
+- pós-processamento com arredondamento para múltiplo de R$50, descarte de limites abaixo de R$200, cálculo de receita esperada, perda esperada e resultado líquido;
+- 47 testes unittest cobrindo função objetivo, etapas do Simplex, regras de inadimplência e solver de referência;
+- gravação do resultado em CSV pronto para consumo por outras etapas da pipeline.
