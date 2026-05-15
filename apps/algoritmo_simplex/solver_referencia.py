@@ -19,9 +19,11 @@ from algoritmo_simplex import (
     escolher_clientes,
     finalizar_resultados,
     imprimir_modelo,
+    imprimir_tabela,
     ler_clientes,
     montar_modelo,
     salvar_resultados,
+    resumir_status_console,
 )
 
 
@@ -227,48 +229,119 @@ def comparar_com_manual(resultados, caminho_manual):
     print("\nCOMPARACAO COM SIMPLEX MANUAL")
     print("-" * 60)
 
+    linhas = []
+    maior_diff_continuo = 0.0
+    maior_diff_final = 0.0
+    divergencias_status = 0
+    divergencias_controle = 0
+
     for item in resultados:
         cliente = item["cliente"]
         token = str(cliente["token"])
         manual = limites_manual.get(token)
 
         if manual is None:
-            print(f"token={token} | sem resultado manual para comparar")
+            linhas.append([token, "-", "-", "-", "-", "-", "sem manual", "-"])
             continue
 
         diff_continuo = item["limite_continuo"] - manual["limite_continuo"]
         diff_final = item["limite_final"] - manual["limite_final"]
-        diff_inad_fis = item["inad_fis_resultado"] - manual["inad_fis_resultado"]
-        diff_inad_fin_base = item["inad_fin_base"] - manual["inad_fin_base"]
 
-        print(
-            f"token={token} | "
-            f"continuo_ref={item['limite_continuo']:.6f} | "
-            f"continuo_manual={manual['limite_continuo']:.6f} | "
-            f"diff={diff_continuo:.6f} | "
-            f"final_ref={item['limite_final']:.2f} | "
-            f"final_manual={manual['limite_final']:.2f} | "
-            f"diff_final={diff_final:.2f} | "
-            f"status_ref={item['status']} | "
-            f"status_manual={manual['status']} | "
-            f"controle_ref={item['controle_inad_fisica']} | "
-            f"controle_manual={manual['controle_inad_fisica']} | "
-            f"diff_inad_fis={diff_inad_fis:.6f} | "
-            f"diff_inad_fin_base={diff_inad_fin_base:.6f}"
+        status_ok = item["status"] == manual["status"]
+        controle_ok = (
+            item["controle_inad_fisica"] == manual["controle_inad_fisica"]
         )
 
+        maior_diff_continuo = max(maior_diff_continuo, abs(diff_continuo))
+        maior_diff_final = max(maior_diff_final, abs(diff_final))
+        divergencias_status += 0 if status_ok else 1
+        divergencias_controle += 0 if controle_ok else 1
 
-def imprimir_resultado_referencia(clientes, solucao, valor_otimo, nome_solver):
+        linhas.append(
+            [
+                token,
+                f"{item['limite_continuo']:.2f}",
+                f"{manual['limite_continuo']:.2f}",
+                f"{diff_continuo:.6f}",
+                f"{item['limite_final']:.2f}",
+                f"{manual['limite_final']:.2f}",
+                "OK" if status_ok else "DIF",
+                "OK" if controle_ok else "DIF",
+            ]
+        )
+
+    imprimir_tabela(
+        [
+            "Token",
+            "Ref cont.",
+            "Manual cont.",
+            "Diff cont.",
+            "Ref final",
+            "Manual final",
+            "Status",
+            "Controle",
+        ],
+        linhas,
+    )
+
+    print(
+        f"Resumo: maior diff continuo={maior_diff_continuo:.6f} | "
+        f"maior diff final={maior_diff_final:.2f} | "
+        f"status divergentes={divergencias_status} | "
+        f"controles divergentes={divergencias_controle}"
+    )
+
+
+def imprimir_resultado_referencia(
+    resultados,
+    valor_otimo,
+    nome_solver,
+    tentativas_controle,
+    baselines,
+    saida,
+):
     print("\nRESULTADO SOLVER DE REFERENCIA")
     print("-" * 60)
-    print("Solver:", nome_solver)
-    print(f"Valor otimo continuo: {valor_otimo:.8f}")
+    aprovados = [
+        item
+        for item in resultados
+        if item["limite_final"] > 0
+    ]
+    volume_final = sum(item["limite_final"] for item in resultados)
+    inad_fis = resultados[0]["inad_fis_resultado"] if resultados else 0.0
+    controle = resultados[0]["controle_inad_fisica"] if resultados else "Aprovado"
 
-    for indice, (cliente, limite) in enumerate(zip(clientes, solucao), 1):
-        print(
-            f"L{indice} | token={cliente['token']} | "
-            f"limite_continuo={limite:.6f}"
+    print(f"Solver: {nome_solver}")
+    print(f"Valor otimo continuo: {valor_otimo:.8f}")
+    print(f"Tentativas controle fisico: {tentativas_controle}")
+    print(f"Clientes aprovados: {len(aprovados)}/{len(resultados)}")
+    print(f"Volume final aprovado: {volume_final:.2f}")
+    print(
+        f"Inadimplencia fisica: {inad_fis:.6f} <= "
+        f"{baselines['inad_fis_base']:.6f} ({controle})"
+    )
+    print(f"Arquivo salvo em: {saida}")
+
+    linhas = []
+    for indice, item in enumerate(resultados, 1):
+        cliente = item["cliente"]
+        linhas.append(
+            [
+                f"L{indice}",
+                cliente["token"],
+                f"{item['limite_continuo']:.2f}",
+                f"{item['limite_final']:.2f}",
+                f"{item['resultado']:.2f}",
+                resumir_status_console(item["status"]),
+            ]
         )
+
+    print("\nLimites finais:")
+    imprimir_tabela(
+        ["Var", "Token", "Continuo", "Final", "Resultado", "Status"],
+        linhas,
+        alinhamentos=["<", ">", ">", ">", ">", "<"],
+    )
 
 
 def resolver_referencia_com_controle_inadimplencia_fisica(
@@ -327,7 +400,13 @@ def resolver_referencia_com_controle_inadimplencia_fisica(
         inad_fin_atual = max(0.0, inad_fin_atual - passo)
 
 
-def processar(entrada, saida, manual_csv=None, permitir_fallback=True):
+def processar(
+    entrada,
+    saida,
+    manual_csv=None,
+    permitir_fallback=True,
+    detalhado=False,
+):
     entrada = achar_arquivo(entrada)
 
     clientes_base = ler_clientes(entrada)
@@ -353,18 +432,23 @@ def processar(entrada, saida, manual_csv=None, permitir_fallback=True):
         permitir_fallback=permitir_fallback,
     )
 
-    imprimir_modelo(clientes, A, b, c, baselines=baselines_modelo)
-    salvar_resultados(resultados, saida)
-
-    imprimir_resultado_referencia(clientes, solucao, valor_otimo, nome_solver)
-    print("Tentativas controle fisico:", tentativas_controle)
-    print(
-        "Inadimplencia fisica:",
-        resultados[0]["inad_fis_resultado"] if resultados else 0.0,
-        "<=",
-        baselines_modelo["inad_fis_base"],
+    imprimir_modelo(
+        clientes,
+        A,
+        b,
+        c,
+        baselines=baselines_modelo,
+        detalhado=detalhado,
     )
-    print("Arquivo salvo em:", saida)
+    salvar_resultados(resultados, saida)
+    imprimir_resultado_referencia(
+        resultados,
+        valor_otimo,
+        nome_solver,
+        tentativas_controle,
+        baselines_modelo,
+        saida,
+    )
 
     if manual_csv:
         comparar_com_manual(resultados, manual_csv)
@@ -399,6 +483,11 @@ def main():
         action="store_true",
         help="Falha se SciPy/HiGHS nao estiver instalado.",
     )
+    parser.add_argument(
+        "--detalhado",
+        action="store_true",
+        help="Imprime matriz A, vetor b e vetor c.",
+    )
     args = parser.parse_args()
 
     processar(
@@ -406,6 +495,7 @@ def main():
         args.saida,
         manual_csv=args.manual_csv,
         permitir_fallback=not args.sem_fallback,
+        detalhado=args.detalhado,
     )
 
 
