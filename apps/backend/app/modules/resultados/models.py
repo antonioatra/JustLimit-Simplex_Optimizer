@@ -1,0 +1,1 @@
+"""Results ORM models scaffold."""

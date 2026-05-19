@@ -1,0 +1,1 @@
+"""Results schemas scaffold."""

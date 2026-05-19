@@ -1,0 +1,1 @@
+"""Optimization objective scaffold."""

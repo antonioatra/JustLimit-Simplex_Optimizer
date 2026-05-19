@@ -1,0 +1,1 @@
+"""Optimization repository scaffold."""
