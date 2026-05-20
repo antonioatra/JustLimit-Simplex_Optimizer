@@ -1,0 +1,602 @@
+# Back-end e Otimizador
+
+## 1. Objetivo do artefato
+
+A entrega tem quatro objetivos técnicos:
+
+- estruturar a aplicação dentro da pasta `apps`;
+- preparar o back-end FastAPI para atender os fluxos esperados pelo front-end;
+- disponibilizar um otimizador testável, implementado com algoritmo clássico exato, sem uso de solver pronto;
+- definir uma integração assíncrona entre API e otimizador para que execuções pesadas não bloqueiem o restante da aplicação.
+
+O projeto está organizado em três frentes principais:
+
+| Frente | Pasta | Papel na entrega |
+|---|---|---|
+| Back-end | `apps/backend` | API FastAPI, configuração, banco, Celery, workers e contratos dos módulos de domínio. |
+| Otimizador | `apps/algoritmo_simplex` | Implementação manual do Simplex, montagem do modelo, pós-processamento, CSV de entrada/saída e testes. |
+| Front-end consumidor | `apps/frontend` | Interface React que demanda upload, simulação, comparação e histórico de resultados. |
+
+## 2. Visão geral da solução
+
+A aplicação apoia o time de políticas de crédito na definição de limites pré-aprovados de cartão. O modelo recebe uma base de clientes com variáveis de risco, capacidade de pagamento e propensão de contratação, monta um problema de programação linear e calcula limites recomendados que maximizam o retorno esperado da carteira sob restrições de risco e capacidade.
+
+O back-end atua como camada de orquestração: recebe dados e parâmetros, registra cenários, dispara execuções de otimização e disponibiliza resultados para consulta. O otimizador atua como motor matemático: transforma os dados em uma formulação linear, resolve o problema pelo método Simplex e aplica regras operacionais de pós-processamento.
+
+**Sobre o diagrama:** A Figura 1 é um diagrama de arquitetura geral. Esse tipo de diagrama apresenta os principais blocos de uma solução e mostra como eles se relacionam sem entrar no detalhe interno de cada módulo. Neste projeto, ele ajuda a entender que o back-end não atua apenas como API HTTP: ele também coordena armazenamento, fila de mensagens, workers e motor de otimização. Como referência conceitual, o [C4 Model](https://c4model.com/) propõe representar arquiteturas em níveis de abstração, começando pela visão geral do sistema e aprofundando gradualmente em containers e componentes.
+
+<div align="center">
+  <p><sub>Figura 1 - Visão arquitetural geral da aplicação</sub></p>
+  <img src="../assets/diagramas/arquitetura.png" alt="Arquitetura geral do back-end e otimizador" width="720">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+**Explicação do diagrama:** A figura mostra que o front-end concentra a interação com o usuário, enquanto o back-end recebe as solicitações e coordena os demais componentes. A API se conecta ao banco e ao storage para registrar datasets, cenários, execuções e resultados, mas delega tarefas demoradas para a fila de mensagens. Os workers consomem essas tarefas e acionam o motor de otimização, evitando que a requisição HTTP fique aberta durante o processamento. Dessa forma, a aplicação continua disponível para consultas de status, histórico e outras operações mesmo enquanto uma otimização está em execução.
+
+## 3. Estrutura de pastas
+
+A estrutura criada sob `apps` concentra as partes executáveis da solução.
+
+```text
+apps/
+├── algoritmo_simplex/
+│   ├── algoritmo_simplex.py
+│   ├── funcao_objetivo.py
+│   ├── solver_referencia.py
+│   ├── test_funcao_objetivo.py
+│   ├── test_simplex.py
+│   ├── test_solver_referencia.py
+│   ├── requirements.txt
+│   └── analise_modelo/
+│       ├── analise_sensibilidade.py
+│       ├── analise_sensibilidade_numeros.md
+│       └── csv_teste.csv
+│
+├── backend/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── core/
+│   │   │   ├── broker.py
+│   │   │   ├── celery_app.py
+│   │   │   ├── config.py
+│   │   │   ├── database.py
+│   │   │   ├── events.py
+│   │   │   ├── exceptions.py
+│   │   │   ├── observability.py
+│   │   │   └── security.py
+│   │   ├── modules/
+│   │   │   ├── simulacao/
+│   │   │   ├── otimizador/
+│   │   │   └── resultados/
+│   │   ├── shared/
+│   │   │   ├── csv_parser.py
+│   │   │   ├── enums.py
+│   │   │   ├── money.py
+│   │   │   └── pagination.py
+│   │   └── workers/
+│   │       ├── optimization_worker.py
+│   │       ├── results_worker.py
+│   │       └── export_worker.py
+│   ├── docs/
+│   │   ├── estrutura_backend.md
+│   │   ├── modulo_simulacao.md
+│   │   ├── modulo_otimizador.md
+│   │   └── modulo_resultados.md
+│   ├── tests/
+│   │   └── smoke_flow.py
+│   ├── pyproject.toml
+│   ├── uv.lock
+│   └── README.md
+│
+└── frontend/
+    ├── src/
+    ├── package.json
+    └── vite.config.ts
+```
+
+O back-end e o otimizador foram mantidos separados porque possuem ciclos de execução diferentes. A API precisa responder rapidamente ao usuário, enquanto o otimizador pode executar em segundo plano sobre bases maiores.
+
+**Sobre os diagramas:** As Figuras 2 e 3 são diagramas de containers. Nesse tipo de representação, um container é uma unidade executável ou implantável da arquitetura, como uma aplicação web, API, banco de dados, fila ou serviço de processamento. A referência usada é o nível de containers do [C4 Model](https://c4model.com/), que ajuda a separar responsabilidades entre aplicações e serviços antes de entrar no detalhe dos componentes internos.
+
+<div align="center">
+  <p><sub>Figura 2 - Containers principais da solução</sub></p>
+  <img src="../assets/diagramas/container1.png" alt="Containers principais da aplicação" width="720">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+<div align="center">
+  <p><sub>Figura 3 - Containers com comunicação entre API, workers e otimizador</sub></p>
+  <img src="../assets/diagramas/container2.png" alt="Containers e comunicação entre componentes" width="720">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+**Explicação dos diagramas:** A Figura 2 mostra os containers principais e suas responsabilidades: o front-end apresenta os fluxos de uso, o back-end recebe e organiza as solicitações, o otimizador concentra a lógica matemática, e os containers de infraestrutura sustentam banco, storage e mensageria. A Figura 3 complementa essa visão mostrando a comunicação entre esses blocos, principalmente o caminho assíncrono entre API, fila, workers e otimizador. Quando o usuário solicita uma otimização, a API registra a execução e publica uma tarefa, sem precisar resolver o problema imediatamente dentro da mesma chamada. O worker consome essa tarefa, executa o otimizador e devolve os resultados para persistência e consulta posterior.
+
+## 4. Back-end implementado
+
+O back-end foi iniciado em FastAPI e organizado para uma arquitetura modular. A aplicação principal está em `apps/backend/app/main.py` e expõe atualmente o endpoint de saúde `GET /health`, usado para validar se a API inicializa corretamente.
+
+Componentes já criados:
+
+| Componente | Arquivo ou pasta | Responsabilidade |
+|---|---|---|
+| Aplicação FastAPI | `app/main.py` | Inicializa a API, configura CORS e registra o endpoint de saúde. |
+| Configuração | `app/core/config.py` | Centraliza variáveis de ambiente, storage, banco, CORS e Celery. |
+| Banco de dados | `app/core/database.py` | Cria engine SQLAlchemy, sessão e `Base` declarativa. |
+| Celery | `app/core/celery_app.py` | Configura filas, broker, backend de resultado e registro de tasks. |
+| Broker/eventos | `app/core/broker.py` e `app/core/events.py` | Base para publicação e padronização de eventos. |
+| Observabilidade | `app/core/observability.py` | Configuração inicial de logs. |
+| Segurança | `app/core/security.py` | Ponto de extensão para autenticação/autorização. |
+| Workers | `app/workers/*.py` | Tasks Celery de otimização, materialização de resultados e exportação. |
+| Módulos de domínio | `app/modules/*` | Estrutura para simulação, otimizador e resultados. |
+| Utilitários | `app/shared/*` | Funções comuns de CSV, dinheiro, paginação e enums. |
+
+Os módulos `simulacao`, `otimizador` e `resultados` já existem na estrutura do projeto e possuem arquivos separados por responsabilidade (`router`, `schemas`, `service`, `repository`, `models`, etc.). Nesta primeira entrega, eles estão preparados como scaffold para receber as regras de domínio. A documentação técnica em `apps/backend/docs` especifica os contratos e trechos de implementação esperados para cada módulo.
+
+**Sobre os diagramas:** As Figuras 4 e 5 são diagramas de componentes. Esse tipo de diagrama aprofunda um container específico e mostra como suas partes internas se organizam, como rotas, serviços, repositórios, modelos, workers e utilitários. A referência conceitual é o nível de componentes do [C4 Model](https://c4model.com/), usado para mostrar a estrutura interna de uma aplicação sem chegar ao nível de classes ou funções específicas.
+
+<div align="center">
+  <p><sub>Figura 4 - Componentes do back-end por módulo</sub></p>
+  <img src="../assets/diagramas/componentes1.png" alt="Componentes do back-end por módulo" width="720">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+<div align="center">
+  <p><sub>Figura 5 - Detalhamento dos componentes internos</sub></p>
+  <img src="../assets/diagramas/componente2.png" alt="Detalhamento dos componentes internos" width="720">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+**Explicação dos diagramas:** A Figura 4 mostra a divisão do back-end em módulos de domínio: simulação, otimizador e resultados. O módulo de simulação concentra recebimento de CSV, validação e criação de cenários; o módulo de otimizador controla execuções, status e integração com o motor matemático; e o módulo de resultados disponibiliza consultas, métricas, histórico e exportações. A Figura 5 detalha como cada módulo deve ser implementado internamente, separando entrada HTTP, regras de aplicação e persistência. Essa organização reduz acoplamento e evita que regras de negócio fiquem concentradas diretamente nos routers.
+
+## 5. Operações necessárias para o front-end
+
+O front-end possui três fluxos principais: simulador, comparação e histórico. Para atender esses fluxos, o back-end foi desenhado com as operações abaixo. O endpoint ativo nesta primeira base executável é o `GET /health`; as demais operações estão especificadas como contrato dos módulos de domínio e devem ser conectadas aos routers nas próximas iterações.
+
+### 5.1 Operação ativa
+
+| Método | Rota | Status | Uso |
+|---|---|---|---|
+| `GET` | `/health` | Implementado e testado | Verifica se a API está online e se a aplicação FastAPI inicializa. |
+
+Resposta esperada:
+
+```json
+{
+  "status": "ok"
+}
+```
+
+### 5.2 Contrato de simulação
+
+| Método | Rota | Módulo | Uso pelo front-end |
+|---|---|---|---|
+| `POST` | `/simulacoes/datasets/upload` | `simulacao` | Receber CSV de clientes. |
+| `GET` | `/simulacoes/datasets/{dataset_id}/preview` | `simulacao` | Exibir amostra dos dados importados. |
+| `GET` | `/simulacoes/datasets/{dataset_id}/validation` | `simulacao` | Consultar erros e avisos da validação. |
+| `POST` | `/simulacoes/cenarios` | `simulacao` | Criar cenário com LGD, taxa de uso, limites e tolerâncias. |
+| `GET` | `/simulacoes/cenarios/{scenario_id}` | `simulacao` | Recuperar parâmetros de um cenário salvo. |
+| `GET` | `/simulacoes/{run_id}/summary` | `simulacao` | Consultar resumo consolidado da execução. |
+
+### 5.3 Contrato de otimização
+
+| Método | Rota | Módulo | Uso pelo front-end |
+|---|---|---|---|
+| `POST` | `/otimizacoes` | `otimizador` | Criar uma execução assíncrona de otimização a partir de um cenário. |
+| `GET` | `/otimizacoes/{run_id}` | `otimizador` | Consultar metadados da execução. |
+| `GET` | `/otimizacoes/{run_id}/status` | `otimizador` | Atualizar tela de progresso sem bloquear a interface. |
+| `POST` | `/otimizacoes/{run_id}/retry` | `otimizador` | Reexecutar uma otimização que falhou. |
+
+### 5.4 Contrato de resultados
+
+| Método | Rota | Módulo | Uso pelo front-end |
+|---|---|---|---|
+| `GET` | `/resultados/{run_id}/clientes` | `resultados` | Listar resultados individuais com filtros e paginação. |
+| `GET` | `/resultados/{run_id}/clientes/{token}` | `resultados` | Consultar detalhe auditável de um cliente. |
+| `GET` | `/resultados/{run_id}/comparison` | `resultados` | Comparar estratégia atual e estratégia otimizada. |
+| `GET` | `/resultados/{run_id}/distributions` | `resultados` | Retornar distribuições por risco, renda, safra ou decisão. |
+| `POST` | `/resultados/{run_id}/exports` | `resultados` | Solicitar exportação CSV/Excel. |
+| `GET` | `/resultados/{run_id}/exports/{export_id}` | `resultados` | Consultar status da exportação. |
+| `GET` | `/resultados/historico` | `resultados` | Listar execuções anteriores. |
+
+**Sobre os diagramas:** As Figuras 6, 7 e 8 são diagramas de fluxo. Esse tipo de diagrama representa uma sequência de etapas, decisões ou operações dentro de um processo, facilitando a leitura do caminho percorrido pelo usuário e pelo sistema.
+
+<div align="center">
+  <p><sub>Figura 6 - Fluxo de uso esperado pelo sistema</sub></p>
+  <img src="../assets/diagramas/fluxo_sistema1.png" alt="Fluxo de uso esperado pelo sistema" width="680">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+<div align="center">
+  <p><sub>Figura 7 - Fluxo de execução de simulação e otimização</sub></p>
+  <img src="../assets/diagramas/fluxo_sistema2.png" alt="Fluxo de execução de simulação e otimização" width="620">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+<div align="center">
+  <p><sub>Figura 8 - Fluxo de consulta e análise de resultados</sub></p>
+  <img src="../assets/diagramas/fluxo_sistema3.png" alt="Fluxo de consulta e análise de resultados" width="680">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+**Explicação dos diagramas:** A Figura 6 apresenta o fluxo geral do usuário, começando pelo envio da base de clientes e passando pela configuração do cenário, solicitação da otimização e análise dos resultados. A Figura 7 aprofunda o momento de execução, mostrando que o dataset precisa ser validado, associado a parâmetros e transformado em uma run antes de chegar ao otimizador. A Figura 8 representa a etapa posterior à execução, quando os resultados já estão disponíveis para análise individual, comparação de estratégias, consulta de métricas e exportação. Em conjunto, esses diagramas demonstram que o front-end depende de operações de upload, validação, criação de cenário, execução assíncrona e consulta de resultados para funcionar de ponta a ponta.
+
+## 6. Integração assíncrona
+
+A execução do otimizador pode ser mais custosa que uma requisição HTTP comum. Por isso, a arquitetura adotada separa a criação da execução da execução matemática em si.
+
+O fluxo esperado é:
+
+1. O front-end solicita uma otimização.
+2. O back-end valida o cenário e cria uma `optimization_run`.
+3. O back-end publica um evento ou task em fila.
+4. Um worker consome o evento.
+5. O worker executa o otimizador.
+6. Os resultados são persistidos.
+7. O front-end acompanha a execução por consulta de status.
+
+No código atual, essa decisão está materializada no scaffold Celery:
+
+- `app/core/celery_app.py` cria a aplicação Celery;
+- a fila `optimization` fica reservada para execuções do otimizador;
+- a fila `results` fica reservada para materialização de métricas;
+- a fila `exports` fica reservada para exportações;
+- `tests/smoke_flow.py` valida que a API e o registro de tasks inicializam corretamente.
+
+**Sobre os diagramas:** As Figuras 9 e 10 representam a arquitetura orientada a eventos e o processamento assíncrono por workers. Em arquiteturas desse tipo, partes do sistema se comunicam por eventos, reduzindo acoplamento entre quem solicita uma ação e quem executa o processamento. Como referência, a AWS descreve arquitetura orientada a eventos como um estilo em que sistemas trabalham em conjunto emitindo e respondendo a eventos: [AWS EventBridge Events Reference](https://docs.aws.amazon.com/eventbridge/latest/ref/welcome.html).
+
+<div align="center">
+  <p><sub>Figura 9 - Eventos da arquitetura assíncrona</sub></p>
+  <img src="../assets/diagramas/event1.png" alt="Eventos da arquitetura assíncrona" width="720">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+<div align="center">
+  <p><sub>Figura 10 - Processamento assíncrono por workers</sub></p>
+  <img src="../assets/diagramas/event2.png" alt="Processamento assíncrono por workers" width="720">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+**Explicação dos diagramas:** A Figura 9 mostra os eventos principais do ciclo assíncrono, como solicitação de simulação, início do processamento, conclusão, falha e exportação. Esses eventos permitem atualizar o status da execução e informar o front-end sem manter uma requisição longa aberta. A Figura 10 detalha como as filas separam responsabilidades: otimização, materialização de resultados e exportação podem ser processadas por workers distintos. Essa separação torna a aplicação mais resiliente, porque uma tarefa lenta de exportação, por exemplo, não precisa bloquear novas consultas ou novas simulações. Também permite escalar workers por tipo de carga, priorizando a fila mais crítica em cada momento.
+
+## 7. Fluxo de dados
+
+O fluxo de dados da solução parte de um CSV de clientes e termina em resultados individuais e métricas agregadas.
+
+```text
+CSV de clientes
+  -> validação de colunas e tipos
+  -> criação do dataset
+  -> criação do cenário
+  -> montagem do modelo linear
+  -> execução do Simplex
+  -> pós-processamento dos limites
+  -> persistência/exportação dos resultados
+```
+
+As colunas obrigatórias do CSV são:
+
+```text
+safra_ref_uso
+score_interno
+pd_produto
+score_generico_1
+score_generico_2
+capacidade_pagamento
+delta_capacidade_pagamento
+flag_filtros
+score_propensao_contrato
+score_credito_cross
+renda_estimada
+fx_idade
+limite_ofertado
+flag_contrato
+flag_ativacao
+over30mob3
+token
+```
+
+**Sobre o diagrama:** A Figura 11 é um diagrama de fluxo de dados. Esse tipo de diagrama mostra como as informações entram no sistema, por quais processos passam, quais transformações sofrem e quais saídas são geradas. Como referência, a IBM descreve o Data Flow Diagram como uma representação visual de como os dados se movem por um sistema ou processo: [What is a Data Flow Diagram?](https://www.ibm.com/think/topics/data-flow-diagram).
+
+<div align="center">
+  <p><sub>Figura 11 - Fluxo de dados da aplicação</sub></p>
+  <img src="../assets/diagramas/fluxo_dados.png" alt="Fluxo de dados da aplicação" width="760">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+**Explicação do diagrama:** O fluxo começa com o upload do CSV, que representa a entrada bruta da aplicação. Depois, os dados passam por validação para garantir colunas obrigatórias, tipos numéricos e consistência mínima para execução. Na etapa de normalização, variáveis como propensão de contratação e campos monetários são preparadas para uso no modelo. A criação do cenário associa esses dados aos parâmetros escolhidos pelo usuário, como LGD, taxa de uso e limites operacionais. Após a otimização, os resultados são separados entre limites individuais, métricas agregadas e saídas para visualização ou exportação.
+
+## 8. Otimizador implementado - LEUNAM ATUALIZAR AQUI
+
+O otimizador está implementado em `apps/algoritmo_simplex`. Ele resolve uma versão reduzida e testável do problema de definição de limites, usando 10 clientes por execução.
+
+Arquivos principais:
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `algoritmo_simplex.py` | Lê CSV, monta o modelo, executa Simplex, aplica pós-processamento e salva CSV de saída. |
+| `funcao_objetivo.py` | Calcula os coeficientes da função objetivo. |
+| `solver_referencia.py` | Valida a solução contra um solver de referência, usado apenas para comparação. |
+| `test_simplex.py` | Testa tableau, pivôs, LPs conhecidos e regras de inadimplência. |
+| `test_funcao_objetivo.py` | Testa normalização de propensão e coeficientes da função objetivo. |
+| `test_solver_referencia.py` | Testa a referência de validação e o controle físico. |
+
+### 8.1 Natureza do problema
+
+Para cada cliente `i`, o modelo decide:
+
+```text
+L_i = limite de crédito ofertado ao cliente i
+```
+
+O objetivo é maximizar a rentabilidade líquida esperada da carteira. A formulação usa:
+
+- `pd_produto`: probabilidade de inadimplência no produto;
+- `score_propensao_contrato`: peso relativo de propensão de contratação;
+- `delta_capacidade_pagamento`: capacidade líquida de pagamento;
+- `flag_filtros`: restrição de elegibilidade;
+- `limite_ofertado` e `over30mob3`: dados históricos usados para baselines;
+- `LGD`: perda dado default;
+- taxa de uso, taxa de interchange e horizonte médio de 22 meses.
+
+### 8.2 Função objetivo
+
+A função objetivo implementada é:
+
+```text
+max Z = soma Li * P_contrato_i * (T * u * r_ic - PD_i * LGD)
+```
+
+Onde:
+
+| Símbolo | Parâmetro no código | Valor padrão |
+|---|---|---|
+| `T` | `TEMPO_MEDIO_MESES` | `22` |
+| `u` | `TAXA_UTILIZACAO` | `0.75` |
+| `r_ic` | `TAXA_INTERCHANGE` | `0.0175` |
+| `LGD` | `LGD` | `0.80` |
+| `P_contrato_i` | normalização min-max de `score_propensao_contrato` | calculado na base elegível |
+
+Com os parâmetros padrão:
+
+```text
+T * u * r_ic = 22 * 0.75 * 0.0175 = 0.28875
+```
+
+Logo, clientes com `PD_i` suficientemente alto passam a ter coeficiente negativo e tendem a receber limite zero na solução ótima.
+
+### 8.3 Restrições do modelo
+
+O modelo monta restrições no formato:
+
+```text
+A x <= b
+x >= 0
+```
+
+As restrições implementadas são:
+
+| Restrição | Forma implementada | Finalidade |
+|---|---|---|
+| Teto individual | `Li <= min(delta_capacidade_pagamento_i * multiplicador_i, 25000)` | Evitar limite acima da capacidade ajustada pelo risco. |
+| Pre-filtro | `Li <= 0` quando `flag_filtros = 1` ou `delta_capacidade_pagamento <= 0` | Impedir concessão a clientes inelegíveis. |
+| Volume total | `soma Li <= 10000` | Controle operacional simplificado para a amostra de 10 clientes. |
+| Inadimplência financeira | `soma((rho * PD_i - InadFin_base) * Li) <= 0` | Garantir risco financeiro abaixo do baseline histórico. |
+| Não negatividade | `Li >= 0` | Condição padrão do Simplex. |
+
+O multiplicador de risco usado no teto individual é:
+
+```text
+PD <= 0.30  -> multiplicador = 3.0
+PD <= 0.45  -> multiplicador = 2.0
+PD > 0.45   -> multiplicador = 1.0
+```
+
+### 8.4 Pós-processamento
+
+Após resolver o LP contínuo, o algoritmo aplica regras operacionais:
+
+- arredonda o limite para baixo no múltiplo de R$ 50;
+- zera limites abaixo do mínimo operacional de R$ 200;
+- zera clientes inelegíveis por filtro ou capacidade;
+- calcula receita, perda e resultado esperado;
+- calcula inadimplência física em escala `over30mob3`;
+- se a inadimplência física estourar o baseline, reexecuta o modelo apertando gradualmente o baseline financeiro.
+
+Essa decisão preserva a linearidade do problema resolvido pelo Simplex. A imposição direta de múltiplos de R$ 50 e da regra "zero ou pelo menos R$ 200" exigiria variáveis inteiras/binárias, aumentando a complexidade para além do escopo desta primeira versão.
+
+### 8.5 Algoritmo clássico exato
+
+O método Simplex foi implementado manualmente, sem uso de bibliotecas prontas de otimização. As etapas principais são:
+
+1. montar o tableau inicial no formato `[A | I | b]`;
+2. escolher a coluna pivô pela regra de Dantzig;
+3. escolher a linha pivô pelo teste da razão mínima;
+4. aplicar pivoteamento por Gauss-Jordan;
+5. repetir até não existirem coeficientes negativos na linha objetivo;
+6. extrair a solução das colunas básicas;
+7. calcular o valor ótimo.
+
+Funções principais:
+
+| Função | Papel |
+|---|---|
+| `montar_tableau(A, b, c)` | Cria o tableau inicial do Simplex. |
+| `encontrar_coluna_pivo(tableau)` | Escolhe a variável entrante. |
+| `encontrar_linha_pivo(tableau, col)` | Escolhe a variável que sai da base. |
+| `pivotear(tableau, linha, col)` | Executa Gauss-Jordan. |
+| `extrair_solucao(tableau, qtd_variaveis)` | Lê a solução final. |
+| `simplex(A, b, c)` | Orquestra a execução do algoritmo. |
+
+**Sobre os diagramas:** As Figuras 12 e 13 são diagramas de fluxo de otimização. Eles representam as etapas internas do motor matemático, desde a preparação dos dados até a montagem do modelo linear, execução do Simplex, validação e pós-processamento. Como referência para o tipo de representação, a ASQ descreve fluxogramas como diagramas de etapas sequenciais de um processo; para o método usado no otimizador, a Britannica define o Simplex como uma técnica de programação linear para resolver problemas com função objetivo e restrições lineares.
+
+<div align="center">
+  <p><sub>Figura 12 - Fluxo matemático do otimizador</sub></p>
+  <img src="../assets/diagramas/otimizacao1.png" alt="Fluxo matemático do otimizador" width="620">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+<div align="center">
+  <p><sub>Figura 13 - Montagem do modelo e validação do resultado</sub></p>
+  <img src="../assets/diagramas/otimizacao2.png" alt="Montagem do modelo e validação do resultado" width="760">
+  <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
+</div>
+
+**Explicação dos diagramas:** A Figura 12 mostra o fluxo lógico do otimizador: seleção de clientes elegíveis, cálculo dos coeficientes da função objetivo, montagem das restrições, execução do Simplex e aplicação das regras de pós-processamento. Essa sequência traduz a modelagem matemática em passos executáveis no código. A Figura 13 complementa essa visão ao mostrar como os parâmetros de entrada alimentam o modelo linear e como os resultados passam por validações de negócio antes de serem aceitos. A solução contínua obtida pelo Simplex precisa ser arredondada, comparada com limites mínimos e testada contra regras de elegibilidade e inadimplência. O resultado final é um conjunto de limites recomendados que pode ser comparado com a política atual e analisado pelo usuário.
+
+
+
+## 10. Testes realizados
+
+### 10.1 Back-end
+
+O teste de fumaça do back-end valida:
+
+- inicialização da aplicação FastAPI;
+- resposta do endpoint `GET /health`;
+- registro das tasks Celery planejadas.
+
+Comando:
+
+```bash
+cd apps/backend
+uv run python tests/smoke_flow.py
+```
+
+Resultado obtido:
+
+```text
+smoke ok: health endpoint and celery task registry
+```
+
+
+Resultado obtido: build concluído com sucesso.
+
+### 10.3 Otimizador
+
+O otimizador possui uma suíte automatizada com 47 testes unitários.
+
+Comando:
+
+```bash
+python3 -m unittest discover apps/algoritmo_simplex
+```
+
+Resultado obtido:
+
+```text
+Ran 47 tests
+OK
+```
+
+A suíte cobre:
+
+- cálculo dos coeficientes da função objetivo;
+- normalização de `score_propensao_contrato`;
+- montagem do tableau;
+- escolha de coluna e linha pivô;
+- pivoteamento;
+- extração da solução;
+- problemas lineares com ótimos conhecidos;
+- baselines históricos de inadimplência;
+- restrição de inadimplência financeira;
+- controle de inadimplência física;
+- comparação com solver de referência.
+
+## 11. Procedimento para executar a aplicação
+
+### 11.1 Pré-requisitos
+
+- Python 3.9 ou superior;
+- `uv` instalado para o back-end;
+- Node.js e npm para o front-end;
+- Redis para execução dos workers Celery;
+- Docker, caso o Redis seja executado localmente por container.
+
+### 11.2 Executar o back-end
+
+```bash
+cd apps/backend
+uv sync
+cp .env.example .env
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+Verificação:
+
+```text
+http://localhost:8000/health
+```
+
+Documentação interativa:
+
+```text
+http://localhost:8000/docs
+```
+
+### 11.3 Executar Redis
+
+```bash
+docker run --rm --name banco-pan-redis -p 6379:6379 redis:7
+```
+
+### 11.4 Executar workers Celery
+
+Em outro terminal:
+
+```bash
+cd apps/backend
+uv run celery -A app.core.celery_app:celery_app worker \
+  --loglevel=INFO \
+  -Q optimization,results,exports,default
+```
+
+Também é possível iniciar um worker por fila:
+
+```bash
+uv run celery -A app.core.celery_app:celery_app worker --loglevel=INFO -Q optimization
+uv run celery -A app.core.celery_app:celery_app worker --loglevel=INFO -Q results
+uv run celery -A app.core.celery_app:celery_app worker --loglevel=INFO -Q exports
+```
+
+### 11.5 Executar o otimizador manualmente
+
+Na raiz do projeto:
+
+```bash
+python3 apps/algoritmo_simplex/algoritmo_simplex.py \
+  apps/csv_teste.csv \
+  resultado_algoritmo_simplex.csv
+```
+
+Para imprimir também as matrizes `A`, `b` e `c`:
+
+```bash
+python3 apps/algoritmo_simplex/algoritmo_simplex.py \
+  apps/csv_teste.csv \
+  resultado_algoritmo_simplex.csv \
+  --detalhado
+```
+
+### 11.6 Validar com solver de referência
+
+```bash
+python3 apps/algoritmo_simplex/solver_referencia.py \
+  apps/csv_teste.csv \
+  -o resultado_solver_referencia.csv \
+  --manual-csv resultado_algoritmo_simplex.csv
+```
+
+### 11.7 Executar o front-end
+
+```bash
+cd apps/frontend
+npm install
+npm run dev
+```
+
+Por padrão, o Vite disponibiliza a interface em:
+
+```text
+http://localhost:5173
+```
