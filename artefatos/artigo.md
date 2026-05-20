@@ -22,7 +22,7 @@ as características de uma carteira de portadores de cartão de banco de forma
 influenciam o uso do cartão e a lucratividade da instituição financeira
 (TRENCH et al., 2003).
 
-&emsp; O sistema resultante, denominado PORTICO (Portfolio Control and Optimization),
+&emsp; O sistema resultante, denominado PORTICO (*Portfolio Control and Optimization*),
 utiliza processos de decisão de Markov (MDP) para selecionar limites de crédito
 e pontos de precificação para cada portador de cartão, com o objetivo de maximizar
 o valor presente líquido (NPV) da carteira, empregando informações históricas em
@@ -59,6 +59,59 @@ interno de otimização, não auditável por equipes operacionais; e (4) a
 dependência de mecanismos externos de otimização, sem implementação manual
 auditável do algoritmo (TRENCH et al., 2003).
 
+### Optimization Strategy of Credit Line Management for Credit Card Business
+
+**Referência**
+
+SOHN, S. Y.; LIM, K. T.; JU, Y. Optimization strategy of credit line management
+for credit card business. *Computers and Operations Research*, Oxford, v. 48,
+p. 81–88, 2014. DOI: 10.1016/j.cor.2014.02.021.
+
+&emsp; Publicado na *Computers and Operations Research*, o trabalho de Sohn, Lim e Ju
+(2014) aborda diretamente o problema de definição ótima de limites de crédito
+visando a maximização do lucro líquido em operações de cartão de crédito. Os
+autores aplicam modelos de regressão para estimar a probabilidade de inadimplência
+do cliente e o saldo atual como função do limite de crédito, utilizam uma árvore
+de regressão para identificar grupos de clientes com o mesmo limite atribuído e
+um algoritmo genético para encontrar o limite ótimo ajustado para cada grupo
+(SOHN; LIM; JU, 2014).
+
+&emsp; A estrutura do problema guarda semelhança com a do presente projeto: variáveis
+de decisão representam limites por segmento de clientes, a função objetivo é
+baseada em lucro esperado e a probabilidade de inadimplência entra diretamente
+no modelo (SOHN; LIM; JU, 2014). Contudo, Sohn, Lim e Ju (2014) adotam
+metaheurística para explorar o espaço de solução, enquanto o presente projeto
+formula o problema como programação linear e implementa o método Simplex de
+forma manual e rastreável. O custo operacional de cada iteração do tableau no
+presente projeto cresce aproximadamente com o produto entre o número de
+restrições e o número de variáveis de decisão, o que representa comportamento
+computacional previsível e controlável para o porte da carteira modelada.
+
+&emsp; O processo proposto pelos autores requer intervenções manuais e a estimação de
+custos ignora a perda esperada total decorrente da natureza rotativa do produto
+de cartão de crédito (SOHN; LIM; JU, 2014). Essa limitação é relevante, pois
+modelos que desconsideram o risco sistêmico da carteira podem subestimar a
+exposição real ao crédito inadimplente (SOHN; LIM; JU, 2014).
+
+**Contribuições**
+
+Sohn, Lim e Ju (2014) apresentam como principais contribuições: (1) modelo
+holístico orientado diretamente ao problema de negócio de cartão de crédito;
+(2) incorporação explícita da probabilidade de inadimplência na função objetivo;
+(3) segmentação de clientes por grupos, tornando o modelo operacionalmente
+interpretável; e (4) publicação em periódico de alto impacto em Pesquisa
+Operacional.
+
+**Limitações**
+
+Entre as principais limitações identificadas, destacam-se: (1) o uso de
+algoritmo genético resulta em solução não determinística, dificultando auditoria
+e reprodutibilidade; (2) intervenções manuais no processo reduzem o potencial de
+automação; (3) o modelo ignora perdas esperadas pelo caráter rotativo da dívida
+(*revolving*); e (4) a ausência de implementação explícita do algoritmo de
+otimização torna o processo de resolução não integralmente rastreável
+(SOHN; LIM; JU, 2014).
+
 ### 4.2. Estratégia de Busca Bibliográfica
 
 A pesquisa bibliográfica foi conduzida em bases de dados acadêmicas reconhecidas
@@ -90,3 +143,7 @@ As buscas foram realizadas por meio das seguintes queries:
 TRENCH, M. S. et al. Managing credit lines and prices for Bank One credit cards.
 *Interfaces*, Hanover, v. 33, n. 5, p. 4–21, 2003.
 DOI: 10.1287/inte.33.5.4.19245.
+
+SOHN, S. Y.; LIM, K. T.; JU, Y. Optimization strategy of credit line management
+for credit card business. *Computers and Operations Research*, Oxford, v. 48,
+p. 81–88, 2014. DOI: 10.1016/j.cor.2014.02.021.
