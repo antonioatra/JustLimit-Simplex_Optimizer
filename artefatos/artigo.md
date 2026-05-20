@@ -20,4 +20,4 @@
 
 AGÊNCIA BRASIL. *Mercado de cartão de crédito cresce 30,9% entre 2019 e 2022*. Brasília, 28 May 2023. URL https://agenciabrasil.ebc.com.br/economia/noticia/2023-05/mercado-de-cartao-de-credito-cresce-309-entre-2019-e-2022.
 
-Lyn C. Thomas, Jonathan Crook, and David B. Edelman. *Credit Scoring and Its Applications*. SIAM, Philadelphia, 2017. URL https://epdf.pub/credit-scoring-and-its-applications.html.
+Lyn C. Thomas, Jonathan Crook, and David Edelman. *Credit Scoring and Its Applications, Second Edition*. SIAM, Philadelphia, 2017. DOI 10.1137/1.9781611974560.
