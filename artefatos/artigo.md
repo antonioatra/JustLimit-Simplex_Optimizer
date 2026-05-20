@@ -112,6 +112,48 @@ automação; (3) o modelo ignora perdas esperadas pelo caráter rotativo da dív
 otimização torna o processo de resolução não integralmente rastreável
 (SOHN; LIM; JU, 2014).
 
+### Modelling the Profitability of Credit Cards by Markov Decision Processes
+
+**Referência**
+
+SO, M. M. C.; THOMAS, L. C. Modelling the profitability of credit cards by
+Markov decision processes. *European Journal of Operational Research*, Amsterdam,
+v. 212, n. 1, p. 123–130, 2011. DOI: 10.1016/j.ejor.2011.01.023.
+
+
+&emsp; Publicado no *European Journal of Operational Research*, o trabalho de So e
+Thomas (2011) é referência consolidada na área de otimização dinâmica de limites
+de crédito. Os autores derivam um modelo de processo de decisão de Markov para
+a lucratividade de cartões de crédito, permitindo que credores encontrem uma
+política dinâmica ótima de limite de crédito cujos estados do sistema são baseados
+no *behavioural score* — indicador mensal de risco de inadimplência do tomador
+no horizonte de um ano — calculado pela maioria dos credores sobre suas carteiras
+(SO; THOMAS, 2011).
+
+&emsp; A principal contribuição do trabalho é demonstrar como esses modelos podem ser
+usados para determinar políticas ótimas de limite de crédito, maximizando a
+lucratividade esperada de cada tomador e permitindo a imposição de regras
+operacionais, como a de nunca reduzir o limite de crédito (SO; THOMAS, 2011).
+A abordagem é validada em um estudo de caso com uma carteira de cartão de crédito
+de Hong Kong composta por mais de 1,4 milhão de contas (SO; THOMAS, 2011).
+
+&emsp; Em relação ao presente projeto, a lógica de maximizar lucratividade controlando
+a taxa de inadimplência individual é equivalente (SO; THOMAS, 2011). A diferença
+estrutural está no horizonte temporal e na formulação: So e Thomas (2011) modelam
+a evolução comportamental do cliente via cadeia de Markov e programação dinâmica,
+enquanto o presente projeto adota formulação linear estática com restrição
+explícita baseada na taxa média histórica de inadimplência da carteira,
+implementada manualmente pelo método Simplex.
+
+**Contribuições**
+
+So e Thomas (2011) apresentam como principais contribuições: (1) forte fundamentação matemática e reconhecimento na literatura especializada; (2) validação com dados reais de carteira de grande escala; (3) possibilidade de uma política dinâmica com adaptação ao comportamento do cliente ao longo do tempo; e (4) referência padrão citada na literatura posterior sobre gestão e limite de crédito.
+
+**Limitações**
+
+Entre as principais limitações identificadas, destacam-se: (1) complexidade computacional elevada para grandes carteiras com muitos estados; (2) exige estimação de probabilidades de transição entre estados; (3) baixa interpretabilidade operacional para equipes não especializadas em programação dinâmica; e (4) resolução pressupôe uso de programação dinâmica ou mecanismoso externos especializados, deixando-o sem implementação manual auditável (SO; THOMAS, 2011).
+
+
 ### 4.2. Estratégia de Busca Bibliográfica
 
 A pesquisa bibliográfica foi conduzida em bases de dados acadêmicas reconhecidas
