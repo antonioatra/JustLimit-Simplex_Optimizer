@@ -1,17 +1,19 @@
 import { RiskReturnChart } from '../components/comparison/RiskReturnChart'
 import { StrategyComparisonCards } from '../components/comparison/StrategyComparisonCards'
 import { PageShell } from '../components/layout/PageShell'
-import { PlaceholderPanel } from '../components/layout/PlaceholderPanel'
+import { ClusterImpactTable } from '../components/comparison/ClusterImpactTable'
 
 export function ImpactAnalysisPage() {
   return (
-    <PageShell eyebrow="Fluxo 2" title="Analise de Impacto">
-      <div className="grid gap-[18px]">
+    <PageShell eyebrow="" title="Análise de Impacto">
+      <div className="text-gray-500 mb-8 max-w-3xl">
+        Comparativo de performance projetada baseada na nova matriz de decisão e limites.
+      </div>
+
+      <div className="flex flex-col gap-[18px]">
         <StrategyComparisonCards />
         <RiskReturnChart />
-        <PlaceholderPanel title="Impacto por cluster">
-          <p>Arquivo reservado para tabela de limite atual, novo limite e variacao.</p>
-        </PlaceholderPanel>
+        <ClusterImpactTable />
       </div>
     </PageShell>
   )
