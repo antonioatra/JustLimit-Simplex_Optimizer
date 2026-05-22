@@ -1,9 +1,105 @@
-import { PlaceholderPanel } from '../layout/PlaceholderPanel'
+import { useState } from 'react'
 
-export function OptimizationParametersForm() {
+type OptimizationParametersFormProps = {
+  onImportCsv: () => void
+  onExecute: (params: any) => void
+  isOptimizing?: boolean
+  datasetId?: string
+}
+
+export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizing, datasetId }: OptimizationParametersFormProps) {
+  const [lgd, setLgd] = useState('45.5')
+  const [taxaUso, setTaxaUso] = useState('75.0')
+  const [multiplos, setMultiplos] = useState('50,00')
+  const [piso, setPiso] = useState('15.000,00')
+  const [tetoMin, setTetoMin] = useState('15.000,00')
+  const [tetoMax, setTetoMax] = useState('25.000,00')
+  const handleExecute = () => {
+    onExecute({ lgd, taxaUso, multiplos, piso, tetoMin, tetoMax })
+  }
+
   return (
-    <PlaceholderPanel title="Parametros da otimizacao">
-      <p>Arquivo reservado para o formulario de LGD, taxa de uso, pisos, tetos e risco.</p>
-    </PlaceholderPanel>
+    <div className="bg-white rounded-xl shadow-[0_4px_24px_rgba(0,0,0,0.04)] p-8">
+      <div className="flex items-center gap-2 mb-8 border-b border-gray-100 pb-4">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-700">
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <h2 className="text-[17px] font-bold text-gray-800">Parâmetros do Modelo</h2>
+      </div>
+
+      <div className="grid grid-cols-2 gap-6 mb-8 max-[640px]:grid-cols-1">
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[13px] text-gray-500">LGD (Loss Given Default)</label>
+          <div className="relative">
+            <input type="text" value={lgd} onChange={e => setLgd(e.target.value)} className="w-full h-11 px-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500">%</span>
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[13px] text-gray-500">Taxa de Uso</label>
+          <div className="relative">
+            <input type="text" value={taxaUso} onChange={e => setTaxaUso(e.target.value)} className="w-full h-11 px-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500">%</span>
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[13px] text-gray-500">Ajustar limites para múltiplos de:</label>
+          <div className="relative">
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
+            <input type="text" value={multiplos} onChange={e => setMultiplos(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[13px] text-gray-500">Piso de Operacionalização</label>
+          <div className="relative">
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
+            <input type="text" value={piso} onChange={e => setPiso(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[13px] text-gray-500">Teto Mínimo Concedido</label>
+          <div className="relative">
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
+            <input type="text" value={tetoMin} onChange={e => setTetoMin(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[13px] text-gray-500">Teto Máximo Concedido</label>
+          <div className="relative">
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
+            <input type="text" value={tetoMax} onChange={e => setTetoMax(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+          </div>
+        </div>
+      </div>
+
+
+      <div className="flex items-center gap-2 mb-8 cursor-pointer w-fit text-gray-700 hover:text-pan-blue transition-colors" onClick={onImportCsv}>
+        <span className="text-sm font-semibold">Importar arquivo csv</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        {datasetId && <span className="ml-2 px-2 py-1 bg-green-100 text-green-700 text-xs rounded-full">CSV Carregado</span>}
+      </div>
+
+      <button
+        onClick={handleExecute}
+        disabled={isOptimizing || !datasetId}
+        className="w-full h-12 bg-[#00a8ff] hover:bg-[#0097e6] text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {isOptimizing ? (
+          <span>Otimizando...</span>
+        ) : (
+          <>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+            <span>Executar Otimização Linear</span>
+          </>
+        )}
+      </button>
+    </div>
   )
 }
