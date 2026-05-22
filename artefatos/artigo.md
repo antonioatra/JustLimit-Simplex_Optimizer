@@ -120,7 +120,6 @@ SO, M. M. C.; THOMAS, L. C. Modelling the profitability of credit cards by
 Markov decision processes. *European Journal of Operational Research*, Amsterdam,
 v. 212, n. 1, p. 123–130, 2011. DOI: 10.1016/j.ejor.2011.01.023.
 
-
 &emsp; Publicado no *European Journal of Operational Research*, o trabalho de So e
 Thomas (2011) é referência consolidada na área de otimização dinâmica de limites
 de crédito. Os autores derivam um modelo de processo de decisão de Markov para
@@ -147,12 +146,21 @@ implementada manualmente pelo método Simplex.
 
 **Contribuições**
 
-So e Thomas (2011) apresentam como principais contribuições: (1) forte fundamentação matemática e reconhecimento na literatura especializada; (2) validação com dados reais de carteira de grande escala; (3) possibilidade de uma política dinâmica com adaptação ao comportamento do cliente ao longo do tempo; e (4) referência padrão citada na literatura posterior sobre gestão e limite de crédito.
+So e Thomas (2011) apresentam como principais contribuições: (1) forte
+fundamentação matemática e reconhecimento amplo na literatura especializada;
+(2) validação com dados reais de carteira de grande escala; (3) política dinâmica
+com adaptação ao comportamento do cliente ao longo do tempo; e (4) referência
+padrão amplamente citada na literatura posterior sobre gestão de limite de crédito.
 
 **Limitações**
 
-Entre as principais limitações identificadas, destacam-se: (1) complexidade computacional elevada para grandes carteiras com muitos estados; (2) exige estimação de probabilidades de transição entre estados; (3) baixa interpretabilidade operacional para equipes não especializadas em programação dinâmica; e (4) resolução pressupôe uso de programação dinâmica ou mecanismoso externos especializados, deixando-o sem implementação manual auditável (SO; THOMAS, 2011).
-
+Entre as principais limitações identificadas, destacam-se: (1) complexidade
+computacional elevada para grandes carteiras com muitos estados; (2) exigência
+de estimação de numerosas probabilidades de transição entre estados, sensível
+ao volume e à qualidade dos dados históricos; (3) baixa interpretabilidade
+operacional para equipes não especializadas em programação dinâmica; e (4) a
+resolução pressupõe uso de programação dinâmica ou mecanismos externos
+especializados, sem implementação manual auditável (SO; THOMAS, 2011).
 
 ### 4.2. Estratégia de Busca Bibliográfica
 
@@ -176,6 +184,25 @@ As buscas foram realizadas por meio das seguintes queries:
 **portfolio optimization under default probability** e
 **credit line management Markov decision process**.
 
+### 4.3. Tabela Comparativa de Benchmark
+
+| Critério | Trench et al. (2003) | Sohn, Lim e Ju (2014) | So e Thomas (2011) | Projeto desenvolvido |
+|:---|:---:|:---:|:---:|:---:|
+| Objetivo | Maximizar NPV da carteira | Maximizar lucro líquido por grupo | Maximizar lucratividade por conta | Maximizar resultado esperado do limite |
+| Método de otimização | MDP | Algoritmo Genético + Regressão | MDP | Programação Linear — Simplex manual |
+| Complexidade computacional | Alta | Média | Alta | Proporcional ao produto restrições × variáveis por iteração |
+| Horizonte temporal | Dinâmico | Estático | Dinâmico | Estático |
+| Controle de risco | APR + inadimplência | PD por grupo | *Behavioural score* / PD | PD individual ponderada por taxa média histórica de inadimplência |
+| Solver manual implementado | Não | Não | Não | Sim |
+| Transparência algorítmica | Baixa | Média | Baixa | Alta |
+| Rastreabilidade do tableau | Não aplicável | Não aplicável | Não aplicável | Sim — pivôs auditáveis |
+| Dependência de mecanismo externo | Sim | Sim | Sim | Parcial (validação via HiGHS) |
+| Pós-processamento operacional | Parcial | Não | Não | Sim |
+| Validação cruzada | Benchmark interno | Não descrito | Estudo de caso | Sim (scipy / HiGHS) |
+| Interpretabilidade operacional | Baixa | Média | Baixa | Alta |
+| Reprodutibilidade acadêmica | Baixa | Média | Baixa | Alta |
+| Escala de aplicação | Carteira real de banco | Grupos simulados | 1,4 milhão de contas reais | Carteira real de parceiro institucional |
+
 
 ## 5. Resultados
 ## 6. Análise e discussão
@@ -189,3 +216,7 @@ DOI: 10.1287/inte.33.5.4.19245.
 SOHN, S. Y.; LIM, K. T.; JU, Y. Optimization strategy of credit line management
 for credit card business. *Computers and Operations Research*, Oxford, v. 48,
 p. 81–88, 2014. DOI: 10.1016/j.cor.2014.02.021.
+
+SO, M. M. C.; THOMAS, L. C. Modelling the profitability of credit cards by
+Markov decision processes. *European Journal of Operational Research*, Amsterdam,
+v. 212, n. 1, p. 123–130, 2011. DOI: 10.1016/j.ejor.2011.01.023.
