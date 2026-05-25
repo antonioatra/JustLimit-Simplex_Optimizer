@@ -1015,3 +1015,133 @@ from app.modules.simulacao.router import router as simulacao_router
 app.include_router(simulacao_router)
 ```
 
+---
+
+## Testes
+
+### Estrutura
+
+Os testes ficam em `tests/simulacao/` e cobrem o modulo em quatro niveis:
+
+```text
+tests/
+  simulacao/
+    helpers.py          # utilitarios compartilhados (make_csv, default_row)
+    conftest.py         # fixtures pytest (engine, db, client)
+    test_csv_parser.py  # unit: parse e validacao do CSV
+    test_schemas.py     # unit: validacao dos schemas Pydantic
+    test_metrics.py     # unit: calculos de metricas e distribuicoes
+    test_validators.py  # unit: assert_dataset_valid
+    test_service.py     # integracao: service.py contra SQLite em memoria
+    test_router.py      # integracao HTTP: endpoints via TestClient
+```
+
+### Descricao dos arquivos de teste
+
+**`test_csv_parser.py`** — testa `app/shared/csv_parser.py`
+
+- CSV valido de uma e multiplas linhas
+- Colunas obrigatorias faltando (uma ou todas)
+- `pd_produto` fora do intervalo [0, 1] e nao numerico
+- Campos nao-negativos (`limite_ofertado`, `renda_estimada`, `capacidade_pagamento`) com valores negativos
+- Flags binarias (`flag_filtros`, `flag_contrato`, `flag_ativacao`) com valores invalidos
+- Token vazio, token duplicado na mesma safra, token duplicado em safras diferentes
+- CSV sem linhas de dados (apenas cabecalho)
+
+**`test_schemas.py`** — testa `SimulationParametersInput`
+
+- Parametros validos e valores padrao aplicados corretamente
+- Limites de borda: `lgd` e `taxa_uso` em 0.0 e 1.0
+- Rejeicao de `lgd > 1`, `taxa_uso < 0`, `multiplo_limite = 0`
+- Validacao cruzada: `limite_maximo < limite_minimo` deve falhar
+- `tolerancia_risco_fisico` e `tolerancia_risco_financeiro` fora do intervalo [0, 10]
+- Campo opcional `piso_operacionalizacao`
+
+**`test_metrics.py`** — testa `app/modules/simulacao/metrics.py`
+
+- `_safe_div`: divisao normal, denominador zero, default customizado
+- `calculate_aggregate_metrics`: publico elegivel, limite total/medio, receita, perda, rentabilidade, inadimplencias fisica e financeira, metricas de baseline, token sem resultado, `novo_limite = 0`
+- `calculate_distributions`: buckets de renda (`< 2k`, `2k-5k`, `5k-10k`, `> 10k`), risco (`Baixo`/`Medio`/`Alto`), safra, decisao; cliente sem resultado vai para `SEM_RESULTADO`
+- `calculate_risk_return_points`: lista vazia, campos obrigatorios, decil comeca em "1", ordenacao por `pd_produto` crescente, soma de clientes
+- `calculate_cluster_impact`: lista vazia, formato do campo `decil` (prefixo "D"), calculo de `variacao_percentual`, divisao por zero no baseline
+
+**`test_validators.py`** — testa `assert_dataset_valid`
+
+- Dataset com status `VALID` nao levanta excecao
+- Dataset `None` levanta `HTTPException 404`
+- Dataset `INVALID` levanta `HTTPException 422`
+- Mensagem de erro contem o numero de erros
+
+**`test_service.py`** — testes de integracao com banco SQLite em memoria
+
+Cada funcao de teste recebe uma sessao isolada e banco zerado via fixture `db`.
+
+| Grupo | Casos cobertos |
+|---|---|
+| `upload_dataset` | CSV valido e invalido, contagem de linhas, status, nome do arquivo, timestamp |
+| `get_dataset_preview` | Linhas retornadas, paginacao (`limit`), dataset inexistente → 404 |
+| `get_dataset_validation` | Zero erros em dataset valido, erros listados em dataset invalido, 404 |
+| `create_scenario` | Parametros salvos corretamente, dataset INVALID → 422, dataset inexistente → 404 |
+| `get_scenario` | Cenario existente, 404 |
+| `get_run_summary` | 8 cards, valor de "Publico elegivel", run_id, 404 |
+| `get_run_comparison` | Delta de limite total, baseline e otimizado presentes, 404 |
+| `get_run_distributions` | Buckets retornados, dimensao invalida → 400, 404 |
+| `get_risk_return_curve` | Pontos retornados com campos corretos, 404 |
+| `get_cluster_impact` | Clusters retornados com campos corretos, 404 |
+
+**`test_router.py`** — testes HTTP via `TestClient`
+
+Cada funcao de teste recebe um `client` com `get_db` sobrescrito para usar banco isolado.
+
+| Grupo | Casos cobertos |
+|---|---|
+| `POST /simulacoes/datasets/upload` | Status 201, `dataset_id`, contagem de linhas, erros reportados |
+| `GET /datasets/{id}/preview` | 404, linhas retornadas, `limit` e `offset` |
+| `GET /datasets/{id}/validation` | 404, zero erros, lista de erros |
+| `POST /simulacoes/cenarios` | 201, campos salvos, dataset INVALID → 422, 404, `lgd > 1` → 422 |
+| `GET /simulacoes/cenarios/{id}` | 404, campos na resposta |
+| `GET /{run_id}/summary` | 404 |
+| `GET /{run_id}/comparison` | 404 |
+| `GET /{run_id}/distributions` | `by` invalido → 400, todas as dimensoes validas retornam 404 (nao 400) |
+| `GET /{run_id}/risk-return-curve` | 404 |
+| `GET /{run_id}/cluster-impact` | 404 |
+
+### Isolamento
+
+Cada teste recebe um banco SQLite em memoria totalmente novo, criado pela fixture
+`engine` com escopo de funcao. Nenhum estado persiste entre testes. O `client`
+sobrescreve a dependencia `get_db` do FastAPI para usar esse banco isolado.
+
+### Como rodar
+
+```bash
+# a partir de apps/backend/
+python3 -m pytest tests/simulacao/ -v
+```
+
+Filtros uteis:
+
+```bash
+# apenas testes unitarios (sem banco, rapidos)
+python3 -m pytest tests/simulacao/test_csv_parser.py tests/simulacao/test_schemas.py tests/simulacao/test_metrics.py tests/simulacao/test_validators.py -v
+
+# apenas testes de integracao
+python3 -m pytest tests/simulacao/test_service.py tests/simulacao/test_router.py -v
+
+# um arquivo especifico
+python3 -m pytest tests/simulacao/test_metrics.py -v
+
+# um teste especifico pelo nome
+python3 -m pytest tests/simulacao/ -k "test_aggregate_publico_elegivel" -v
+```
+
+### Dependencias para rodar os testes
+
+As dependencias de producao (`fastapi`, `sqlalchemy`, `pydantic`) ja sao suficientes
+para os testes unitarios. Para os testes de integracao HTTP e necessario `httpx`,
+que o `starlette.testclient` usa internamente:
+
+```bash
+pip install pytest httpx
+```
+
