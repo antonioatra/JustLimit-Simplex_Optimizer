@@ -162,29 +162,7 @@ operacional para equipes não especializadas em programação dinâmica; e (4) a
 resolução pressupõe uso de programação dinâmica ou mecanismos externos
 especializados, sem implementação manual auditável (SO; THOMAS, 2011).
 
-### 4.2. Estratégia de Busca Bibliográfica
-
-A pesquisa bibliográfica foi conduzida em bases de dados acadêmicas reconhecidas
-nas áreas de Pesquisa Operacional, Finanças Quantitativas e Ciência de Dados
-Aplicada ao Crédito. Foram consultadas as plataformas Google Scholar, IEEE Xplore,
-ScienceDirect, SpringerLink, INFORMS PubsOnline e ResearchGate.
-
-Os trabalhos selecionados foram filtrados segundo os seguintes critérios:
-(i) aderência ao problema de definição de limite de crédito;
-(ii) utilização explícita de modelos matemáticos de otimização;
-(iii) presença de métricas de risco de crédito ou inadimplência; e
-(iv) relevância acadêmica e recorrência de citações na literatura especializada.
-
-As buscas foram realizadas por meio das seguintes queries:
-**credit limit optimization linear programming**,
-**credit card portfolio optimization simplex**,
-**loan portfolio optimization expected loss**,
-**credit risk optimization linear programming**,
-**credit card limit assignment optimization**,
-**portfolio optimization under default probability** e
-**credit line management Markov decision process**.
-
-### 4.3. Tabela Comparativa de Benchmark
+### 4.2. Tabela Comparativa de Benchmark
 
 | Critério | Trench et al. (2003) | Sohn, Lim e Ju (2014) | So e Thomas (2011) | Projeto desenvolvido |
 |:---|:---:|:---:|:---:|:---:|
@@ -203,6 +181,27 @@ As buscas foram realizadas por meio das seguintes queries:
 | Reprodutibilidade acadêmica | Baixa | Média | Baixa | Alta |
 | Escala de aplicação | Carteira real de banco | Grupos simulados | 1,4 milhão de contas reais | Carteira real de parceiro institucional |
 
+### 4.3. Estratégia de Busca Bibliográfica
+
+A pesquisa bibliográfica foi conduzida em bases de dados acadêmicas reconhecidas
+nas áreas de Pesquisa Operacional, Finanças Quantitativas e Ciência de Dados
+Aplicada ao Crédito. Foram consultadas as plataformas Google Scholar, IEEE Xplore,
+ScienceDirect, SpringerLink, INFORMS PubsOnline e ResearchGate.
+
+&emsp; Os trabalhos selecionados foram filtrados segundo os seguintes critérios:
+(i) aderência ao problema de definição de limite de crédito;
+(ii) utilização explícita de modelos matemáticos de otimização;
+(iii) presença de métricas de risco de crédito ou inadimplência; e
+(iv) relevância acadêmica e recorrência de citações na literatura especializada.
+
+&emsp; As buscas foram realizadas por meio das seguintes queries:
+**credit limit optimization linear programming**,
+**credit card portfolio optimization simplex**,
+**loan portfolio optimization expected loss**,
+**credit risk optimization linear programming**,
+**credit card limit assignment optimization**,
+**portfolio optimization under default probability** e
+**credit line management Markov decision process**.
 
 ## 5. Resultados
 ## 6. Análise e discussão
