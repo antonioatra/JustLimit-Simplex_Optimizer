@@ -7,12 +7,6 @@
 
 ### Managing Credit Lines and Prices for Bank One Credit Cards
 
-**Referência**
-
-TRENCH, M. S. et al. Managing credit lines and prices for Bank One credit cards.
-*Interfaces*, Hanover, v. 33, n. 5, p. 4–21, 2003.
-DOI: 10.1287/inte.33.5.4.19245.
-
 
 &emsp; Entre os trabalhos de maior impacto e recorrência de citações na literatura de
 otimização de limite de crédito com validação em ambiente real, destaca-se o
@@ -61,11 +55,6 @@ auditável do algoritmo (TRENCH et al., 2003).
 
 ### Optimization Strategy of Credit Line Management for Credit Card Business
 
-**Referência**
-
-SOHN, S. Y.; LIM, K. T.; JU, Y. Optimization strategy of credit line management
-for credit card business. *Computers and Operations Research*, Oxford, v. 48,
-p. 81–88, 2014. DOI: 10.1016/j.cor.2014.02.021.
 
 &emsp; Publicado na *Computers and Operations Research*, o trabalho de Sohn, Lim e Ju
 (2014) aborda diretamente o problema de definição ótima de limites de crédito
@@ -114,11 +103,6 @@ otimização torna o processo de resolução não integralmente rastreável
 
 ### Modelling the Profitability of Credit Cards by Markov Decision Processes
 
-**Referência**
-
-SO, M. M. C.; THOMAS, L. C. Modelling the profitability of credit cards by
-Markov decision processes. *European Journal of Operational Research*, Amsterdam,
-v. 212, n. 1, p. 123–130, 2011. DOI: 10.1016/j.ejor.2011.01.023.
 
 &emsp; Publicado no *European Journal of Operational Research*, o trabalho de So e
 Thomas (2011) é referência consolidada na área de otimização dinâmica de limites
