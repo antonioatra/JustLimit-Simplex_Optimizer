@@ -8,10 +8,8 @@ from app.core.celery_app import celery_app
     name="workers.export.process_export_requested",
 )
 def process_export_requested(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Placeholder task for asynchronous exports."""
-    return {
-        "status": "not_implemented",
-        "task_id": self.request.id,
-        "event": "export.requested",
-        "payload": payload,
-    }
+    from app.modules.resultados.consumers import handle_export_requested
+
+    result = handle_export_requested(payload)
+    result["task_id"] = self.request.id
+    return result

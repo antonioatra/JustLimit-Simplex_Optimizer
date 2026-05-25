@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.core.database import init_db
 from app.core.observability import configure_logging
+from app.modules.resultados.router import router as resultados_router
 
 
 def create_app() -> FastAPI:
@@ -25,6 +26,8 @@ def create_app() -> FastAPI:
     @app.get("/health", tags=["Health"])
     def health() -> dict:
         return {"status": "ok"}
+
+    app.include_router(resultados_router)
 
     return app
 
