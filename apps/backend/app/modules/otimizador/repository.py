@@ -18,8 +18,8 @@ class OptimizationRepository:
     def create_run(
         self,
         db: Session,
-        scenario_id: str,
-        dataset_id: str,
+        scenario_id: int,
+        dataset_id: int,
         user_id: str,
     ) -> OptimizationRun:
         run = OptimizationRun(

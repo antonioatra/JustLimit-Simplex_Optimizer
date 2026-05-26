@@ -1,6 +1,6 @@
 from typing import Any, Dict
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Path as PathParam, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -15,6 +15,10 @@ from app.modules.otimizador.service import optimization_service
 
 
 router = APIRouter(prefix="/otimizacoes", tags=["Otimizador"])
+
+
+NOT_FOUND_RESPONSE = {404: {"description": "Run de otimização ou cenário não encontrado."}}
+VALIDATION_ERROR_RESPONSE = {422: {"description": "Parâmetros inválidos ou payload fora do contrato."}}
 
 
 def serialize_run(run: Any) -> Dict[str, Any]:
@@ -35,6 +39,18 @@ def serialize_run(run: Any) -> Dict[str, Any]:
     "",
     response_model=OptimizationRunResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    summary="Criar e enfileirar otimização",
+    description=(
+        "Cria um registro de run para o cenário informado, publica a tarefa Celery "
+        "e retorna o status inicial para polling."
+    ),
+    response_description="Run criado e enfileirado para processamento assíncrono.",
+    responses={
+        400: {"description": "Cenário inválido ou dataset associado inválido."},
+        **NOT_FOUND_RESPONSE,
+        **VALIDATION_ERROR_RESPONSE,
+        202: {"description": "Otimização aceita e enfileirada."},
+    },
 )
 def create_optimization(
     payload: OptimizationCreateRequest,
@@ -49,17 +65,31 @@ def create_optimization(
     return serialize_run(run)
 
 
-@router.get("/{run_id}", response_model=OptimizationRunResponse)
+@router.get(
+    "/{run_id}",
+    response_model=OptimizationRunResponse,
+    summary="Consultar run de otimização",
+    description="Retorna dados completos do run, incluindo status, objetivo, erro e metadados do solver.",
+    response_description="Run de otimização encontrado.",
+    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
+)
 def get_optimization(
-    run_id: str,
+    run_id: str = PathParam(..., description="UUID do run de otimização."),
     db: Session = Depends(get_db),
 ):
     return serialize_run(optimization_service.get_run_or_404(db, run_id))
 
 
-@router.get("/{run_id}/status", response_model=OptimizationStatusResponse)
+@router.get(
+    "/{run_id}/status",
+    response_model=OptimizationStatusResponse,
+    summary="Consultar status do run",
+    description="Endpoint leve para polling de status de uma otimização em andamento ou finalizada.",
+    response_description="Status atual do run.",
+    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
+)
 def get_status(
-    run_id: str,
+    run_id: str = PathParam(..., description="UUID do run de otimização."),
     db: Session = Depends(get_db),
 ):
     run = optimization_service.get_status(db, run_id)
@@ -71,9 +101,20 @@ def get_status(
     }
 
 
-@router.post("/{run_id}/cancel", response_model=OptimizationStatusResponse)
+@router.post(
+    "/{run_id}/cancel",
+    response_model=OptimizationStatusResponse,
+    summary="Cancelar run de otimização",
+    description="Marca o run como cancelado quando ele ainda não está em estado final.",
+    response_description="Status do run após tentativa de cancelamento.",
+    responses={
+        409: {"description": "Run já está finalizado e não pode ser cancelado."},
+        **NOT_FOUND_RESPONSE,
+        **VALIDATION_ERROR_RESPONSE,
+    },
+)
 def cancel(
-    run_id: str,
+    run_id: str = PathParam(..., description="UUID do run de otimização."),
     db: Session = Depends(get_db),
     actor_id: str = Depends(get_current_user_id),
 ):
@@ -86,9 +127,20 @@ def cancel(
     }
 
 
-@router.post("/{run_id}/retry", response_model=RetryResponse)
+@router.post(
+    "/{run_id}/retry",
+    response_model=RetryResponse,
+    summary="Reprocessar run com falha",
+    description="Reenfileira uma otimização que terminou em `FAILED` e retorna o novo task id do Celery.",
+    response_description="Run reenfileirado para retentativa.",
+    responses={
+        409: {"description": "Somente runs com status FAILED podem ser reprocessados."},
+        **NOT_FOUND_RESPONSE,
+        **VALIDATION_ERROR_RESPONSE,
+    },
+)
 def retry(
-    run_id: str,
+    run_id: str = PathParam(..., description="UUID do run de otimização."),
     db: Session = Depends(get_db),
     actor_id: str = Depends(get_current_user_id),
 ):

@@ -21,7 +21,7 @@ class OptimizationCreateRequest(BaseModel):
         ID do usuário que está solicitando. Se omitido, usa o usuário autenticado.
     """
 
-    scenario_id: str
+    scenario_id: int
     user_id: Optional[str] = None
 
 
@@ -34,7 +34,7 @@ class OptimizationRunResponse(BaseModel):
         ID interno do registro de execução no banco de dados.
     job_id : str
         ID único da tarefa (UUID), usado para rastrear no Celery e no banco.
-    scenario_id, dataset_id : str
+    scenario_id, dataset_id : int
         IDs dos recursos associados.
     status : str
         Status atual: PENDING → QUEUED → VALIDATING_DATASET → RUNNING_OPTIMIZATION
@@ -51,8 +51,8 @@ class OptimizationRunResponse(BaseModel):
 
     run_id: str
     job_id: str
-    scenario_id: str
-    dataset_id: str
+    scenario_id: int
+    dataset_id: int
     status: str
     solver_name: Optional[str] = None
     objective_value: Optional[float] = None

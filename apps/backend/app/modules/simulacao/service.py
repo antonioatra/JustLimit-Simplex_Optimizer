@@ -232,6 +232,12 @@ def get_cluster_impact(db: Session, run_id: str) -> ClusterImpactResponse:
     if not clusters:
         raise not_found(f"No cluster metrics for run {run_id}.")
 
+    def _cluster_sort_key(decil: str) -> int:
+        try:
+            return int(str(decil).lstrip("D"))
+        except ValueError:
+            return 0
+
     items = [
         DecilImpact(
             decil=c.decil,
@@ -241,6 +247,6 @@ def get_cluster_impact(db: Session, run_id: str) -> ClusterImpactResponse:
             variacao_percentual=round(c.variacao_percentual, 4),
             inadimplencia_media=round(c.inadimplencia_media, 6),
         )
-        for c in clusters
+        for c in sorted(clusters, key=lambda item: _cluster_sort_key(item.decil))
     ]
     return ClusterImpactResponse(run_id=run_id, clusters=items)

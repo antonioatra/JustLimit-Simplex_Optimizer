@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -56,8 +56,8 @@ class ExportResponse(BaseModel):
 class HistoryItem(BaseModel):
     run_id: str
     job_id: str
-    scenario_id: str
-    dataset_id: str
+    scenario_id: Union[int, str]
+    dataset_id: Union[int, str]
     status: str
     objective_value: Optional[float] = None
     created_at: str

@@ -6,6 +6,12 @@ from app.core.exceptions import bad_request, conflict, not_found
 from app.modules.otimizador.jobs import enqueue_simulation_requested
 from app.modules.otimizador.repository import optimization_repository
 from app.modules.otimizador.solver import run_solver
+from app.modules.simulacao.metrics import (
+    calculate_aggregate_metrics,
+    calculate_cluster_impact,
+    calculate_distributions,
+    calculate_risk_return_points,
+)
 from app.modules.simulacao.repository import simulation_repository
 
 
@@ -13,7 +19,7 @@ class OptimizationService:
     def create_optimization(
         self,
         db: Session,
-        scenario_id: str,
+        scenario_id: int,
         actor_id: str,
     ) -> Any:
         scenario = simulation_repository.get_scenario(db, scenario_id)
@@ -125,20 +131,20 @@ class OptimizationService:
             )
 
             rows = [
-                row.data
+                simulation_repository.dataset_row_to_dict(row)
                 for row in simulation_repository.get_all_dataset_rows(db, scenario.dataset_id)
             ]
             parameters = {
-                "lgd": scenario.parameters.lgd,
-                "taxa_uso": scenario.parameters.taxa_uso,
-                "taxa_interchange": scenario.parameters.taxa_interchange,
-                "tempo_medio_meses": scenario.parameters.tempo_medio_meses,
-                "multiplo_limite": scenario.parameters.multiplo_limite,
-                "limite_minimo": scenario.parameters.limite_minimo,
-                "limite_maximo": scenario.parameters.limite_maximo,
-                "piso_operacionalizacao": scenario.parameters.piso_operacionalizacao,
-                "tolerancia_risco_fisico": scenario.parameters.tolerancia_risco_fisico,
-                "tolerancia_risco_financeiro": scenario.parameters.tolerancia_risco_financeiro,
+                "lgd": scenario.lgd,
+                "taxa_uso": scenario.taxa_uso,
+                "taxa_interchange": 0.0175,
+                "tempo_medio_meses": 22,
+                "multiplo_limite": scenario.multiplo_limite,
+                "limite_minimo": scenario.limite_minimo,
+                "limite_maximo": scenario.limite_maximo,
+                "piso_operacionalizacao": scenario.piso_operacionalizacao,
+                "tolerancia_risco_fisico": scenario.tolerancia_risco_fisico,
+                "tolerancia_risco_financeiro": scenario.tolerancia_risco_financeiro,
             }
 
             optimization_repository.set_status(
@@ -164,6 +170,53 @@ class OptimizationService:
                 db=db,
                 run_id=run.id,
                 results=output.client_results,
+            )
+
+            simulation_metrics = calculate_aggregate_metrics(
+                rows,
+                output.client_results,
+                lgd=scenario.lgd,
+                taxa_uso=scenario.taxa_uso,
+                tempo_medio_meses=22,
+            )
+            simulation_repository.save_simulation_metrics(
+                db,
+                run_id=run.id,
+                scenario_id=scenario.id,
+                **simulation_metrics,
+            )
+            for dimension, data in calculate_distributions(
+                rows,
+                output.client_results,
+                lgd=scenario.lgd,
+                taxa_uso=scenario.taxa_uso,
+                tempo_medio_meses=22,
+            ).items():
+                simulation_repository.save_distribution_metrics(
+                    db,
+                    run_id=run.id,
+                    scenario_id=scenario.id,
+                    dimension=dimension,
+                    data=data,
+                )
+            simulation_repository.save_distribution_metrics(
+                db,
+                run_id=run.id,
+                scenario_id=scenario.id,
+                dimension="risk_return",
+                data=calculate_risk_return_points(
+                    rows,
+                    output.client_results,
+                    lgd=scenario.lgd,
+                    taxa_uso=scenario.taxa_uso,
+                    tempo_medio_meses=22,
+                ),
+            )
+            simulation_repository.save_cluster_metrics(
+                db,
+                run_id=run.id,
+                scenario_id=scenario.id,
+                clusters=calculate_cluster_impact(rows, output.client_results),
             )
 
             completed = optimization_repository.mark_completed(

@@ -19,8 +19,8 @@ class OptimizationRun(Base):
 
     id = Column(String, primary_key=True, default=new_uuid)
     job_id = Column(String, nullable=False, unique=True, index=True)
-    scenario_id = Column(String, ForeignKey("scenarios.id"), nullable=False, index=True)
-    dataset_id = Column(String, ForeignKey("datasets.id"), nullable=False, index=True)
+    scenario_id = Column(Integer, ForeignKey("scenarios.id"), nullable=False, index=True)
+    dataset_id = Column(Integer, ForeignKey("datasets.id"), nullable=False, index=True)
     user_id = Column(String, nullable=False, default="anonymous")
     status = Column(String, nullable=False)
     solver_name = Column(String, nullable=True)
