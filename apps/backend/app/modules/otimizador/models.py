@@ -1,0 +1,1 @@
+"""Optimization ORM models scaffold."""
