@@ -11,6 +11,12 @@ import app.modules.simulacao.models  # noqa: F401
 
 from app.modules.simulacao.router import router as simulacao_router
 
+from app.modules.otimizador.router import router as otimizador_router
+
+# Import models so SQLAlchemy registers them before init_db runs
+import app.modules.simulacao.models  # noqa: F401
+
+from app.modules.simulacao.router import router as simulacao_router
 
 def create_app() -> FastAPI:
     settings = get_settings()
@@ -34,6 +40,8 @@ def create_app() -> FastAPI:
     def health() -> dict:
         return {"status": "ok"}
 
+    app.include_router(simulacao_router)
+    app.include_router(otimizador_router)
     app.include_router(resultados_router)
 
     return app
