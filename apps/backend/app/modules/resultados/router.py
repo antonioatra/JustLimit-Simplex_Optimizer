@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path as PathParam, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -22,6 +22,10 @@ from app.modules.resultados.service import results_service
 router = APIRouter(prefix="/resultados", tags=["Resultados"])
 
 
+NOT_FOUND_RESPONSE = {404: {"description": "Resultado, run, cliente ou exportação não encontrado."}}
+VALIDATION_ERROR_RESPONSE = {422: {"description": "Parâmetros inválidos ou payload fora do contrato."}}
+
+
 def serialize_export(export: Any) -> Dict[str, Any]:
     return {
         "export_id": export.id,
@@ -35,58 +39,97 @@ def serialize_export(export: Any) -> Dict[str, Any]:
     }
 
 
-@router.get("/historico", response_model=List[HistoryItem])
+@router.get(
+    "/historico",
+    response_model=List[HistoryItem],
+    summary="Listar histórico de runs",
+    description="Lista os runs de otimização conhecidos, ordenados pelos mais recentes.",
+    response_description="Lista resumida de runs.",
+    responses={**VALIDATION_ERROR_RESPONSE},
+)
 def history(
-    limit: int = Query(50, ge=1, le=200),
+    limit: int = Query(50, ge=1, le=200, description="Quantidade máxima de runs retornados."),
     db: Session = Depends(get_db),
 ):
     return results_service.history(db, limit=limit)
 
 
-@router.get("/historico/{run_id}", response_model=HistoryItem)
+@router.get(
+    "/historico/{run_id}",
+    response_model=HistoryItem,
+    summary="Consultar item do histórico",
+    description="Retorna metadados históricos de um run específico.",
+    response_description="Item de histórico encontrado.",
+    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
+)
 def history_detail(
-    run_id: str,
+    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
     db: Session = Depends(get_db),
 ):
     return results_service.history_detail(db, run_id)
 
 
-@router.get("/exports/{export_id}", response_model=ExportResponse)
+@router.get(
+    "/exports/{export_id}",
+    response_model=ExportResponse,
+    summary="Consultar exportação por ID",
+    description="Retorna status e metadados de uma exportação independente do run.",
+    response_description="Exportação encontrada.",
+    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
+)
 def get_export_by_id(
-    export_id: str,
+    export_id: str = PathParam(..., description="UUID da exportação."),
     db: Session = Depends(get_db),
 ):
     return serialize_export(results_service.get_export(db, export_id))
 
 
-@router.get("/auditoria", response_model=List[AuditLogResponse])
+@router.get(
+    "/auditoria",
+    response_model=List[AuditLogResponse],
+    summary="Listar logs de auditoria",
+    description="Lista eventos de auditoria, opcionalmente filtrados por run.",
+    response_description="Logs de auditoria.",
+    responses={**VALIDATION_ERROR_RESPONSE},
+)
 def audit_logs(
-    run_id: Optional[str] = None,
-    limit: int = Query(100, ge=1, le=500),
+    run_id: Optional[str] = Query(None, description="Filtra logs por UUID/identificador do run."),
+    limit: int = Query(100, ge=1, le=500, description="Quantidade máxima de logs retornados."),
     db: Session = Depends(get_db),
 ):
     return results_service.list_audit_logs(db, run_id=run_id, limit=limit)
 
 
-@router.get("/{run_id}/clientes", response_model=ClientResultsPage)
+@router.get(
+    "/{run_id}/clientes",
+    response_model=ClientResultsPage,
+    summary="Listar resultados por cliente",
+    description=(
+        "Retorna resultados individuais da otimização para um run, com filtros por token, "
+        "risco, decisão, safra, score, PD e renda."
+    ),
+    response_description="Página de resultados individuais.",
+    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
+)
 def list_clients(
-    run_id: str,
-    search: Optional[str] = None,
-    decil_risco: Optional[str] = None,
-    perfil_risco: Optional[str] = None,
+    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
+    search: Optional[str] = Query(None, description="Busca textual por token ou campos relevantes."),
+    decil_risco: Optional[str] = Query(None, description="Filtra por decil de risco, ex: `1-2`."),
+    perfil_risco: Optional[str] = Query(None, description="Filtra por perfil de risco."),
     variacao: Optional[str] = Query(
         default=None,
         pattern="^(aumento|reducao|manutencao)$",
+        description="Filtra por tipo de variação de limite.",
     ),
-    safra: Optional[str] = None,
-    score_min: Optional[int] = None,
-    score_max: Optional[int] = None,
-    pd_min: Optional[float] = None,
-    pd_max: Optional[float] = None,
-    renda_min: Optional[float] = None,
-    renda_max: Optional[float] = None,
-    page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=200),
+    safra: Optional[str] = Query(None, description="Filtra por safra de referência."),
+    score_min: Optional[int] = Query(None, description="Score interno mínimo."),
+    score_max: Optional[int] = Query(None, description="Score interno máximo."),
+    pd_min: Optional[float] = Query(None, ge=0, le=1, description="PD mínima."),
+    pd_max: Optional[float] = Query(None, ge=0, le=1, description="PD máxima."),
+    renda_min: Optional[float] = Query(None, ge=0, description="Renda estimada mínima."),
+    renda_max: Optional[float] = Query(None, ge=0, description="Renda estimada máxima."),
+    page: int = Query(1, ge=1, description="Número da página."),
+    page_size: int = Query(20, ge=1, le=200, description="Tamanho da página."),
     db: Session = Depends(get_db),
 ):
     filters = build_client_filters(
@@ -111,10 +154,17 @@ def list_clients(
     )
 
 
-@router.get("/{run_id}/clientes/{token}", response_model=ClientDetailResponse)
+@router.get(
+    "/{run_id}/clientes/{token}",
+    response_model=ClientDetailResponse,
+    summary="Consultar detalhe de cliente",
+    description="Retorna o resultado individual e os dados brutos de um cliente dentro de um run.",
+    response_description="Detalhe do cliente encontrado.",
+    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
+)
 def get_client(
-    run_id: str,
-    token: str,
+    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
+    token: str = PathParam(..., description="Token do cliente no CSV."),
     db: Session = Depends(get_db),
     actor_id: str = Depends(get_current_user_id),
 ):
@@ -126,18 +176,40 @@ def get_client(
     )
 
 
-@router.get("/{run_id}/comparison", response_model=ComparisonResponse)
+@router.get(
+    "/{run_id}/comparison",
+    response_model=ComparisonResponse,
+    summary="Comparar resultados do run",
+    description="Calcula comparação entre limites atuais e limites otimizados a partir dos resultados individuais.",
+    response_description="Comparação baseline versus otimizado.",
+    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
+)
 def comparison(
-    run_id: str,
+    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
     db: Session = Depends(get_db),
 ):
     return results_service.comparison(db, run_id)
 
 
-@router.get("/{run_id}/distributions", response_model=DistributionResponse)
+@router.get(
+    "/{run_id}/distributions",
+    response_model=DistributionResponse,
+    summary="Listar distribuição dos resultados",
+    description="Agrupa resultados individuais por decil, perfil de risco, safra ou decisão.",
+    response_description="Distribuição agregada dos resultados individuais.",
+    responses={
+        400: {"description": "Dimensão inválida."},
+        **NOT_FOUND_RESPONSE,
+        **VALIDATION_ERROR_RESPONSE,
+    },
+)
 def distributions(
-    run_id: str,
-    dimension: str = Query("decil_risco", pattern="^(decil_risco|perfil_risco|safra|decisao)$"),
+    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
+    dimension: str = Query(
+        "decil_risco",
+        pattern="^(decil_risco|perfil_risco|safra|decisao)$",
+        description="Dimensão de agrupamento dos resultados.",
+    ),
     db: Session = Depends(get_db),
 ):
     return results_service.distributions(db, run_id, dimension)
@@ -147,10 +219,18 @@ def distributions(
     "/{run_id}/exports",
     response_model=ExportResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    summary="Solicitar exportação de resultados",
+    description="Cria uma solicitação assíncrona de exportação dos resultados individuais em CSV ou Excel.",
+    response_description="Exportação criada e enfileirada.",
+    responses={
+        **NOT_FOUND_RESPONSE,
+        **VALIDATION_ERROR_RESPONSE,
+        202: {"description": "Exportação aceita e enfileirada."},
+    },
 )
 def request_export(
-    run_id: str,
     payload: ExportRequest,
+    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
     db: Session = Depends(get_db),
     actor_id: str = Depends(get_current_user_id),
 ):
@@ -163,10 +243,17 @@ def request_export(
     return serialize_export(export)
 
 
-@router.get("/{run_id}/exports/{export_id}", response_model=ExportResponse)
+@router.get(
+    "/{run_id}/exports/{export_id}",
+    response_model=ExportResponse,
+    summary="Consultar exportação do run",
+    description="Retorna status e caminho de uma exportação associada a um run específico.",
+    response_description="Exportação encontrada para o run.",
+    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
+)
 def get_export_for_run(
-    run_id: str,
-    export_id: str,
+    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
+    export_id: str = PathParam(..., description="UUID da exportação."),
     db: Session = Depends(get_db),
 ):
     return serialize_export(results_service.get_export(db, export_id, run_id=run_id))

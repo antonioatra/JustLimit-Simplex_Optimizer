@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -97,7 +97,7 @@ class SummaryCard(BaseModel):
 
 
 class SimulationSummaryResponse(BaseModel):
-    run_id: str
+    run_id: Union[int, str]
     scenario_id: int
     cards: List[SummaryCard]
 
@@ -123,7 +123,7 @@ class OptimizedMetrics(BaseModel):
 
 
 class ComparisonResponse(BaseModel):
-    run_id: str
+    run_id: Union[int, str]
     baseline: BaselineMetrics
     optimized: OptimizedMetrics
     delta_limite_total: float
@@ -139,7 +139,7 @@ class DistributionBucket(BaseModel):
 
 
 class DistributionResponse(BaseModel):
-    run_id: str
+    run_id: Union[int, str]
     dimension: str
     buckets: List[DistributionBucket]
 
@@ -152,7 +152,7 @@ class RiskReturnPoint(BaseModel):
 
 
 class RiskReturnCurveResponse(BaseModel):
-    run_id: str
+    run_id: Union[int, str]
     points: List[RiskReturnPoint]
 
 
@@ -166,5 +166,5 @@ class DecilImpact(BaseModel):
 
 
 class ClusterImpactResponse(BaseModel):
-    run_id: str
+    run_id: Union[int, str]
     clusters: List[DecilImpact]

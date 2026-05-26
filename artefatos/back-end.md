@@ -47,10 +47,12 @@ apps/
 │   ├── test_simplex.py
 │   ├── test_solver_referencia.py
 │   ├── requirements.txt
-│   └── analise_modelo/
-│       ├── analise_sensibilidade.py
-│       ├── analise_sensibilidade_numeros.md
-│       └── csv_teste.csv
+│   ├── analise_modelo/
+│   │   ├── analise_sensibilidade.py
+│   │   ├── analise_sensibilidade_numeros.md
+│   │   └── csv_teste.csv
+│   └── notebooks/
+│       └── ler_parquet.ipynb
 │
 ├── backend/
 │   ├── .dockerignore
@@ -70,6 +72,18 @@ apps/
 │   │   ├── modules/
 │   │   │   ├── simulacao/
 │   │   │   ├── otimizador/
+│   │   │   │   ├── clustering.py
+│   │   │   │   ├── constraints.py
+│   │   │   │   ├── consumers.py
+│   │   │   │   ├── dantzig_wolfe.py
+│   │   │   │   ├── jobs.py
+│   │   │   │   ├── models.py
+│   │   │   │   ├── objective.py
+│   │   │   │   ├── repository.py
+│   │   │   │   ├── router.py
+│   │   │   │   ├── schemas.py
+│   │   │   │   ├── service.py
+│   │   │   │   └── solver.py
 │   │   │   └── resultados/
 │   │   ├── shared/
 │   │   │   ├── csv_parser.py
@@ -87,7 +101,16 @@ apps/
 │   │   ├── modulo_otimizador.md
 │   │   └── modulo_resultados.md
 │   ├── tests/
-│   │   └── smoke_flow.py
+│   │   ├── integration/
+│   │   │   ├── base_ref_m1_v2_flow.py
+│   │   │   ├── test_base_ref_m1_v2_flow.py
+│   │   │   └── fixtures/
+│   │   │       └── base_ref_M1_v2_amostra.csv
+│   │   ├── simulacao/
+│   │   ├── smoke_flow.py
+│   │   ├── simulacao_flow.py
+│   │   ├── results_flow.py
+│   │   └── test_otimizador.py
 │   ├── pyproject.toml
 │   ├── uv.lock
 │   └── README.md
@@ -118,9 +141,9 @@ O back-end e o otimizador foram mantidos separados porque possuem ciclos de exec
 
 ## 4. Back-end implementado
 
-O back-end foi implementado em FastAPI e organizado como uma aplicação modular. A aplicação principal está em `apps/backend/app/main.py`, configura CORS, inicializa o banco no startup, expõe o endpoint de saúde `GET /health` e registra o router do módulo `resultados`.
+O back-end foi implementado em FastAPI e organizado como uma aplicação modular. A aplicação principal está em `apps/backend/app/main.py`, configura CORS, inicializa o banco no startup, expõe o endpoint de saúde `GET /health` e registra os routers dos módulos `simulacao`, `otimizador` e `resultados`.
 
-No estado atual, o módulo `resultados` já possui rotas, schemas, camada de serviço, camada de repositório, modelos SQLAlchemy, filtros, auditoria, exportação CSV/Excel e consumers usados pelos workers. Os módulos `simulacao` e `otimizador` ainda estão preparados como scaffolds estruturais, com contratos definidos para receber as próximas regras de domínio.
+No estado atual, os três módulos principais já possuem rotas, schemas e regras de domínio implementadas. O módulo `simulacao` recebe e valida CSVs, cria cenários e expõe métricas agregadas. O módulo `otimizador` cria execuções assíncronas, aciona o solver e controla status. O módulo `resultados` consulta resultados individuais, gera comparações, distribuições, histórico, auditoria e exportações CSV/Excel.
 
 Componentes já criados:
 
@@ -135,6 +158,8 @@ Componentes já criados:
 | Segurança | `app/core/security.py` | Ponto de extensão para autenticação/autorização. |
 | Workers | `app/workers/*.py` | Tasks Celery de otimização, materialização de resultados e exportação. |
 | Módulos de domínio | `app/modules/*` | Estrutura modular para simulação, otimizador e resultados. |
+| Rotas de simulação | `app/modules/simulacao/router.py` | Endpoints HTTP de upload, validação, preview, cenários, resumo, comparação e distribuições de simulação. |
+| Rotas de otimização | `app/modules/otimizador/router.py` | Endpoints HTTP de criação de run, status, detalhe, cancelamento e reprocessamento. |
 | Rotas de resultados | `app/modules/resultados/router.py` | Endpoints HTTP de histórico, clientes, comparação, distribuições, exportações e auditoria. |
 | Serviço de resultados | `app/modules/resultados/service.py` | Orquestra casos de uso, validações, agregações, exportações e auditoria. |
 | Repositório de resultados | `app/modules/resultados/repository.py` | Concentra consultas e gravações SQLAlchemy do módulo. |
@@ -193,7 +218,7 @@ Os principais padrões e decisões arquiteturais usados no back-end são:
 | Fallback resiliente | `ResultsService.request_export()` | Tentar enfileirar exportação no Celery e executar inline se o broker estiver indisponível. |
 | Audit Trail | `AuditLog` e `create_audit()` | Registrar ações relevantes para rastreabilidade. |
 
-Esses padrões deixam o back-end pronto para evoluir sem deslocar responsabilidades. Por exemplo, quando `simulacao` e `otimizador` saírem do scaffold, eles podem seguir a mesma estrutura de router, service, repository, models e consumers já usada em `resultados`.
+Esses padrões deixam o back-end pronto para evoluir sem deslocar responsabilidades. Como `simulacao`, `otimizador` e `resultados` seguem a mesma estrutura de router, service, repository, models e consumers, novas regras podem ser adicionadas sem concentrar lógica diretamente nos endpoints.
 
 **Sobre os diagramas:** As Figuras 4 e 5 são diagramas de componentes. Esse tipo de diagrama aprofunda um container específico e mostra como suas partes internas se organizam, como rotas, serviços, repositórios, modelos, workers e utilitários. A referência conceitual é o nível de componentes do [C4 Model](https://c4model.com/), usado para mostrar a estrutura interna de uma aplicação sem chegar ao nível de classes ou funções específicas.
 
@@ -215,25 +240,40 @@ Esses padrões deixam o back-end pronto para evoluir sem deslocar responsabilida
 
 O front-end possui três fluxos principais: simulador, comparação e histórico. Para atender esses fluxos, o back-end foi desenhado com operações de upload/validação, criação de cenário, execução assíncrona, consulta de resultados, comparação, auditoria e exportação.
 
-No estado atual do código, o endpoint de saúde e as operações do módulo `resultados` estão implementados. Os módulos `simulacao` e `otimizador` permanecem como contratos planejados e scaffolds de implementação.
+No estado atual do código, o endpoint de saúde e as operações dos módulos `simulacao`, `otimizador` e `resultados` estão implementados e documentados no Swagger/OpenAPI.
 
 ### 5.1 Operações implementadas
 
 | Método | Rota | Status | Uso |
 |---|---|---|---|
 | `GET` | `/health` | Implementado e testado | Verifica se a API está online e se a aplicação FastAPI inicializa. |
-| `GET` | `/resultados/historico` | Implementado e testado | Lista execuções anteriores a partir de `optimization_runs` quando a tabela existir ou dos resultados gravados. |
-| `GET` | `/resultados/historico/{run_id}` | Implementado | Retorna metadados de uma execução específica. |
+| `POST` | `/simulacoes/datasets/upload` | Implementado e testado | Recebe CSV de clientes e persiste o dataset validado. |
+| `GET` | `/simulacoes/datasets/{dataset_id}/preview` | Implementado e testado | Retorna amostra paginada dos dados importados. |
+| `GET` | `/simulacoes/datasets/{dataset_id}/validation` | Implementado e testado | Consulta erros e avisos da validação do dataset. |
+| `POST` | `/simulacoes/cenarios` | Implementado e testado | Cria cenário com parâmetros econômicos e de risco. |
+| `GET` | `/simulacoes/cenarios/{scenario_id}` | Implementado e testado | Recupera parâmetros de um cenário salvo. |
+| `GET` | `/simulacoes/{run_id}/summary` | Implementado e testado | Retorna cards consolidados da execução. |
+| `GET` | `/simulacoes/{run_id}/comparison` | Implementado e testado | Compara baseline e resultado otimizado. |
+| `GET` | `/simulacoes/{run_id}/distributions` | Implementado e testado | Agrega resultados por renda, risco, safra ou decisão. |
+| `GET` | `/simulacoes/{run_id}/risk-return-curve` | Implementado e testado | Retorna curva risco-retorno por decil. |
+| `GET` | `/simulacoes/{run_id}/cluster-impact` | Implementado e testado | Retorna impacto por cluster/decil. |
+| `POST` | `/otimizacoes` | Implementado e testado | Cria execução assíncrona de otimização. |
+| `GET` | `/otimizacoes/{run_id}` | Implementado e testado | Consulta metadados da execução. |
+| `GET` | `/otimizacoes/{run_id}/status` | Implementado e testado | Consulta status da execução. |
+| `POST` | `/otimizacoes/{run_id}/cancel` | Implementado e testado | Cancela execução em andamento ou bloqueia runs finalizados. |
+| `POST` | `/otimizacoes/{run_id}/retry` | Implementado e testado | Reprocessa execução com falha ou bloqueia runs finalizados. |
+| `GET` | `/resultados/historico` | Implementado e testado | Lista execuções anteriores. |
+| `GET` | `/resultados/historico/{run_id}` | Implementado e testado | Retorna metadados de uma execução específica. |
 | `GET` | `/resultados/auditoria` | Implementado e testado | Lista eventos auditáveis, com filtro opcional por `run_id`. |
-| `GET` | `/resultados/exports/{export_id}` | Implementado | Consulta uma exportação diretamente pelo identificador. |
+| `GET` | `/resultados/exports/{export_id}` | Implementado e testado | Consulta uma exportação diretamente pelo identificador. |
 | `GET` | `/resultados/{run_id}/clientes` | Implementado e testado | Lista resultados individuais com filtros e paginação. |
 | `GET` | `/resultados/{run_id}/clientes/{token}` | Implementado e testado | Consulta detalhe auditável de um cliente. |
 | `GET` | `/resultados/{run_id}/comparison` | Implementado e testado | Compara estratégia atual e estratégia otimizada. |
 | `GET` | `/resultados/{run_id}/distributions` | Implementado e testado | Agrega resultados por decil, perfil de risco, safra ou decisão. |
-| `POST` | `/resultados/{run_id}/exports` | Implementado | Solicita exportação CSV ou Excel e registra auditoria. |
-| `GET` | `/resultados/{run_id}/exports/{export_id}` | Implementado | Consulta status da exportação dentro de uma execução. |
+| `POST` | `/resultados/{run_id}/exports` | Implementado e testado | Solicita exportação CSV ou Excel e registra auditoria. |
+| `GET` | `/resultados/{run_id}/exports/{export_id}` | Implementado e testado | Consulta status da exportação dentro de uma execução. |
 
-Resposta esperada:
+Resposta esperada de `GET /health`:
 
 ```json
 {
@@ -251,6 +291,10 @@ Resposta esperada:
 | `POST` | `/simulacoes/cenarios` | `simulacao` | Criar cenário com LGD, taxa de uso, limites e tolerâncias. |
 | `GET` | `/simulacoes/cenarios/{scenario_id}` | `simulacao` | Recuperar parâmetros de um cenário salvo. |
 | `GET` | `/simulacoes/{run_id}/summary` | `simulacao` | Consultar resumo consolidado da execução. |
+| `GET` | `/simulacoes/{run_id}/comparison` | `simulacao` | Comparar baseline e cenário otimizado. |
+| `GET` | `/simulacoes/{run_id}/distributions` | `simulacao` | Agregar resultados por renda, risco, safra ou decisão. |
+| `GET` | `/simulacoes/{run_id}/risk-return-curve` | `simulacao` | Exibir curva risco-retorno por decis de risco. |
+| `GET` | `/simulacoes/{run_id}/cluster-impact` | `simulacao` | Exibir impacto por cluster/decil. |
 
 ### 5.3 Contrato de otimização
 
@@ -259,6 +303,7 @@ Resposta esperada:
 | `POST` | `/otimizacoes` | `otimizador` | Criar uma execução assíncrona de otimização a partir de um cenário. |
 | `GET` | `/otimizacoes/{run_id}` | `otimizador` | Consultar metadados da execução. |
 | `GET` | `/otimizacoes/{run_id}/status` | `otimizador` | Atualizar tela de progresso sem bloquear a interface. |
+| `POST` | `/otimizacoes/{run_id}/cancel` | `otimizador` | Cancelar uma execução em andamento. |
 | `POST` | `/otimizacoes/{run_id}/retry` | `otimizador` | Reexecutar uma otimização que falhou. |
 
 ### 5.4 Contrato de resultados
@@ -312,15 +357,16 @@ O fluxo esperado é:
 6. Os resultados são persistidos.
 7. O front-end acompanha a execução por consulta de status.
 
-No código atual, essa decisão está parcialmente materializada com Celery e já é usada no módulo de resultados:
+No código atual, essa decisão está implementada com Celery e usada pelos fluxos de otimização, materialização de resultados e exportação:
 
 - `app/core/celery_app.py` cria a aplicação Celery e registra as tasks;
-- a fila `optimization` fica reservada para execuções do otimizador, ainda com task placeholder;
+- a fila `optimization` executa `process_simulation_requested`, que carrega dataset e cenário, roda o solver e persiste resultados individuais;
 - a fila `results` executa `materialize_simulation_completed`, que chama o consumer de resultados e grava métricas materializadas;
 - a fila `exports` executa `process_export_requested`, que gera CSV ou Excel e atualiza o status da exportação;
 - `ResultsService.request_export()` tenta publicar a tarefa no Celery e possui fallback inline para ambientes sem broker disponível;
 - `tests/smoke_flow.py` valida que a API e o registro de tasks inicializam corretamente;
-- `tests/results_flow.py` valida endpoints do módulo `resultados`, auditoria e exportação CSV.
+- `tests/results_flow.py` valida endpoints do módulo `resultados`, auditoria e exportação CSV;
+- `tests/integration/base_ref_m1_v2_flow.py` valida o fluxo completo com CSV real.
 
 **Sobre os diagramas:** As Figuras 9 e 10 representam a arquitetura orientada a eventos e o processamento assíncrono por workers. Em arquiteturas desse tipo, partes do sistema se comunicam por eventos, reduzindo acoplamento entre quem solicita uma ação e quem executa o processamento. Como referência, a AWS descreve arquitetura orientada a eventos como um estilo em que sistemas trabalham em conjunto emitindo e respondendo a eventos: [AWS EventBridge Events Reference](https://docs.aws.amazon.com/eventbridge/latest/ref/welcome.html).
 
@@ -387,127 +433,136 @@ token
 
 ## 8. Otimizador implementado
 
-O otimizador está implementado em `apps/algoritmo_simplex`. Ele resolve uma versão reduzida e testável do problema de definição de limites, usando 10 clientes por execução.
+O otimizador está implementado em `apps/backend/app/modules/otimizador`. O módulo oferece dois caminhos de resolução complementares: um solver MVP determinístico para o fluxo REST API e um solver baseado em Decomposição de Dantzig-Wolfe com Simplex para execuções de grande volume, ambos implementados sem bibliotecas prontas de otimização (apenas numpy para operações vetorizadas e álgebra de matrizes).
 
 Arquivos principais:
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `algoritmo_simplex.py` | Lê CSV, monta o modelo, executa Simplex, aplica pós-processamento e salva CSV de saída. |
-| `funcao_objetivo.py` | Calcula os coeficientes da função objetivo. |
-| `solver_referencia.py` | Valida a solução contra um solver de referência, usado apenas para comparação. |
-| `test_simplex.py` | Testa tableau, pivôs, LPs conhecidos e regras de inadimplência. |
-| `test_funcao_objetivo.py` | Testa normalização de propensão e coeficientes da função objetivo. |
-| `test_solver_referencia.py` | Testa a referência de validação e o controle físico. |
+| `apps/backend/app/modules/otimizador/solver.py` | Implementa o algoritmo Simplex completo (`simplex_mestre`) com tableau, pivotação Gauss-Jordan e extração de preços duais, usado pelo PL mestre do DW; e o solver MVP determinístico (`run_solver`), heurística gulosa usada pelo fluxo REST API. |
+| `apps/backend/app/modules/otimizador/dantzig_wolfe.py` | Executa a geração de colunas de Dantzig-Wolfe: em cada iteração resolve o subproblema de precificação de forma vetorizada (O(N) com numpy), gera uma proposta de carteira e entrega ao Simplex mestre até convergência (tipicamente 2–10 iterações). |
+| `apps/backend/app/modules/otimizador/objective.py` | Calcula os coeficientes `c_i = P_contrato_i × (T × u × r_ic − PD_i × LGD)` de forma vetorizada (`calcular_c`) para o pipeline DW e de forma escalar (`objective_coefficient`) para o solver MVP. |
+| `apps/backend/app/modules/otimizador/constraints.py` | Define todas as restrições do LP: máscara de elegibilidade, tetos individuais com multiplicador de risco por faixa de PD, baselines históricos de inadimplência física e financeira, pós-processamento discreto (múltiplo de R$ 50, piso de R$ 200) e cálculo de inadimplência física pós-processamento. |
+| `apps/backend/app/modules/otimizador/clustering.py` | Atribui IDs de cluster a cada cliente elegível combinando bins de score interno (10 bins), renda estimada (5 bins por quantis) e faixa etária, para o relatório agregado por segmento. Não interfere na otimização. |
+| `apps/backend/app/modules/otimizador/router.py` | Cinco rotas HTTP: `POST /otimizacoes` (cria e enfileira), `GET /otimizacoes/{run_id}` (metadados), `GET /otimizacoes/{run_id}/status` (progresso), `POST /otimizacoes/{run_id}/cancel` e `POST /otimizacoes/{run_id}/retry`. |
+| `apps/backend/app/modules/otimizador/service.py` | Orquestra o fluxo: valida o cenário, cria o `OptimizationRun`, publica a task Celery via `jobs.py`, executa o solver no consumer e aciona a materialização de resultados ao concluir. |
+| `apps/backend/app/modules/otimizador/consumers.py` | Adapta o payload assíncrono recebido do worker Celery para chamadas da camada de serviço, abrindo e fechando a sessão de banco. |
+| `apps/backend/app/modules/otimizador/jobs.py` | Publica a task `process_simulation_requested` na fila Celery `optimization`. |
+| `apps/backend/app/modules/otimizador/models.py` | Modelos SQLAlchemy: `OptimizationRun`, `OptimizationError`, `OptimizationLog`, `EventMessage` e `DeadLetterEvent`. |
+| `apps/backend/app/modules/otimizador/schemas.py` | Contratos Pydantic de entrada e saída das rotas HTTP do módulo. |
+| `apps/backend/app/modules/otimizador/repository.py` | Encapsula consultas e gravações SQLAlchemy: criação de run, atualização de status, marcação de conclusão e falha. |
+| `apps/backend/tests/test_otimizador.py` | Suíte de testes unitários e de performance com pytest cobrindo Simplex, DW, restrições, função objetivo e clustering. |
 
 ### 8.1 Natureza do problema
 
 Para cada cliente `i`, o modelo decide:
 
 ```text
-L_i = limite de crédito ofertado ao cliente i
+L_i = limite de crédito a conceder ao cliente i
 ```
 
 O objetivo é maximizar a rentabilidade líquida esperada da carteira. A formulação usa:
 
 - `pd_produto`: probabilidade de inadimplência no produto;
-- `score_propensao_contrato`: peso relativo de propensão de contratação;
-- `delta_capacidade_pagamento`: capacidade líquida de pagamento;
-- `flag_filtros`: restrição de elegibilidade;
-- `limite_ofertado` e `over30mob3`: dados históricos usados para baselines;
-- `LGD`: perda dado default;
-- taxa de uso, taxa de interchange e horizonte médio de 22 meses.
+- `score_propensao_contrato`: propensão relativa de contratação, normalizada por min-max global sobre todo o dataset;
+- `delta_capacidade_pagamento`: capacidade líquida de pagamento (define o teto individual por cliente);
+- `flag_filtros`: restrição de elegibilidade de negócio;
+- `over30mob3` e `limite_ofertado`: dados históricos para calcular os baselines de inadimplência;
+- `LGD`, taxa de uso, taxa de interchange e horizonte de 22 meses: parâmetros econômicos fixados pelo parceiro.
 
 ### 8.2 Função objetivo
 
-A função objetivo implementada é:
+A função objetivo implementada em `objective.py` é:
 
 ```text
-max Z = soma Li * P_contrato_i * (T * u * r_ic - PD_i * LGD)
+max Z = Σ L_i × c_i
 ```
 
-Onde:
+onde:
+
+```text
+c_i = P_contrato_i × (T × u × r_ic − PD_i × LGD)
+```
 
 | Símbolo | Parâmetro no código | Valor padrão |
 |---|---|---|
 | `T` | `TEMPO_MEDIO_MESES` | `22` |
 | `u` | `TAXA_UTILIZACAO` | `0.75` |
-| `r_ic` | `TAXA_INTERCHANGE` | `0.0175` |
+| `r_ic` | `TAXA_INTERCAMBIO` | `0.0175` |
 | `LGD` | `LGD` | `0.80` |
-| `P_contrato_i` | normalização min-max de `score_propensao_contrato` | calculado na base elegível |
+| `P_contrato_i` | normalização min-max de `score_propensao_contrato` | calculado sobre todo o dataset |
 
 Com os parâmetros padrão:
 
 ```text
-T * u * r_ic = 22 * 0.75 * 0.0175 = 0.28875
+T × u × r_ic = 22 × 0,75 × 0,0175 = 0,28875
 ```
 
-Logo, clientes com `PD_i` suficientemente alto passam a ter coeficiente negativo e tendem a receber limite zero na solução ótima.
+Clientes com `PD_i` acima do limiar de rentabilidade (≈ 36,1%) recebem coeficiente negativo e tendem a ter limite zero na solução ótima.
 
 ### 8.3 Restrições do modelo
 
-O modelo monta restrições no formato:
-
-```text
-A x <= b
-x >= 0
-```
-
-As restrições implementadas são:
+As restrições implementadas em `constraints.py` são:
 
 | Restrição | Forma implementada | Finalidade |
 |---|---|---|
-| Teto individual | `Li <= min(delta_capacidade_pagamento_i * multiplicador_i, 25000)` | Evitar limite acima da capacidade ajustada pelo risco. |
-| Pre-filtro | `Li <= 0` quando `flag_filtros = 1` ou `delta_capacidade_pagamento <= 0` | Impedir concessão a clientes inelegíveis. |
-| Volume total | `soma Li <= 10000` | Controle operacional simplificado para a amostra de 10 clientes. |
-| Inadimplência financeira | `soma((rho * PD_i - InadFin_base) * Li) <= 0` | Garantir risco financeiro abaixo do baseline histórico. |
-| Não negatividade | `Li >= 0` | Condição padrão do Simplex. |
+| Elegibilidade | `flag_filtros == 0` e `delta_cap > 0` | Exclui clientes com restrição de negócio ou sem capacidade de pagamento. |
+| Teto individual | `L_i ≤ min(delta_cap_i × mult_risco(PD_i), R$ 25.000)` | Limita a exposição por cliente conforme faixa de risco. |
+| Inadimplência financeira | `Σ (ρ × PD_i − base_inad_fin) × L_i ≤ 0` | Mantém o risco financeiro ponderado por volume abaixo do histórico. |
+| Inadimplência física | `ρ × média(PD_i \| aprovados) ≤ base_inad_fisica` | Verificada após pós-processamento; se violada, aperta a restrição financeira e re-resolve. |
+| Não negatividade | `L_i ≥ 0` | Condição padrão do LP. |
 
-O multiplicador de risco usado no teto individual é:
+O multiplicador de risco aplicado ao teto individual é:
 
 ```text
-PD <= 0.30  -> multiplicador = 3.0
-PD <= 0.45  -> multiplicador = 2.0
-PD > 0.45   -> multiplicador = 1.0
+PD ≤ 0,30  →  multiplicador = 3×  (baixo risco)
+PD ≤ 0,45  →  multiplicador = 2×  (médio risco)
+PD > 0,45  →  multiplicador = 1×  (alto risco)
 ```
 
 ### 8.4 Pós-processamento
 
-Após resolver o LP contínuo, o algoritmo aplica regras operacionais:
+Após o LP contínuo ser resolvido, `pos_processar_limites` em `constraints.py` aplica:
 
-- arredonda o limite para baixo no múltiplo de R$ 50;
-- zera limites abaixo do mínimo operacional de R$ 200;
-- zera clientes inelegíveis por filtro ou capacidade;
-- calcula receita, perda e resultado esperado;
-- calcula inadimplência física em escala `over30mob3`;
-- se a inadimplência física estourar o baseline, reexecuta o modelo apertando gradualmente o baseline financeiro.
+- clipa valores negativos a zero por segurança numérica;
+- arredonda para o múltiplo de R$ 50 imediatamente inferior;
+- zera limites abaixo do piso operacional de R$ 200.
 
-Essa decisão preserva a linearidade do problema resolvido pelo Simplex. A imposição direta de múltiplos de R$ 50 e da regra "zero ou pelo menos R$ 200" exigiria variáveis inteiras/binárias, aumentando a complexidade para além do escopo desta primeira versão.
+O arredondamento é sempre para baixo para garantir que os tetos individuais e o orçamento de volume permaneçam satisfeitos após a discretização. Se a inadimplência física calculada por `calcular_inadimplencia_fisica` exceder o baseline histórico, o solver aperta gradualmente o baseline financeiro e re-resolve, preservando a linearidade do problema.
 
-### 8.5 Algoritmo clássico exato
+### 8.5 Algoritmo clássico exato: Dantzig-Wolfe com Simplex
 
-O método Simplex foi implementado manualmente, sem uso de bibliotecas prontas de otimização. As etapas principais são:
+O algoritmo principal é a **Decomposição de Dantzig-Wolfe** com geração de colunas, usando o **Simplex** como solver do PL mestre. Ambos implementados sem bibliotecas de otimização prontas — apenas numpy para operações vetorizadas e inversão de matrizes.
 
-1. montar o tableau inicial no formato `[A | I | b]`;
-2. escolher a coluna pivô pela regra de Dantzig;
-3. escolher a linha pivô pelo teste da razão mínima;
-4. aplicar pivoteamento por Gauss-Jordan;
-5. repetir até não existirem coeficientes negativos na linha objetivo;
-6. extrair a solução das colunas básicas;
-7. calcular o valor ótimo.
+**Por que Dantzig-Wolfe?**
 
-Funções principais:
+O LP original tem uma variável `L_i` por cliente. Para 1 milhão de clientes, um tableau direto teria ~1M × 1M células. A decomposição trabalha com "propostas de carteira" (`λ_p`), onde cada proposta define quais clientes incluir e quanto conceder. O PL mestre tem apenas 3 restrições (volume, risco financeiro e convexidade) e P variáveis (P = número de iterações realizadas, tipicamente 2–10).
 
-| Função | Papel |
-|---|---|
-| `montar_tableau(A, b, c)` | Cria o tableau inicial do Simplex. |
-| `encontrar_coluna_pivo(tableau)` | Escolhe a variável entrante. |
-| `encontrar_linha_pivo(tableau, col)` | Escolhe a variável que sai da base. |
-| `pivotear(tableau, linha, col)` | Executa Gauss-Jordan. |
-| `extrair_solucao(tableau, qtd_variaveis)` | Lê a solução final. |
-| `simplex(A, b, c)` | Orquestra a execução do algoritmo. |
+**Fluxo de execução em `dantzig_wolfe.py` e `solver.py`:**
 
-**Sobre os diagramas:** As Figuras 12 e 13 são diagramas de fluxo de otimização. Eles representam as etapas internas do motor matemático, desde a preparação dos dados até a montagem do modelo linear, execução do Simplex, validação e pós-processamento. Como referência para o tipo de representação, a ASQ descreve fluxogramas como diagramas de etapas sequenciais de um processo; para o método usado no otimizador, a Britannica define o Simplex como uma técnica de programação linear para resolver problemas com função objetivo e restrições lineares.
+1. inicializar com proposta vazia (nenhum cliente incluído);
+2. resolver o PL mestre com `simplex_mestre`, extraindo preços duais (π_vol, π_risco, σ);
+3. subproblema de precificação vetorizado O(N): `rc_i = c_i − π_vol − π_risco × coef_risco_i`;
+4. incluir clientes com `rc_i > 0` na nova proposta;
+5. se custo reduzido da proposta `≤ ε` → convergiu;
+6. caso contrário, adicionar proposta ao mestre e repetir;
+7. recuperar solução primal como combinação convexa das propostas geradas.
+
+**Funções principais:**
+
+| Função | Arquivo | Papel |
+|---|---|---|
+| `simplex_mestre(A, b, c)` | `solver.py` | Resolve o PL mestre pelo tableau Simplex com extração de preços duais. |
+| `resolver(c, u, coef_risco, volume_max)` | `dantzig_wolfe.py` | Orquestra a geração de colunas DW e retorna a alocação ótima contínua. |
+| `calcular_c(pd, score, score_min, score_max)` | `objective.py` | Calcula os coeficientes objetivo vetorizados para N clientes. |
+| `calcular_mascara_elegivel(flag, delta_cap)` | `constraints.py` | Filtra clientes elegíveis por máscara booleana. |
+| `calcular_limites_superiores(delta_cap, pd)` | `constraints.py` | Calcula tetos individuais com multiplicador de risco. |
+| `calcular_bases(flag_contrato, over30, limite)` | `constraints.py` | Calcula baselines históricos de inadimplência física e financeira. |
+| `pos_processar_limites(l_continuo)` | `constraints.py` | Discretiza limites contínuos para múltiplos de R$ 50 com piso de R$ 200. |
+| `calcular_inadimplencia_fisica(pd, l_final, rho)` | `constraints.py` | Verifica a taxa de inadimplência física esperada pós-processamento. |
+| `run_solver(dataset_rows, parameters)` | `solver.py` | Solver MVP guloso usado pelo fluxo REST API. |
+
+**Sobre os diagramas:** As Figuras 12 e 13 são diagramas de fluxo de otimização. Eles representam as etapas internas do motor matemático, desde a preparação dos dados até a montagem do modelo linear, execução do algoritmo, validação e pós-processamento. Como referência para o tipo de representação, a ASQ descreve fluxogramas como diagramas de etapas sequenciais de um processo; para o método usado no otimizador, a Britannica define o Simplex como uma técnica de programação linear para resolver problemas com função objetivo e restrições lineares.
 
 <div align="center">
   <p><sub>Figura 12 - Fluxo matemático do otimizador</sub></p>
@@ -521,49 +576,67 @@ Funções principais:
   <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
 </div>
 
-**Explicação dos diagramas:** A Figura 12 mostra o fluxo lógico do otimizador: seleção de clientes elegíveis, cálculo dos coeficientes da função objetivo, montagem das restrições, execução do Simplex e aplicação das regras de pós-processamento. Essa sequência traduz a modelagem matemática em passos executáveis no código. A Figura 13 complementa essa visão ao mostrar como os parâmetros de entrada alimentam o modelo linear e como os resultados passam por validações de negócio antes de serem aceitos. A solução contínua obtida pelo Simplex precisa ser arredondada, comparada com limites mínimos e testada contra regras de elegibilidade e inadimplência. O resultado final é um conjunto de limites recomendados que pode ser comparado com a política atual e analisado pelo usuário.
+**Explicação dos diagramas:** A Figura 12 mostra o fluxo lógico do otimizador: filtragem de clientes elegíveis, cálculo vetorizado dos coeficientes da função objetivo, geração de colunas de Dantzig-Wolfe, resolução do PL mestre pelo Simplex e pós-processamento dos limites. Cada iteração DW adiciona uma proposta de carteira ao mestre até a convergência. A Figura 13 complementa essa visão mostrando como os parâmetros de entrada alimentam o modelo linear e como os resultados passam por validações antes de serem aceitos. A solução contínua obtida pelo DW é discretizada para múltiplos de R$ 50, verificada contra os baselines de inadimplência e, se necessário, o ciclo é repetido com restrição financeira mais apertada. O resultado final é um conjunto de limites recomendados por cliente, disponível para consulta, comparação e exportação pelo front-end.
 
 ## 9. Estado atual da integração back-end/otimizador
 
-A integração entre o back-end FastAPI e o motor matemático está desenhada na arquitetura e preparada na estrutura de pastas, mas ainda não está conectada de ponta a ponta.
+A integração entre o back-end FastAPI e o motor matemático está conectada de ponta a ponta para o fluxo REST API: o usuário envia o CSV, cria um cenário, solicita uma otimização, acompanha o status e consulta os resultados materializados.
 
 Estado atual:
 
 | Parte | Estado | Observação |
 |---|---|---|
-| API FastAPI | Implementada | Inicializa, configura CORS, cria tabelas e registra o router de resultados. |
+| API FastAPI | Implementada | Inicializa, configura CORS, cria tabelas e registra os routers de simulação, otimizador e resultados. |
 | Módulo `resultados` | Implementado | Consulta resultados, compara estratégias, gera distribuições, exporta arquivos e registra auditoria. |
-| Módulo `simulacao` | Scaffold | Estrutura criada para upload, validação de dataset, cenários e métricas. |
-| Módulo `otimizador` | Scaffold | Estrutura criada para runs, solver, restrições, jobs e consumers. |
-| Worker de otimização | Placeholder | A task `workers.optimization.process_simulation_requested` está registrada, mas ainda retorna `not_implemented`. |
+| Módulo `simulacao` | Implementado | Upload, validação de dataset, preview, cenários e métricas de simulação. |
+| Módulo `otimizador` | Implementado | Router com 5 rotas, service, repository, models, schemas, consumers, solver (Simplex + MVP), Dantzig-Wolfe, constraints, objective, clustering e jobs. |
+| Worker de otimização | Implementado | A task `workers.optimization.process_simulation_requested` roteia para dois caminhos: DW via Parquet (grande volume) ou solver MVP via banco (fluxo REST). |
 | Worker de resultados | Implementado | Materializa métricas com base nos resultados persistidos. |
 | Worker de exportação | Implementado | Gera CSV ou Excel a partir dos resultados persistidos. |
-| Otimizador Simplex | Implementado fora da API | O motor em `apps/algoritmo_simplex` executa manualmente por script e possui testes próprios. |
+| Otimizador Simplex standalone | Implementado | O motor em `apps/algoritmo_simplex` executa manualmente por script e possui suíte própria de 47 testes unitários. |
 
-O próximo ponto de integração é fazer o módulo `otimizador` chamar o motor Simplex a partir da task `process_simulation_requested`. Esse fluxo deve receber `dataset_id`, `scenario_id` e `run_id`, carregar os dados validados, executar o solver, gravar `optimization_client_results` e publicar ou acionar a materialização de métricas. A estrutura atual já prevê esse caminho por meio de Celery, consumers, repositories e tabelas de resultados.
+O fluxo de integração entre API e otimizador está implementado de ponta a ponta. Quando o front-end chama `POST /otimizacoes`, o service cria o `OptimizationRun`, enfileira a task `process_simulation_requested` via Celery, e o worker carrega os dados do banco, executa o solver MVP, persiste os resultados em `optimization_client_results` e aciona a materialização de métricas. Para execuções diretas de grande volume, o worker aceita também um payload com `file_path` e executa a Decomposição de Dantzig-Wolfe sobre o arquivo Parquet, retornando métricas de carteira sem gravar resultados individuais no banco.
 
 ## 10. Testes realizados
 
-### 10.1 Back-end
+Os testes do back-end foram organizados em três níveis: testes unitários dos módulos, scripts de fluxo executáveis diretamente e teste de integração com CSV real. A suíte principal roda com `pytest`, enquanto os scripts de fluxo também podem ser executados isoladamente para validar cenários de ponta a ponta.
 
-O teste de fumaça do back-end valida:
+### 10.1 Como executar os testes do back-end
 
-- inicialização da aplicação FastAPI;
-- resposta do endpoint `GET /health`;
-- registro das tasks Celery planejadas.
+Na raiz do projeto, execute:
 
-Comando:
+```bash
+cd apps/backend
+uv sync
+uv run --with pytest python -m pytest tests
+```
+
+Para rodar o teste de integração completo com o CSV real:
+
+```bash
+cd apps/backend
+uv run python tests/integration/base_ref_m1_v2_flow.py
+```
+
+Para validar compilação dos módulos Python:
+
+```bash
+cd apps/backend
+uv run python -m compileall app tests
+```
+
+Testes e fluxos individuais úteis durante desenvolvimento:
 
 ```bash
 cd apps/backend
 uv run python tests/smoke_flow.py
+uv run python tests/simulacao_flow.py
+uv run python tests/results_flow.py
+uv run --with pytest python -m pytest tests/test_otimizador.py -v
+uv run --with pytest python -m pytest tests/integration/test_base_ref_m1_v2_flow.py -q
 ```
 
-Resultado obtido:
-
-```text
-smoke ok: health endpoint and celery task registry
-```
+### 10.2 Validação Docker e Swagger
 
 Também foi validada a execução containerizada do back-end com Docker Compose. A stack sobe quatro serviços:
 
@@ -572,12 +645,14 @@ Também foi validada a execução containerizada do back-end com Docker Compose.
 - `redis`, broker e backend de resultado do Celery;
 - `celery-worker`, worker Celery consumindo as filas `optimization`, `results`, `exports` e `default`.
 
-Validações realizadas:
+Comandos de validação:
 
 ```bash
 cd apps/backend
 docker compose up -d --build
 curl http://localhost:8000/health
+curl http://localhost:8000/docs
+curl http://localhost:8000/openapi.json
 docker compose ps
 docker compose logs --tail=80 celery-worker
 ```
@@ -588,49 +663,86 @@ Resultado esperado para a API:
 {"status":"ok"}
 ```
 
-No PostgreSQL, a inicialização da aplicação cria as tabelas registradas no SQLAlchemy:
+A documentação interativa fica disponível em:
 
 ```text
-audit_logs
-exports
-materialized_metrics
-optimization_client_results
+http://localhost:8000/docs
 ```
 
-Essa criação acontece no startup da API por meio de `init_db()`, que executa `Base.metadata.create_all(bind=engine)`. O processo cria a estrutura das tabelas, mas não insere dados iniciais. Os registros passam a existir quando os fluxos da aplicação gravam resultados, auditoria, exportações ou métricas.
+O OpenAPI foi validado com 26 operações HTTP documentadas com `summary` e `description`.
 
-Resultado obtido na validação Docker: build concluído com sucesso, API saudável, worker Celery pronto e tabelas criadas no PostgreSQL.
+### 10.3 Teste de integração com CSV real
 
-### 10.2 Fluxo de resultados
+Foi criado o teste `apps/backend/tests/integration/base_ref_m1_v2_flow.py`, usando como fixture o arquivo `apps/backend/tests/integration/fixtures/base_ref_M1_v2_amostra.csv`.
 
-O teste `tests/results_flow.py` valida o módulo `resultados` em banco temporário SQLite, com broker Celery em memória.
+O teste usa banco SQLite temporário, storage temporário e broker Celery em memória. Dessa forma, ele valida o fluxo completo sem depender de estado prévio do PostgreSQL ou do Redis.
 
-Comando:
+O fluxo cobre:
 
-```bash
-cd apps/backend
-uv run python tests/results_flow.py
-```
+- `GET /health`;
+- `GET /docs` e `GET /openapi.json`;
+- upload do CSV em `POST /simulacoes/datasets/upload`;
+- validação e preview do dataset;
+- criação e consulta de cenário;
+- criação da otimização em `POST /otimizacoes`;
+- execução da task `workers.optimization.process_simulation_requested`;
+- consulta de status e metadados da otimização;
+- telas de simulação: resumo, comparação, distribuições, curva risco-retorno e impacto por cluster;
+- telas de resultados: clientes paginados, detalhe de cliente, comparação, distribuições, histórico e auditoria;
+- exportação CSV e consulta da exportação por run e por ID;
+- regras de guarda para `cancel` e `retry` em run já concluído.
 
-Resultado esperado:
+Resultado obtido com `base_ref_M1_v2_amostra.csv`:
+
+| Métrica | Valor validado |
+|---|---:|
+| Linhas do arquivo | 1001, sendo 1000 registros de dados |
+| Status do dataset | `VALID` |
+| Erros de validação | `0` |
+| Avisos de validação | `0` |
+| Solver | `deterministic_mvp_solver` |
+| Clientes processados | `1000` |
+| Público elegível | `152` |
+| Limite otimizado total | `871600.0` |
+| Receita projetada | `251674.64` |
+| Perda esperada | `150316.36` |
+| Rentabilidade esperada / objetivo | `101358.27` |
+| Exportação CSV | `COMPLETED` |
+
+Saída esperada do script:
 
 ```text
-results flow ok: endpoints, audit and csv export
+base_ref_m1_v2 integration ok: dataset, scenario, optimization, simulation views, results views, guards and csv export
 ```
 
-A validação cobre:
+### 10.4 Relatório consolidado de testes
 
-- listagem de clientes por `run_id`;
-- detalhe de cliente com registro de auditoria;
-- comparação entre limite atual e limite otimizado;
-- distribuição por dimensão;
-- histórico de execuções;
-- consulta de auditoria;
-- criação e processamento de exportação CSV.
+Última execução registrada: 26/05/2026.
 
-### 10.3 Otimizador
+| Validação | Comando | Resultado |
+|---|---|---|
+| Suíte principal do back-end | `uv run --with pytest python -m pytest tests` | `205 passed`, com 2 warnings de depreciação do `FastAPI on_event`. |
+| Integração com CSV real | `uv run python tests/integration/base_ref_m1_v2_flow.py` | Passou. Dataset válido, otimização concluída, views e exportação funcionando. |
+| Wrapper pytest da integração | `uv run --with pytest python -m pytest tests/integration/test_base_ref_m1_v2_flow.py -q` | `1 passed`. |
+| Compilação Python | `uv run python -m compileall app tests` | Passou sem erro de sintaxe. |
+| Smoke do back-end | `uv run python tests/smoke_flow.py` | Passou: health endpoint e registro de tasks Celery. |
+| Fluxo de simulação | `uv run python tests/simulacao_flow.py` | Passou: upload, validação, cenário e endpoints de simulação. |
+| Fluxo de resultados | `uv run python tests/results_flow.py` | Passou: endpoints, auditoria e exportação CSV. |
+| Docker Compose | `docker compose up -d --build` | Passou: API, PostgreSQL, Redis e worker Celery iniciados. |
+| Swagger/OpenAPI | `curl http://localhost:8000/docs` e `curl http://localhost:8000/openapi.json` | Passou: documentação acessível e 26 operações documentadas. |
 
-O otimizador possui uma suíte automatizada com 47 testes unitários.
+### 10.5 Cobertura por módulo
+
+| Módulo | Testes executados | Cobertura funcional validada |
+|---|---|---|
+| `simulacao` | `tests/simulacao/*`, `tests/simulacao_flow.py`, integração CSV real | Parser CSV, validação de colunas e tipos, criação de dataset, preview, cenário, métricas e views agregadas. |
+| `otimizador` | `tests/test_otimizador.py`, integração CSV real | Simplex, Dantzig-Wolfe, função objetivo, restrições, pós-processamento, clustering, criação de run, status e conclusão da otimização. |
+| `resultados` | `tests/results_flow.py`, integração CSV real | Listagem, detalhe auditável, comparação, distribuições, histórico, auditoria e exportação CSV. |
+| `core/workers` | `tests/smoke_flow.py`, integração CSV real, Docker Compose | Inicialização FastAPI, tasks Celery, filas, execução do worker de otimização, materialização e exportação. |
+
+### 10.6 Otimizador standalone
+
+O otimizador standalone possui uma suíte automatizada com 47 testes unitários.
 
 Comando:
 
@@ -638,7 +750,7 @@ Comando:
 python3 -m unittest discover apps/algoritmo_simplex
 ```
 
-Resultado obtido:
+Resultado esperado:
 
 ```text
 Ran 47 tests
@@ -787,13 +899,18 @@ Ao iniciar a aplicação, o FastAPI executa o evento de startup definido em `app
 Base.metadata.create_all(bind=engine)
 ```
 
-Com isso, as tabelas dos modelos SQLAlchemy registrados são criadas automaticamente no PostgreSQL. No estado atual do back-end, o módulo implementado com modelos reais é `resultados`, então as tabelas criadas são:
+Com isso, as tabelas dos modelos SQLAlchemy registrados são criadas automaticamente no PostgreSQL. No estado atual do back-end, os módulos com modelos reais são `resultados` e `otimizador`, então as tabelas criadas são:
 
 ```text
 optimization_client_results
 exports
 audit_logs
 materialized_metrics
+optimization_runs
+optimization_errors
+optimization_logs
+event_messages
+dead_letter_events
 ```
 
 Esse mecanismo cria a estrutura inicial, mas não substitui uma ferramenta de migração. Alterações futuras de schema, como renomear colunas, remover campos ou alterar tipos existentes, devem ser versionadas com uma ferramenta como Alembic.
@@ -806,6 +923,11 @@ Esse mecanismo cria a estrutura inicial, mas não substitui uma ferramenta de mi
 | `exports` | `Export` | Controla solicitações e status de exportações CSV/Excel. |
 | `audit_logs` | `AuditLog` | Registra eventos auditáveis, como visualização de detalhe de cliente e solicitação de exportação. |
 | `materialized_metrics` | `MaterializedMetric` | Armazena métricas consolidadas materializadas por execução. |
+| `optimization_runs` | `OptimizationRun` | Registra cada execução de otimização com status, solver, valor objetivo e metadados. |
+| `optimization_errors` | `OptimizationError` | Registra erros ocorridos em execuções com código e mensagem de erro. |
+| `optimization_logs` | `OptimizationLog` | Histórico de mudanças de status de uma execução (QUEUED → RUNNING → COMPLETED). |
+| `event_messages` | `EventMessage` | Fila de eventos persistida no banco para rastreabilidade e reprocessamento. |
+| `dead_letter_events` | `DeadLetterEvent` | Eventos que excederam tentativas e não puderam ser processados. |
 
 ##### `optimization_client_results`
 
@@ -895,6 +1017,10 @@ Os índices declarados nos modelos priorizam as consultas já existentes no mód
 | `exports` | `run_id`, `job_id` |
 | `audit_logs` | `run_id`, `event_type` |
 | `materialized_metrics` | `run_id` |
+| `optimization_runs` | `job_id`, `scenario_id`, `dataset_id` |
+| `optimization_errors` | `run_id` |
+| `optimization_logs` | `run_id` |
+| `event_messages` | `event_name`, `job_id`, `run_id` |
 
 Esses índices ajudam principalmente nas telas de histórico, listagem paginada, filtros por perfil/decil/safra e consulta de detalhes por cliente.
 
@@ -999,7 +1125,46 @@ python3 apps/algoritmo_simplex/solver_referencia.py \
   --manual-csv resultado_algoritmo_simplex.csv
 ```
 
-### 11.9 Executar o front-end
+### 11.9 Executar os testes
+
+Para executar a suíte automatizada principal do back-end:
+
+```bash
+cd apps/backend
+uv run --with pytest python -m pytest tests
+```
+
+Para executar apenas a integração com o CSV `base_ref_M1_v2_amostra.csv`:
+
+```bash
+cd apps/backend
+uv run python tests/integration/base_ref_m1_v2_flow.py
+```
+
+Para rodar verificações rápidas por fluxo:
+
+```bash
+cd apps/backend
+uv run python tests/smoke_flow.py
+uv run python tests/simulacao_flow.py
+uv run python tests/results_flow.py
+```
+
+Para testar apenas o módulo matemático do otimizador dentro do back-end:
+
+```bash
+cd apps/backend
+uv run --with pytest python -m pytest tests/test_otimizador.py -v
+```
+
+Para validar sintaxe dos arquivos Python:
+
+```bash
+cd apps/backend
+uv run python -m compileall app tests
+```
+
+### 11.10 Executar o front-end
 
 ```bash
 cd apps/frontend

@@ -127,6 +127,37 @@ def get_dataset_rows(
     )
 
 
+def get_all_dataset_rows(db: Session, dataset_id: int) -> List[DatasetRow]:
+    return (
+        db.query(DatasetRow)
+        .filter(DatasetRow.dataset_id == dataset_id)
+        .order_by(DatasetRow.row_number)
+        .all()
+    )
+
+
+def dataset_row_to_dict(row: DatasetRow) -> Dict[str, Any]:
+    return {
+        "safra_ref_uso": row.safra_ref_uso,
+        "score_interno": row.score_interno,
+        "pd_produto": row.pd_produto,
+        "score_generico_1": row.score_generico_1,
+        "score_generico_2": row.score_generico_2,
+        "capacidade_pagamento": row.capacidade_pagamento,
+        "delta_capacidade_pagamento": row.delta_capacidade_pagamento,
+        "flag_filtros": row.flag_filtros,
+        "score_propensao_contrato": row.score_propensao_contrato,
+        "score_credito_cross": row.score_credito_cross,
+        "renda_estimada": row.renda_estimada,
+        "fx_idade": row.fx_idade,
+        "limite_ofertado": row.limite_ofertado,
+        "flag_contrato": row.flag_contrato,
+        "flag_ativacao": row.flag_ativacao,
+        "over30mob3": row.over30mob3,
+        "token": row.token,
+    }
+
+
 def get_validation_issues(
     db: Session,
     dataset_id: int,
@@ -235,3 +266,25 @@ def get_cluster_metrics(db: Session, run_id: str) -> List[ClusterMetrics]:
         .order_by(ClusterMetrics.decil)
         .all()
     )
+
+
+class SimulationRepository:
+    save_dataset = staticmethod(save_dataset)
+    save_dataset_rows = staticmethod(save_dataset_rows)
+    save_validation_issues = staticmethod(save_validation_issues)
+    get_dataset = staticmethod(get_dataset)
+    get_dataset_rows = staticmethod(get_dataset_rows)
+    get_all_dataset_rows = staticmethod(get_all_dataset_rows)
+    dataset_row_to_dict = staticmethod(dataset_row_to_dict)
+    get_validation_issues = staticmethod(get_validation_issues)
+    save_scenario = staticmethod(save_scenario)
+    get_scenario = staticmethod(get_scenario)
+    save_simulation_metrics = staticmethod(save_simulation_metrics)
+    get_simulation_metrics = staticmethod(get_simulation_metrics)
+    save_distribution_metrics = staticmethod(save_distribution_metrics)
+    get_distribution_metrics = staticmethod(get_distribution_metrics)
+    save_cluster_metrics = staticmethod(save_cluster_metrics)
+    get_cluster_metrics = staticmethod(get_cluster_metrics)
+
+
+simulation_repository = SimulationRepository()

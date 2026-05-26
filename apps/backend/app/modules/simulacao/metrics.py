@@ -20,6 +20,7 @@ def calculate_aggregate_metrics(
     results: List[Dict[str, Any]],
     lgd: float,
     taxa_uso: float,
+    tempo_medio_meses: int = 1,
 ) -> Dict[str, float]:
     """Compute all summary cards from dataset rows and optimization results.
 
@@ -48,7 +49,7 @@ def calculate_aggregate_metrics(
 
         # Baseline (sem otimizacao)
         baseline_limite_total += limite_atual
-        baseline_receita += limite_atual * taxa_uso * INTERCHANGE
+        baseline_receita += limite_atual * taxa_uso * INTERCHANGE * tempo_medio_meses
         baseline_perda += limite_atual * pd * lgd
         baseline_pd_sum += pd
 
@@ -61,7 +62,7 @@ def calculate_aggregate_metrics(
             publico_elegivel += 1
 
         limite_total_novo += novo_limite
-        receita_total += novo_limite * taxa_uso * INTERCHANGE
+        receita_total += novo_limite * taxa_uso * INTERCHANGE * tempo_medio_meses
         perda_total += novo_limite * pd * lgd
         pd_sum_weighted += pd * novo_limite
         pd_sum_simples += pd
@@ -96,6 +97,7 @@ def calculate_distributions(
     results: List[Dict[str, Any]],
     lgd: float,
     taxa_uso: float,
+    tempo_medio_meses: int = 1,
 ) -> Dict[str, List[Dict[str, Any]]]:
     """Compute bucket distributions for each dimension."""
     result_by_token = {r["token"]: r for r in results}
@@ -111,7 +113,7 @@ def calculate_distributions(
             "label": label,
             "count": count,
             "limite_medio": _safe_div(limite_sum, count),
-            "receita": limite_sum * taxa_uso * INTERCHANGE,
+            "receita": limite_sum * taxa_uso * INTERCHANGE * tempo_medio_meses,
         }
 
     # Group by renda
@@ -167,6 +169,7 @@ def calculate_risk_return_points(
     results: List[Dict[str, Any]],
     lgd: float,
     taxa_uso: float,
+    tempo_medio_meses: int = 1,
 ) -> List[Dict[str, Any]]:
     """Group clients into decils by pd_produto and return risk-return pairs."""
     result_by_token = {r["token"]: r for r in results}
@@ -186,7 +189,7 @@ def calculate_risk_return_points(
             float((result_by_token.get(str(r.get("token") or "")) or {}).get("novo_limite") or 0)
             for r in chunk
         ]
-        receita = sum(l * taxa_uso * INTERCHANGE for l in novo_limites)
+        receita = sum(l * taxa_uso * INTERCHANGE * tempo_medio_meses for l in novo_limites)
         perda = sum(novo_limites[j] * pd_values[j] * lgd for j in range(len(chunk)))
         rentabilidade = receita - perda
         points.append({

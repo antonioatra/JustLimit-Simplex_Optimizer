@@ -6,6 +6,9 @@ requires-python = ">=3.9"
 dependencies = [
     "celery[redis]==5.4.0",
     "fastapi==0.111.0",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pyarrow>=16.0",
     "python-dotenv==1.0.1",
     "python-multipart==0.0.9",
     "openpyxl==3.1.5",
