@@ -47,10 +47,12 @@ apps/
 │   ├── test_simplex.py
 │   ├── test_solver_referencia.py
 │   ├── requirements.txt
-│   └── analise_modelo/
-│       ├── analise_sensibilidade.py
-│       ├── analise_sensibilidade_numeros.md
-│       └── csv_teste.csv
+│   ├── analise_modelo/
+│   │   ├── analise_sensibilidade.py
+│   │   ├── analise_sensibilidade_numeros.md
+│   │   └── csv_teste.csv
+│   └── notebooks/
+│       └── ler_parquet.ipynb
 │
 ├── backend/
 │   ├── .dockerignore
@@ -70,6 +72,18 @@ apps/
 │   │   ├── modules/
 │   │   │   ├── simulacao/
 │   │   │   ├── otimizador/
+│   │   │   │   ├── clustering.py
+│   │   │   │   ├── constraints.py
+│   │   │   │   ├── consumers.py
+│   │   │   │   ├── dantzig_wolfe.py
+│   │   │   │   ├── jobs.py
+│   │   │   │   ├── models.py
+│   │   │   │   ├── objective.py
+│   │   │   │   ├── repository.py
+│   │   │   │   ├── router.py
+│   │   │   │   ├── schemas.py
+│   │   │   │   ├── service.py
+│   │   │   │   └── solver.py
 │   │   │   └── resultados/
 │   │   ├── shared/
 │   │   │   ├── csv_parser.py
@@ -190,7 +204,8 @@ Os principais padrões e decisões arquiteturais usados no back-end são:
 | Configuração cacheada | `get_settings()` com `lru_cache` | Carregar variáveis de ambiente uma vez e reaproveitar a configuração. |
 | Event-driven / Async Worker | `app/core/celery_app.py` e `app/workers/*.py` | Executar tarefas demoradas fora do ciclo da requisição HTTP. |
 | Consumer Pattern | `modules/resultados/consumers.py` | Adaptar payloads assíncronos para chamadas da camada de serviço. |
-| Fallback resiliente | `ResultsService.request_export()` | Tentar enfileirar exportação no Celery e executar inline se o broker estiver indisponível. |
+| Fallback resiliente | `Resu
+and the repository exists.ltsService.request_export()` | Tentar enfileirar exportação no Celery e executar inline se o broker estiver indisponível. |
 | Audit Trail | `AuditLog` e `create_audit()` | Registrar ações relevantes para rastreabilidade. |
 
 Esses padrões deixam o back-end pronto para evoluir sem deslocar responsabilidades. Por exemplo, quando `simulacao` e `otimizador` saírem do scaffold, eles podem seguir a mesma estrutura de router, service, repository, models e consumers já usada em `resultados`.
@@ -259,6 +274,7 @@ Resposta esperada:
 | `POST` | `/otimizacoes` | `otimizador` | Criar uma execução assíncrona de otimização a partir de um cenário. |
 | `GET` | `/otimizacoes/{run_id}` | `otimizador` | Consultar metadados da execução. |
 | `GET` | `/otimizacoes/{run_id}/status` | `otimizador` | Atualizar tela de progresso sem bloquear a interface. |
+| `POST` | `/otimizacoes/{run_id}/cancel` | `otimizador` | Cancelar uma execução em andamento. |
 | `POST` | `/otimizacoes/{run_id}/retry` | `otimizador` | Reexecutar uma otimização que falhou. |
 
 ### 5.4 Contrato de resultados
@@ -531,16 +547,16 @@ Estado atual:
 
 | Parte | Estado | Observação |
 |---|---|---|
-| API FastAPI | Implementada | Inicializa, configura CORS, cria tabelas e registra o router de resultados. |
+| API FastAPI | Implementada | Inicializa, configura CORS, cria tabelas e registra os routers de simulação, otimizador e resultados. |
 | Módulo `resultados` | Implementado | Consulta resultados, compara estratégias, gera distribuições, exporta arquivos e registra auditoria. |
 | Módulo `simulacao` | Scaffold | Estrutura criada para upload, validação de dataset, cenários e métricas. |
-| Módulo `otimizador` | Scaffold | Estrutura criada para runs, solver, restrições, jobs e consumers. |
-| Worker de otimização | Placeholder | A task `workers.optimization.process_simulation_requested` está registrada, mas ainda retorna `not_implemented`. |
+| Módulo `otimizador` | Implementado | Router com 5 rotas, service, repository, models, schemas, consumers, solver (Simplex + MVP), Dantzig-Wolfe, constraints, objective, clustering e jobs. |
+| Worker de otimização | Implementado | A task `workers.optimization.process_simulation_requested` roteia para dois caminhos: DW via Parquet (grande volume) ou solver MVP via banco (fluxo REST). |
 | Worker de resultados | Implementado | Materializa métricas com base nos resultados persistidos. |
 | Worker de exportação | Implementado | Gera CSV ou Excel a partir dos resultados persistidos. |
-| Otimizador Simplex | Implementado fora da API | O motor em `apps/algoritmo_simplex` executa manualmente por script e possui testes próprios. |
+| Otimizador Simplex standalone | Implementado | O motor em `apps/algoritmo_simplex` executa manualmente por script e possui suíte própria de 47 testes unitários. |
 
-O próximo ponto de integração é fazer o módulo `otimizador` chamar o motor Simplex a partir da task `process_simulation_requested`. Esse fluxo deve receber `dataset_id`, `scenario_id` e `run_id`, carregar os dados validados, executar o solver, gravar `optimization_client_results` e publicar ou acionar a materialização de métricas. A estrutura atual já prevê esse caminho por meio de Celery, consumers, repositories e tabelas de resultados.
+O fluxo de integração entre API e otimizador está implementado de ponta a ponta. Quando o front-end chama `POST /otimizacoes`, o service cria o `OptimizationRun`, enfileira a task `process_simulation_requested` via Celery, e o worker carrega os dados do banco, executa o solver MVP, persiste os resultados em `optimization_client_results` e aciona a materialização de métricas. Para execuções diretas de grande volume, o worker aceita também um payload com `file_path` e executa a Decomposição de Dantzig-Wolfe sobre o arquivo Parquet, retornando métricas de carteira sem gravar resultados individuais no banco.
 
 ## 10. Testes realizados
 
@@ -628,9 +644,9 @@ A validação cobre:
 - consulta de auditoria;
 - criação e processamento de exportação CSV.
 
-### 10.3 Otimizador
+### 10.3 Otimizador standalone
 
-O otimizador possui uma suíte automatizada com 47 testes unitários.
+O otimizador standalone possui uma suíte automatizada com 47 testes unitários.
 
 Comando:
 
@@ -658,6 +674,30 @@ A suíte cobre:
 - restrição de inadimplência financeira;
 - controle de inadimplência física;
 - comparação com solver de referência.
+
+### 10.4 Módulo otimizador do back-end
+
+O módulo `otimizador` dentro do back-end possui uma suíte própria em `tests/test_otimizador.py`, executada com pytest.
+
+Comando:
+
+```bash
+cd apps/backend
+pytest tests/test_otimizador.py -v
+```
+
+A suíte cobre:
+
+- `simplex_mestre`: LP com solução analítica conhecida, preços duais, restrição ativa e inativa, LP ilimitado, objetivo zero;
+- `calcular_c`: coeficiente positivo para PD baixa, negativo para PD alta, normalização min-max e ordenação relativa de scores;
+- `calcular_mascara_elegivel`: elegibilidade por `flag_filtros` e `delta_capacidade_pagamento`;
+- `calcular_limites_superiores`: multiplicadores de risco (1×, 2×, 3×) e teto máximo de R$ 25.000;
+- `calcular_bases`: baselines históricos de inadimplência física e financeira, tratamento de NaN;
+- `pos_processar_limites`: arredondamento para múltiplos de R$ 50 e piso de R$ 200;
+- `calcular_inadimplencia_fisica`: taxa de default física da carteira pós-aprovação;
+- `resolver` (Dantzig-Wolfe): LP com solução analítica, restrição de volume, convergência em até 20 iterações, tetos individuais;
+- `construir_ids_cluster`: formato dos IDs, clientes idênticos no mesmo cluster, limite de 450 clusters;
+- performance: DW com N = 100k clientes em menos de 30 s, pós-processamento vetorizado para N = 100k, `calcular_c` para N = 1M em menos de 5 s.
 
 ## 11. Procedimento para executar a aplicação
 
@@ -787,13 +827,18 @@ Ao iniciar a aplicação, o FastAPI executa o evento de startup definido em `app
 Base.metadata.create_all(bind=engine)
 ```
 
-Com isso, as tabelas dos modelos SQLAlchemy registrados são criadas automaticamente no PostgreSQL. No estado atual do back-end, o módulo implementado com modelos reais é `resultados`, então as tabelas criadas são:
+Com isso, as tabelas dos modelos SQLAlchemy registrados são criadas automaticamente no PostgreSQL. No estado atual do back-end, os módulos com modelos reais são `resultados` e `otimizador`, então as tabelas criadas são:
 
 ```text
 optimization_client_results
 exports
 audit_logs
 materialized_metrics
+optimization_runs
+optimization_errors
+optimization_logs
+event_messages
+dead_letter_events
 ```
 
 Esse mecanismo cria a estrutura inicial, mas não substitui uma ferramenta de migração. Alterações futuras de schema, como renomear colunas, remover campos ou alterar tipos existentes, devem ser versionadas com uma ferramenta como Alembic.
@@ -806,6 +851,11 @@ Esse mecanismo cria a estrutura inicial, mas não substitui uma ferramenta de mi
 | `exports` | `Export` | Controla solicitações e status de exportações CSV/Excel. |
 | `audit_logs` | `AuditLog` | Registra eventos auditáveis, como visualização de detalhe de cliente e solicitação de exportação. |
 | `materialized_metrics` | `MaterializedMetric` | Armazena métricas consolidadas materializadas por execução. |
+| `optimization_runs` | `OptimizationRun` | Registra cada execução de otimização com status, solver, valor objetivo e metadados. |
+| `optimization_errors` | `OptimizationError` | Registra erros ocorridos em execuções com código e mensagem de erro. |
+| `optimization_logs` | `OptimizationLog` | Histórico de mudanças de status de uma execução (QUEUED → RUNNING → COMPLETED). |
+| `event_messages` | `EventMessage` | Fila de eventos persistida no banco para rastreabilidade e reprocessamento. |
+| `dead_letter_events` | `DeadLetterEvent` | Eventos que excederam tentativas e não puderam ser processados. |
 
 ##### `optimization_client_results`
 
@@ -895,6 +945,10 @@ Os índices declarados nos modelos priorizam as consultas já existentes no mód
 | `exports` | `run_id`, `job_id` |
 | `audit_logs` | `run_id`, `event_type` |
 | `materialized_metrics` | `run_id` |
+| `optimization_runs` | `job_id`, `scenario_id`, `dataset_id` |
+| `optimization_errors` | `run_id` |
+| `optimization_logs` | `run_id` |
+| `event_messages` | `event_name`, `job_id`, `run_id` |
 
 Esses índices ajudam principalmente nas telas de histórico, listagem paginada, filtros por perfil/decil/safra e consulta de detalhes por cliente.
 
