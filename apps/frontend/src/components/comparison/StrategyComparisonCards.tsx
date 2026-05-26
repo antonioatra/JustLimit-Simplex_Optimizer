@@ -8,7 +8,8 @@ export function StrategyComparisonCards() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await api.getSummary('run_id_atual')
+        const runId = localStorage.getItem('current_run_id') || 'default_run_id'
+        const res = await api.getSummary(runId)
         setData(res)
       } catch (err) {
         console.error(err)
@@ -60,15 +61,24 @@ export function StrategyComparisonCards() {
         <div className="flex flex-col gap-4 text-[13px]">
           <div className="flex justify-between items-center">
             <span className="text-gray-400 font-medium">Inadimplência Financeira</span>
-            <span className="font-bold text-gray-700">{data?.otimizadaInadimplencia || '-'}</span>
+            <span className="font-bold text-[#00a8ff] bg-[#00a8ff]/10 px-2 py-0.5 rounded-md flex items-center gap-1">
+              {data?.otimizadaInadimplencia || '-'}
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
+            </span>
           </div>
           <div className="flex justify-between items-center">
             <span className="text-gray-400 font-medium">Limite Médio</span>
-            <span className="font-bold text-gray-700">{data?.otimizadaLimiteMedio || '-'}</span>
+            <span className="font-bold text-[#00a8ff] bg-[#00a8ff]/10 px-2 py-0.5 rounded-md flex items-center gap-1">
+              {data?.otimizadaLimiteMedio || '-'}
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
+            </span>
           </div>
           <div className="flex justify-between items-center">
             <span className="text-gray-400 font-medium">Receita Projetada</span>
-            <span className="font-bold text-gray-700">{data?.otimizadaReceita || '-'}</span>
+            <span className="font-bold text-[#00a8ff] bg-[#00a8ff]/10 px-2 py-0.5 rounded-md flex items-center gap-1">
+              {data?.otimizadaReceita || '-'}
+              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
+            </span>
           </div>
         </div>
       </div>

@@ -8,7 +8,8 @@ export function ClusterImpactTable() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await api.getDistributions('run_id_atual')
+        const runId = localStorage.getItem('current_run_id') || 'default_run_id'
+        const res = await api.getDistributions(runId)
         setData(res || [])
       } catch (err) {
         console.error(err)

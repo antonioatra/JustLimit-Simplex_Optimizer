@@ -16,7 +16,7 @@ export const mainNavigation: NavigationItem[] = [
     summary: 'Analise de impacto entre estrategia atual e otimizada.',
   },
   {
-    label: 'Historico',
+    label: 'Resultados Individuais',
     path: '/historico',
     summary: 'Resultados individuais e auditoria por cliente.',
   },
