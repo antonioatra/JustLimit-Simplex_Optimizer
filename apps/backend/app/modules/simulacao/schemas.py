@@ -38,7 +38,7 @@ class DatasetUploadResponse(BaseModel):
 
 class DatasetRowPreview(BaseModel):
     row_number: int
-    token: str
+    token: Optional[str] = None
     safra_ref_uso: Optional[str]
     score_interno: Optional[int]
     pd_produto: Optional[float]
@@ -97,7 +97,7 @@ class SummaryCard(BaseModel):
 
 
 class SimulationSummaryResponse(BaseModel):
-    run_id: int
+    run_id: str
     scenario_id: int
     cards: List[SummaryCard]
 
@@ -123,7 +123,7 @@ class OptimizedMetrics(BaseModel):
 
 
 class ComparisonResponse(BaseModel):
-    run_id: int
+    run_id: str
     baseline: BaselineMetrics
     optimized: OptimizedMetrics
     delta_limite_total: float
@@ -139,7 +139,7 @@ class DistributionBucket(BaseModel):
 
 
 class DistributionResponse(BaseModel):
-    run_id: int
+    run_id: str
     dimension: str
     buckets: List[DistributionBucket]
 
@@ -152,7 +152,7 @@ class RiskReturnPoint(BaseModel):
 
 
 class RiskReturnCurveResponse(BaseModel):
-    run_id: int
+    run_id: str
     points: List[RiskReturnPoint]
 
 
@@ -166,5 +166,5 @@ class DecilImpact(BaseModel):
 
 
 class ClusterImpactResponse(BaseModel):
-    run_id: int
+    run_id: str
     clusters: List[DecilImpact]

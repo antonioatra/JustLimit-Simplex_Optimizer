@@ -90,7 +90,7 @@ class SimulationMetrics(Base):
     __tablename__ = "simulation_metrics"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    run_id = Column(Integer, nullable=False, unique=True, index=True)
+    run_id = Column(String(100), nullable=False, unique=True, index=True)
     scenario_id = Column(Integer, ForeignKey("scenarios.id"), nullable=False)
     publico_elegivel = Column(Integer, nullable=False, default=0)
     limite_total = Column(Float, nullable=False, default=0.0)
@@ -119,7 +119,7 @@ class DistributionMetrics(Base):
     __tablename__ = "distribution_metrics"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    run_id = Column(Integer, nullable=False, index=True)
+    run_id = Column(String(100), nullable=False, index=True)
     scenario_id = Column(Integer, ForeignKey("scenarios.id"), nullable=False)
     dimension = Column(String(50), nullable=False)  # renda | risco | safra | decisao
     data_json = Column(Text, nullable=False)
@@ -133,7 +133,7 @@ class ClusterMetrics(Base):
     __tablename__ = "cluster_metrics"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    run_id = Column(Integer, nullable=False, index=True)
+    run_id = Column(String(100), nullable=False, index=True)
     scenario_id = Column(Integer, ForeignKey("scenarios.id"), nullable=False)
     decil = Column(String(20), nullable=False)
     client_count = Column(Integer, nullable=False, default=0)

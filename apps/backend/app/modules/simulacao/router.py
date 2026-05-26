@@ -92,7 +92,7 @@ def get_scenario(
     summary="Cards principais do cenário otimizado",
 )
 def get_summary(
-    run_id: int,
+    run_id: str,
     db: Session = Depends(get_db),
 ) -> SimulationSummaryResponse:
     return service.get_run_summary(db, run_id)
@@ -104,7 +104,7 @@ def get_summary(
     summary="Comparar baseline e cenário otimizado",
 )
 def get_comparison(
-    run_id: int,
+    run_id: str,
     db: Session = Depends(get_db),
 ) -> ComparisonResponse:
     return service.get_run_comparison(db, run_id)
@@ -116,7 +116,7 @@ def get_comparison(
     summary="Distribuições por renda, risco, safra ou decisão",
 )
 def get_distributions(
-    run_id: int,
+    run_id: str,
     by: str = Query("renda", description="Dimension: renda | risco | safra | decisao"),
     db: Session = Depends(get_db),
 ) -> DistributionResponse:
@@ -129,7 +129,7 @@ def get_distributions(
     summary="Pontos para curva risco vs retorno",
 )
 def get_risk_return_curve(
-    run_id: int,
+    run_id: str,
     db: Session = Depends(get_db),
 ) -> RiskReturnCurveResponse:
     return service.get_risk_return_curve(db, run_id)
@@ -141,7 +141,7 @@ def get_risk_return_curve(
     summary="Impacto por decil ou cluster de risco",
 )
 def get_cluster_impact(
-    run_id: int,
+    run_id: str,
     db: Session = Depends(get_db),
 ) -> ClusterImpactResponse:
     return service.get_cluster_impact(db, run_id)

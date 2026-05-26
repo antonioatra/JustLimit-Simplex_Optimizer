@@ -122,7 +122,7 @@ def get_scenario(db: Session, scenario_id: int) -> ScenarioResponse:
     return ScenarioResponse.model_validate(scenario)
 
 
-def get_run_summary(db: Session, run_id: int) -> SimulationSummaryResponse:
+def get_run_summary(db: Session, run_id: str) -> SimulationSummaryResponse:
     m = repo.get_simulation_metrics(db, run_id)
     if m is None:
         raise not_found(f"No metrics found for run {run_id}.")
@@ -145,7 +145,7 @@ def get_run_summary(db: Session, run_id: int) -> SimulationSummaryResponse:
     return SimulationSummaryResponse(run_id=run_id, scenario_id=m.scenario_id, cards=cards)
 
 
-def get_run_comparison(db: Session, run_id: int) -> ComparisonResponse:
+def get_run_comparison(db: Session, run_id: str) -> ComparisonResponse:
     m = repo.get_simulation_metrics(db, run_id)
     if m is None:
         raise not_found(f"No metrics found for run {run_id}.")
@@ -181,7 +181,7 @@ def get_run_comparison(db: Session, run_id: int) -> ComparisonResponse:
 
 def get_run_distributions(
     db: Session,
-    run_id: int,
+    run_id: str,
     by: str = "renda",
 ) -> DistributionResponse:
     allowed = {"renda", "risco", "safra", "decisao"}
@@ -209,7 +209,7 @@ def get_run_distributions(
     return DistributionResponse(run_id=run_id, dimension=by, buckets=buckets)
 
 
-def get_risk_return_curve(db: Session, run_id: int) -> RiskReturnCurveResponse:
+def get_risk_return_curve(db: Session, run_id: str) -> RiskReturnCurveResponse:
     dm = repo.get_distribution_metrics(db, run_id, "risk_return")
     if dm is None:
         raise not_found(f"No risk-return data for run {run_id}.")
@@ -227,7 +227,7 @@ def get_risk_return_curve(db: Session, run_id: int) -> RiskReturnCurveResponse:
     return RiskReturnCurveResponse(run_id=run_id, points=points)
 
 
-def get_cluster_impact(db: Session, run_id: int) -> ClusterImpactResponse:
+def get_cluster_impact(db: Session, run_id: str) -> ClusterImpactResponse:
     clusters = repo.get_cluster_metrics(db, run_id)
     if not clusters:
         raise not_found(f"No cluster metrics for run {run_id}.")

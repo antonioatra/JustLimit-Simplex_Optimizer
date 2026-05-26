@@ -163,13 +163,13 @@ def save_simulation_metrics(db: Session, **kwargs: Any) -> SimulationMetrics:
     return m
 
 
-def get_simulation_metrics(db: Session, run_id: int) -> Optional[SimulationMetrics]:
+def get_simulation_metrics(db: Session, run_id: str) -> Optional[SimulationMetrics]:
     return db.query(SimulationMetrics).filter(SimulationMetrics.run_id == run_id).first()
 
 
 def save_distribution_metrics(
     db: Session,
-    run_id: int,
+    run_id: str,
     scenario_id: int,
     dimension: str,
     data: Any,
@@ -197,7 +197,7 @@ def save_distribution_metrics(
 
 def get_distribution_metrics(
     db: Session,
-    run_id: int,
+    run_id: str,
     dimension: str,
 ) -> Optional[DistributionMetrics]:
     return (
@@ -209,7 +209,7 @@ def get_distribution_metrics(
 
 def save_cluster_metrics(
     db: Session,
-    run_id: int,
+    run_id: str,
     scenario_id: int,
     clusters: List[Dict[str, Any]],
 ) -> None:
@@ -228,7 +228,7 @@ def save_cluster_metrics(
     db.flush()
 
 
-def get_cluster_metrics(db: Session, run_id: int) -> List[ClusterMetrics]:
+def get_cluster_metrics(db: Session, run_id: str) -> List[ClusterMetrics]:
     return (
         db.query(ClusterMetrics)
         .filter(ClusterMetrics.run_id == run_id)
