@@ -118,25 +118,82 @@ O back-end e o otimizador foram mantidos separados porque possuem ciclos de exec
 
 ## 4. Back-end implementado
 
-O back-end foi iniciado em FastAPI e organizado para uma arquitetura modular. A aplicação principal está em `apps/backend/app/main.py` e expõe atualmente o endpoint de saúde `GET /health`, usado para validar se a API inicializa corretamente.
+O back-end foi implementado em FastAPI e organizado como uma aplicação modular. A aplicação principal está em `apps/backend/app/main.py`, configura CORS, inicializa o banco no startup, expõe o endpoint de saúde `GET /health` e registra o router do módulo `resultados`.
+
+No estado atual, o módulo `resultados` já possui rotas, schemas, camada de serviço, camada de repositório, modelos SQLAlchemy, filtros, auditoria, exportação CSV/Excel e consumers usados pelos workers. Os módulos `simulacao` e `otimizador` ainda estão preparados como scaffolds estruturais, com contratos definidos para receber as próximas regras de domínio.
 
 Componentes já criados:
 
 | Componente | Arquivo ou pasta | Responsabilidade |
 |---|---|---|
-| Aplicação FastAPI | `app/main.py` | Inicializa a API, configura CORS e registra o endpoint de saúde. |
+| Aplicação FastAPI | `app/main.py` | Inicializa a API, configura CORS, registra o endpoint de saúde e inclui routers implementados. |
 | Configuração | `app/core/config.py` | Centraliza variáveis de ambiente, storage, banco, CORS e Celery. |
 | Banco de dados | `app/core/database.py` | Cria engine SQLAlchemy, sessão e `Base` declarativa. |
 | Celery | `app/core/celery_app.py` | Configura filas, broker, backend de resultado e registro de tasks. |
-| Broker/eventos | `app/core/broker.py` e `app/core/events.py` | Base para publicação e padronização de eventos. |
+| Broker/eventos | `app/core/broker.py` e `app/core/events.py` | Scaffold de broker e padronização de payloads de eventos. |
 | Observabilidade | `app/core/observability.py` | Configuração inicial de logs. |
 | Segurança | `app/core/security.py` | Ponto de extensão para autenticação/autorização. |
 | Workers | `app/workers/*.py` | Tasks Celery de otimização, materialização de resultados e exportação. |
-| Módulos de domínio | `app/modules/*` | Estrutura para simulação, otimizador e resultados. |
+| Módulos de domínio | `app/modules/*` | Estrutura modular para simulação, otimizador e resultados. |
+| Rotas de resultados | `app/modules/resultados/router.py` | Endpoints HTTP de histórico, clientes, comparação, distribuições, exportações e auditoria. |
+| Serviço de resultados | `app/modules/resultados/service.py` | Orquestra casos de uso, validações, agregações, exportações e auditoria. |
+| Repositório de resultados | `app/modules/resultados/repository.py` | Concentra consultas e gravações SQLAlchemy do módulo. |
+| Modelos de resultados | `app/modules/resultados/models.py` | Define tabelas de resultados individuais, exportações, auditoria e métricas materializadas. |
+| Exportador | `app/modules/resultados/exporter.py` | Gera arquivos CSV e Excel a partir dos resultados persistidos. |
 | Utilitários | `app/shared/*` | Funções comuns de CSV, dinheiro, paginação e enums. |
 | Dockerização | `Dockerfile` e `docker-compose.yml` | Sobe API FastAPI, PostgreSQL, Redis e worker Celery em containers. |
 
-Os módulos `simulacao`, `otimizador` e `resultados` já existem na estrutura do projeto e possuem arquivos separados por responsabilidade (`router`, `schemas`, `service`, `repository`, `models`, etc.). Nesta primeira entrega, eles estão preparados como scaffold para receber as regras de domínio. A documentação técnica em `apps/backend/docs` especifica os contratos e trechos de implementação esperados para cada módulo.
+### 4.1 Arquitetura interna do back-end
+
+A arquitetura do back-end combina uma aplicação modular por domínio com camadas internas bem definidas. A separação principal é:
+
+```text
+Requisição HTTP
+  -> router.py
+    -> service.py
+      -> repository.py
+        -> models.py
+          -> banco de dados
+
+Task Celery
+  -> workers/*.py
+    -> modules/*/consumers.py
+      -> service.py
+        -> repository.py
+```
+
+Essa organização cria um monólito modular: a aplicação é implantada como um único back-end FastAPI, mas o código é separado por contexto de domínio. Cada módulo concentra os arquivos necessários ao seu próprio fluxo, evitando que regras de resultados, simulação e otimização fiquem misturadas.
+
+No módulo `resultados`, o fluxo implementado funciona da seguinte forma:
+
+1. O router recebe a chamada HTTP, valida parâmetros com FastAPI/Pydantic e injeta dependências como sessão de banco e usuário atual.
+2. O service executa o caso de uso, como listar clientes, consultar detalhe, comparar limites, gerar distribuições, solicitar exportação ou materializar métricas.
+3. O repository encapsula as consultas e gravações SQLAlchemy.
+4. Os models definem o schema persistido em PostgreSQL.
+5. Consumers e workers reutilizam a mesma camada de serviço para processamentos assíncronos, evitando duplicação de regra entre HTTP e Celery.
+
+### 4.2 Design patterns utilizados
+
+Os principais padrões e decisões arquiteturais usados no back-end são:
+
+| Padrão ou decisão | Onde aparece | Finalidade |
+|---|---|---|
+| Monólito modular | `app/modules/simulacao`, `app/modules/otimizador`, `app/modules/resultados` | Separar o sistema por domínios sem aumentar a complexidade operacional com múltiplos serviços. |
+| Layered Architecture | `router -> service -> repository -> models` | Separar entrada HTTP, regra de aplicação, persistência e modelo de dados. |
+| Router/Controller | `modules/*/router.py` | Receber requisições, declarar rotas e delegar regra de negócio ao service. |
+| Service Layer | `modules/resultados/service.py` | Concentrar casos de uso e regras de aplicação do módulo. |
+| Repository Pattern | `modules/resultados/repository.py` | Isolar acesso ao banco e evitar SQL/ORM espalhado nos routers. |
+| DTO/Schema Pattern | `modules/resultados/schemas.py` | Definir contratos de entrada e saída com Pydantic. |
+| Dependency Injection | `Depends(get_db)` e `Depends(get_current_user_id)` | Injetar sessão de banco e identificação do usuário nas rotas. |
+| Session-per-request | `app/core/database.py` | Abrir uma sessão SQLAlchemy por operação HTTP e fechar ao final do processamento. |
+| Factory Function | `create_app()` em `app/main.py` | Centralizar a criação da aplicação FastAPI. |
+| Configuração cacheada | `get_settings()` com `lru_cache` | Carregar variáveis de ambiente uma vez e reaproveitar a configuração. |
+| Event-driven / Async Worker | `app/core/celery_app.py` e `app/workers/*.py` | Executar tarefas demoradas fora do ciclo da requisição HTTP. |
+| Consumer Pattern | `modules/resultados/consumers.py` | Adaptar payloads assíncronos para chamadas da camada de serviço. |
+| Fallback resiliente | `ResultsService.request_export()` | Tentar enfileirar exportação no Celery e executar inline se o broker estiver indisponível. |
+| Audit Trail | `AuditLog` e `create_audit()` | Registrar ações relevantes para rastreabilidade. |
+
+Esses padrões deixam o back-end pronto para evoluir sem deslocar responsabilidades. Por exemplo, quando `simulacao` e `otimizador` saírem do scaffold, eles podem seguir a mesma estrutura de router, service, repository, models e consumers já usada em `resultados`.
 
 **Sobre os diagramas:** As Figuras 4 e 5 são diagramas de componentes. Esse tipo de diagrama aprofunda um container específico e mostra como suas partes internas se organizam, como rotas, serviços, repositórios, modelos, workers e utilitários. A referência conceitual é o nível de componentes do [C4 Model](https://c4model.com/), usado para mostrar a estrutura interna de uma aplicação sem chegar ao nível de classes ou funções específicas.
 
@@ -152,17 +209,29 @@ Os módulos `simulacao`, `otimizador` e `resultados` já existem na estrutura do
   <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
 </div>
 
-**Explicação dos diagramas:** A Figura 4 mostra a divisão do back-end em módulos de domínio: simulação, otimizador e resultados. O módulo de simulação concentra recebimento de CSV, validação e criação de cenários; o módulo de otimizador controla execuções, status e integração com o motor matemático; e o módulo de resultados disponibiliza consultas, métricas, histórico e exportações. A Figura 5 detalha como cada módulo deve ser implementado internamente, separando entrada HTTP, regras de aplicação e persistência. Essa organização reduz acoplamento e evita que regras de negócio fiquem concentradas diretamente nos routers.
+**Explicação dos diagramas:** A Figura 4 mostra a divisão do back-end em módulos de domínio: simulação, otimizador e resultados. O módulo de simulação concentra recebimento de CSV, validação e criação de cenários; o módulo de otimizador controla execuções, status e integração com o motor matemático; e o módulo de resultados disponibiliza consultas, métricas, histórico e exportações. A Figura 5 detalha como cada módulo se organiza internamente, separando entrada HTTP, regras de aplicação e persistência. Essa organização reduz acoplamento e evita que regras de negócio fiquem concentradas diretamente nos routers.
 
 ## 5. Operações necessárias para o front-end
 
-O front-end possui três fluxos principais: simulador, comparação e histórico. Para atender esses fluxos, o back-end foi desenhado com as operações abaixo. O endpoint ativo nesta primeira base executável é o `GET /health`; as demais operações estão especificadas como contrato dos módulos de domínio e devem ser conectadas aos routers nas próximas iterações.
+O front-end possui três fluxos principais: simulador, comparação e histórico. Para atender esses fluxos, o back-end foi desenhado com operações de upload/validação, criação de cenário, execução assíncrona, consulta de resultados, comparação, auditoria e exportação.
 
-### 5.1 Operação ativa
+No estado atual do código, o endpoint de saúde e as operações do módulo `resultados` estão implementados. Os módulos `simulacao` e `otimizador` permanecem como contratos planejados e scaffolds de implementação.
+
+### 5.1 Operações implementadas
 
 | Método | Rota | Status | Uso |
 |---|---|---|---|
 | `GET` | `/health` | Implementado e testado | Verifica se a API está online e se a aplicação FastAPI inicializa. |
+| `GET` | `/resultados/historico` | Implementado e testado | Lista execuções anteriores a partir de `optimization_runs` quando a tabela existir ou dos resultados gravados. |
+| `GET` | `/resultados/historico/{run_id}` | Implementado | Retorna metadados de uma execução específica. |
+| `GET` | `/resultados/auditoria` | Implementado e testado | Lista eventos auditáveis, com filtro opcional por `run_id`. |
+| `GET` | `/resultados/exports/{export_id}` | Implementado | Consulta uma exportação diretamente pelo identificador. |
+| `GET` | `/resultados/{run_id}/clientes` | Implementado e testado | Lista resultados individuais com filtros e paginação. |
+| `GET` | `/resultados/{run_id}/clientes/{token}` | Implementado e testado | Consulta detalhe auditável de um cliente. |
+| `GET` | `/resultados/{run_id}/comparison` | Implementado e testado | Compara estratégia atual e estratégia otimizada. |
+| `GET` | `/resultados/{run_id}/distributions` | Implementado e testado | Agrega resultados por decil, perfil de risco, safra ou decisão. |
+| `POST` | `/resultados/{run_id}/exports` | Implementado | Solicita exportação CSV ou Excel e registra auditoria. |
+| `GET` | `/resultados/{run_id}/exports/{export_id}` | Implementado | Consulta status da exportação dentro de uma execução. |
 
 Resposta esperada:
 
@@ -194,15 +263,18 @@ Resposta esperada:
 
 ### 5.4 Contrato de resultados
 
-| Método | Rota | Módulo | Uso pelo front-end |
-|---|---|---|---|
-| `GET` | `/resultados/{run_id}/clientes` | `resultados` | Listar resultados individuais com filtros e paginação. |
-| `GET` | `/resultados/{run_id}/clientes/{token}` | `resultados` | Consultar detalhe auditável de um cliente. |
-| `GET` | `/resultados/{run_id}/comparison` | `resultados` | Comparar estratégia atual e estratégia otimizada. |
-| `GET` | `/resultados/{run_id}/distributions` | `resultados` | Retornar distribuições por risco, renda, safra ou decisão. |
-| `POST` | `/resultados/{run_id}/exports` | `resultados` | Solicitar exportação CSV/Excel. |
-| `GET` | `/resultados/{run_id}/exports/{export_id}` | `resultados` | Consultar status da exportação. |
-| `GET` | `/resultados/historico` | `resultados` | Listar execuções anteriores. |
+O módulo `resultados` já implementa o contrato necessário para as telas de comparação e histórico:
+
+| Capacidade | Implementação |
+|---|---|
+| Listagem paginada | `GET /resultados/{run_id}/clientes`, com `page` e `page_size`. |
+| Filtros de clientes | `search`, `decil_risco`, `perfil_risco`, `variacao`, `safra`, score, PD e renda. |
+| Detalhe auditável | `GET /resultados/{run_id}/clientes/{token}` grava evento `CLIENT_DETAIL_VIEWED`. |
+| Comparação | `GET /resultados/{run_id}/comparison` calcula baseline, otimizado e delta. |
+| Distribuições | `GET /resultados/{run_id}/distributions` agrega por `decil_risco`, `perfil_risco`, `safra` ou `decisao`. |
+| Histórico | `GET /resultados/historico` e `GET /resultados/historico/{run_id}`. |
+| Exportação | `POST /resultados/{run_id}/exports` cria job e dispara Celery ou fallback inline. |
+| Auditoria | `GET /resultados/auditoria` retorna eventos persistidos em `audit_logs`. |
 
 **Sobre os diagramas:** As Figuras 6, 7 e 8 são diagramas de fluxo. Esse tipo de diagrama representa uma sequência de etapas, decisões ou operações dentro de um processo, facilitando a leitura do caminho percorrido pelo usuário e pelo sistema.
 
@@ -240,13 +312,15 @@ O fluxo esperado é:
 6. Os resultados são persistidos.
 7. O front-end acompanha a execução por consulta de status.
 
-No código atual, essa decisão está materializada no scaffold Celery:
+No código atual, essa decisão está parcialmente materializada com Celery e já é usada no módulo de resultados:
 
-- `app/core/celery_app.py` cria a aplicação Celery;
-- a fila `optimization` fica reservada para execuções do otimizador;
-- a fila `results` fica reservada para materialização de métricas;
-- a fila `exports` fica reservada para exportações;
-- `tests/smoke_flow.py` valida que a API e o registro de tasks inicializam corretamente.
+- `app/core/celery_app.py` cria a aplicação Celery e registra as tasks;
+- a fila `optimization` fica reservada para execuções do otimizador, ainda com task placeholder;
+- a fila `results` executa `materialize_simulation_completed`, que chama o consumer de resultados e grava métricas materializadas;
+- a fila `exports` executa `process_export_requested`, que gera CSV ou Excel e atualiza o status da exportação;
+- `ResultsService.request_export()` tenta publicar a tarefa no Celery e possui fallback inline para ambientes sem broker disponível;
+- `tests/smoke_flow.py` valida que a API e o registro de tasks inicializam corretamente;
+- `tests/results_flow.py` valida endpoints do módulo `resultados`, auditoria e exportação CSV.
 
 **Sobre os diagramas:** As Figuras 9 e 10 representam a arquitetura orientada a eventos e o processamento assíncrono por workers. Em arquiteturas desse tipo, partes do sistema se comunicam por eventos, reduzindo acoplamento entre quem solicita uma ação e quem executa o processamento. Como referência, a AWS descreve arquitetura orientada a eventos como um estilo em que sistemas trabalham em conjunto emitindo e respondendo a eventos: [AWS EventBridge Events Reference](https://docs.aws.amazon.com/eventbridge/latest/ref/welcome.html).
 
@@ -311,7 +385,7 @@ token
 
 **Explicação do diagrama:** O fluxo começa com o upload do CSV, que representa a entrada bruta da aplicação. Depois, os dados passam por validação para garantir colunas obrigatórias, tipos numéricos e consistência mínima para execução. Na etapa de normalização, variáveis como propensão de contratação e campos monetários são preparadas para uso no modelo. A criação do cenário associa esses dados aos parâmetros escolhidos pelo usuário, como LGD, taxa de uso e limites operacionais. Após a otimização, os resultados são separados entre limites individuais, métricas agregadas e saídas para visualização ou exportação.
 
-## 8. Otimizador implementado - LEUNAM ATUALIZAR AQUI
+## 8. Otimizador implementado
 
 O otimizador está implementado em `apps/algoritmo_simplex`. Ele resolve uma versão reduzida e testável do problema de definição de limites, usando 10 clientes por execução.
 
@@ -449,7 +523,24 @@ Funções principais:
 
 **Explicação dos diagramas:** A Figura 12 mostra o fluxo lógico do otimizador: seleção de clientes elegíveis, cálculo dos coeficientes da função objetivo, montagem das restrições, execução do Simplex e aplicação das regras de pós-processamento. Essa sequência traduz a modelagem matemática em passos executáveis no código. A Figura 13 complementa essa visão ao mostrar como os parâmetros de entrada alimentam o modelo linear e como os resultados passam por validações de negócio antes de serem aceitos. A solução contínua obtida pelo Simplex precisa ser arredondada, comparada com limites mínimos e testada contra regras de elegibilidade e inadimplência. O resultado final é um conjunto de limites recomendados que pode ser comparado com a política atual e analisado pelo usuário.
 
+## 9. Estado atual da integração back-end/otimizador
 
+A integração entre o back-end FastAPI e o motor matemático está desenhada na arquitetura e preparada na estrutura de pastas, mas ainda não está conectada de ponta a ponta.
+
+Estado atual:
+
+| Parte | Estado | Observação |
+|---|---|---|
+| API FastAPI | Implementada | Inicializa, configura CORS, cria tabelas e registra o router de resultados. |
+| Módulo `resultados` | Implementado | Consulta resultados, compara estratégias, gera distribuições, exporta arquivos e registra auditoria. |
+| Módulo `simulacao` | Scaffold | Estrutura criada para upload, validação de dataset, cenários e métricas. |
+| Módulo `otimizador` | Scaffold | Estrutura criada para runs, solver, restrições, jobs e consumers. |
+| Worker de otimização | Placeholder | A task `workers.optimization.process_simulation_requested` está registrada, mas ainda retorna `not_implemented`. |
+| Worker de resultados | Implementado | Materializa métricas com base nos resultados persistidos. |
+| Worker de exportação | Implementado | Gera CSV ou Excel a partir dos resultados persistidos. |
+| Otimizador Simplex | Implementado fora da API | O motor em `apps/algoritmo_simplex` executa manualmente por script e possui testes próprios. |
+
+O próximo ponto de integração é fazer o módulo `otimizador` chamar o motor Simplex a partir da task `process_simulation_requested`. Esse fluxo deve receber `dataset_id`, `scenario_id` e `run_id`, carregar os dados validados, executar o solver, gravar `optimization_client_results` e publicar ou acionar a materialização de métricas. A estrutura atual já prevê esse caminho por meio de Celery, consumers, repositories e tabelas de resultados.
 
 ## 10. Testes realizados
 
@@ -509,6 +600,33 @@ optimization_client_results
 Essa criação acontece no startup da API por meio de `init_db()`, que executa `Base.metadata.create_all(bind=engine)`. O processo cria a estrutura das tabelas, mas não insere dados iniciais. Os registros passam a existir quando os fluxos da aplicação gravam resultados, auditoria, exportações ou métricas.
 
 Resultado obtido na validação Docker: build concluído com sucesso, API saudável, worker Celery pronto e tabelas criadas no PostgreSQL.
+
+### 10.2 Fluxo de resultados
+
+O teste `tests/results_flow.py` valida o módulo `resultados` em banco temporário SQLite, com broker Celery em memória.
+
+Comando:
+
+```bash
+cd apps/backend
+uv run python tests/results_flow.py
+```
+
+Resultado esperado:
+
+```text
+results flow ok: endpoints, audit and csv export
+```
+
+A validação cobre:
+
+- listagem de clientes por `run_id`;
+- detalhe de cliente com registro de auditoria;
+- comparação entre limite atual e limite otimizado;
+- distribuição por dimensão;
+- histórico de execuções;
+- consulta de auditoria;
+- criação e processamento de exportação CSV.
 
 ### 10.3 Otimizador
 
@@ -859,7 +977,7 @@ Na raiz do projeto:
 
 ```bash
 python3 apps/algoritmo_simplex/algoritmo_simplex.py \
-  apps/csv_teste.csv \
+  apps/algoritmo_simplex/analise_modelo/csv_teste.csv \
   resultado_algoritmo_simplex.csv
 ```
 
@@ -867,7 +985,7 @@ Para imprimir também as matrizes `A`, `b` e `c`:
 
 ```bash
 python3 apps/algoritmo_simplex/algoritmo_simplex.py \
-  apps/csv_teste.csv \
+  apps/algoritmo_simplex/analise_modelo/csv_teste.csv \
   resultado_algoritmo_simplex.csv \
   --detalhado
 ```
@@ -876,7 +994,7 @@ python3 apps/algoritmo_simplex/algoritmo_simplex.py \
 
 ```bash
 python3 apps/algoritmo_simplex/solver_referencia.py \
-  apps/csv_teste.csv \
+  apps/algoritmo_simplex/analise_modelo/csv_teste.csv \
   -o resultado_solver_referencia.csv \
   --manual-csv resultado_algoritmo_simplex.csv
 ```
