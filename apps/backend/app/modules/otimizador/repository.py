@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from sqlalchemy.orm import Session
@@ -8,6 +8,10 @@ from app.modules.otimizador.models import OptimizationError, OptimizationLog, Op
 
 
 FINISHED_STATUSES = {"COMPLETED", "FAILED", "CANCELED"}
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class OptimizationRepository:
@@ -27,9 +31,10 @@ class OptimizationRepository:
             solver_metadata={},
         )
         db.add(run)
+        db.flush()  # atribui run.id antes do commit para o log referenciar corretamente
+        db.add(OptimizationLog(run_id=run.id, status="PENDING", message="Optimization run created."))
         db.commit()
         db.refresh(run)
-        self.add_log(db, run.id, run.status, "Optimization run created.")
         return run
 
     def get_run(self, db: Session, run_id: str) -> Optional[OptimizationRun]:
@@ -43,13 +48,12 @@ class OptimizationRepository:
         message: str,
     ) -> OptimizationRun:
         run.status = status
-        run.updated_at = datetime.utcnow()
+        run.updated_at = _now()
         if status in FINISHED_STATUSES:
-            run.completed_at = datetime.utcnow()
-        db.add(run)
+            run.completed_at = _now()
+        db.add(OptimizationLog(run_id=run.id, status=status, message=message))
         db.commit()
         db.refresh(run)
-        self.add_log(db, run.id, status, message)
         return run
 
     def mark_completed(
@@ -80,21 +84,7 @@ class OptimizationRepository:
                 error_message=error_message,
             )
         )
-        db.commit()
         return self.set_status(db, run, "FAILED", error_message)
-
-    def add_log(
-        self,
-        db: Session,
-        run_id: str,
-        status: str,
-        message: str,
-    ) -> OptimizationLog:
-        log = OptimizationLog(run_id=run_id, status=status, message=message)
-        db.add(log)
-        db.commit()
-        db.refresh(log)
-        return log
 
 
 optimization_repository = OptimizationRepository()
