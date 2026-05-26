@@ -403,127 +403,136 @@ token
 
 ## 8. Otimizador implementado
 
-O otimizador está implementado em `apps/algoritmo_simplex`. Ele resolve uma versão reduzida e testável do problema de definição de limites, usando 10 clientes por execução.
+O otimizador está implementado em `apps/backend/app/modules/otimizador`. O módulo oferece dois caminhos de resolução complementares: um solver MVP determinístico para o fluxo REST API e um solver baseado em Decomposição de Dantzig-Wolfe com Simplex para execuções de grande volume, ambos implementados sem bibliotecas prontas de otimização (apenas numpy para operações vetorizadas e álgebra de matrizes).
 
 Arquivos principais:
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `algoritmo_simplex.py` | Lê CSV, monta o modelo, executa Simplex, aplica pós-processamento e salva CSV de saída. |
-| `funcao_objetivo.py` | Calcula os coeficientes da função objetivo. |
-| `solver_referencia.py` | Valida a solução contra um solver de referência, usado apenas para comparação. |
-| `test_simplex.py` | Testa tableau, pivôs, LPs conhecidos e regras de inadimplência. |
-| `test_funcao_objetivo.py` | Testa normalização de propensão e coeficientes da função objetivo. |
-| `test_solver_referencia.py` | Testa a referência de validação e o controle físico. |
+| `apps/backend/app/modules/otimizador/solver.py` | Implementa o algoritmo Simplex completo (`simplex_mestre`) com tableau, pivotação Gauss-Jordan e extração de preços duais, usado pelo PL mestre do DW; e o solver MVP determinístico (`run_solver`), heurística gulosa usada pelo fluxo REST API. |
+| `apps/backend/app/modules/otimizador/dantzig_wolfe.py` | Executa a geração de colunas de Dantzig-Wolfe: em cada iteração resolve o subproblema de precificação de forma vetorizada (O(N) com numpy), gera uma proposta de carteira e entrega ao Simplex mestre até convergência (tipicamente 2–10 iterações). |
+| `apps/backend/app/modules/otimizador/objective.py` | Calcula os coeficientes `c_i = P_contrato_i × (T × u × r_ic − PD_i × LGD)` de forma vetorizada (`calcular_c`) para o pipeline DW e de forma escalar (`objective_coefficient`) para o solver MVP. |
+| `apps/backend/app/modules/otimizador/constraints.py` | Define todas as restrições do LP: máscara de elegibilidade, tetos individuais com multiplicador de risco por faixa de PD, baselines históricos de inadimplência física e financeira, pós-processamento discreto (múltiplo de R$ 50, piso de R$ 200) e cálculo de inadimplência física pós-processamento. |
+| `apps/backend/app/modules/otimizador/clustering.py` | Atribui IDs de cluster a cada cliente elegível combinando bins de score interno (10 bins), renda estimada (5 bins por quantis) e faixa etária, para o relatório agregado por segmento. Não interfere na otimização. |
+| `apps/backend/app/modules/otimizador/router.py` | Cinco rotas HTTP: `POST /otimizacoes` (cria e enfileira), `GET /otimizacoes/{run_id}` (metadados), `GET /otimizacoes/{run_id}/status` (progresso), `POST /otimizacoes/{run_id}/cancel` e `POST /otimizacoes/{run_id}/retry`. |
+| `apps/backend/app/modules/otimizador/service.py` | Orquestra o fluxo: valida o cenário, cria o `OptimizationRun`, publica a task Celery via `jobs.py`, executa o solver no consumer e aciona a materialização de resultados ao concluir. |
+| `apps/backend/app/modules/otimizador/consumers.py` | Adapta o payload assíncrono recebido do worker Celery para chamadas da camada de serviço, abrindo e fechando a sessão de banco. |
+| `apps/backend/app/modules/otimizador/jobs.py` | Publica a task `process_simulation_requested` na fila Celery `optimization`. |
+| `apps/backend/app/modules/otimizador/models.py` | Modelos SQLAlchemy: `OptimizationRun`, `OptimizationError`, `OptimizationLog`, `EventMessage` e `DeadLetterEvent`. |
+| `apps/backend/app/modules/otimizador/schemas.py` | Contratos Pydantic de entrada e saída das rotas HTTP do módulo. |
+| `apps/backend/app/modules/otimizador/repository.py` | Encapsula consultas e gravações SQLAlchemy: criação de run, atualização de status, marcação de conclusão e falha. |
+| `apps/backend/tests/test_otimizador.py` | Suíte de testes unitários e de performance com pytest cobrindo Simplex, DW, restrições, função objetivo e clustering. |
 
 ### 8.1 Natureza do problema
 
 Para cada cliente `i`, o modelo decide:
 
 ```text
-L_i = limite de crédito ofertado ao cliente i
+L_i = limite de crédito a conceder ao cliente i
 ```
 
 O objetivo é maximizar a rentabilidade líquida esperada da carteira. A formulação usa:
 
 - `pd_produto`: probabilidade de inadimplência no produto;
-- `score_propensao_contrato`: peso relativo de propensão de contratação;
-- `delta_capacidade_pagamento`: capacidade líquida de pagamento;
-- `flag_filtros`: restrição de elegibilidade;
-- `limite_ofertado` e `over30mob3`: dados históricos usados para baselines;
-- `LGD`: perda dado default;
-- taxa de uso, taxa de interchange e horizonte médio de 22 meses.
+- `score_propensao_contrato`: propensão relativa de contratação, normalizada por min-max global sobre todo o dataset;
+- `delta_capacidade_pagamento`: capacidade líquida de pagamento (define o teto individual por cliente);
+- `flag_filtros`: restrição de elegibilidade de negócio;
+- `over30mob3` e `limite_ofertado`: dados históricos para calcular os baselines de inadimplência;
+- `LGD`, taxa de uso, taxa de interchange e horizonte de 22 meses: parâmetros econômicos fixados pelo parceiro.
 
 ### 8.2 Função objetivo
 
-A função objetivo implementada é:
+A função objetivo implementada em `objective.py` é:
 
 ```text
-max Z = soma Li * P_contrato_i * (T * u * r_ic - PD_i * LGD)
+max Z = Σ L_i × c_i
 ```
 
-Onde:
+onde:
+
+```text
+c_i = P_contrato_i × (T × u × r_ic − PD_i × LGD)
+```
 
 | Símbolo | Parâmetro no código | Valor padrão |
 |---|---|---|
 | `T` | `TEMPO_MEDIO_MESES` | `22` |
 | `u` | `TAXA_UTILIZACAO` | `0.75` |
-| `r_ic` | `TAXA_INTERCHANGE` | `0.0175` |
+| `r_ic` | `TAXA_INTERCAMBIO` | `0.0175` |
 | `LGD` | `LGD` | `0.80` |
-| `P_contrato_i` | normalização min-max de `score_propensao_contrato` | calculado na base elegível |
+| `P_contrato_i` | normalização min-max de `score_propensao_contrato` | calculado sobre todo o dataset |
 
 Com os parâmetros padrão:
 
 ```text
-T * u * r_ic = 22 * 0.75 * 0.0175 = 0.28875
+T × u × r_ic = 22 × 0,75 × 0,0175 = 0,28875
 ```
 
-Logo, clientes com `PD_i` suficientemente alto passam a ter coeficiente negativo e tendem a receber limite zero na solução ótima.
+Clientes com `PD_i` acima do limiar de rentabilidade (≈ 36,1%) recebem coeficiente negativo e tendem a ter limite zero na solução ótima.
 
 ### 8.3 Restrições do modelo
 
-O modelo monta restrições no formato:
-
-```text
-A x <= b
-x >= 0
-```
-
-As restrições implementadas são:
+As restrições implementadas em `constraints.py` são:
 
 | Restrição | Forma implementada | Finalidade |
 |---|---|---|
-| Teto individual | `Li <= min(delta_capacidade_pagamento_i * multiplicador_i, 25000)` | Evitar limite acima da capacidade ajustada pelo risco. |
-| Pre-filtro | `Li <= 0` quando `flag_filtros = 1` ou `delta_capacidade_pagamento <= 0` | Impedir concessão a clientes inelegíveis. |
-| Volume total | `soma Li <= 10000` | Controle operacional simplificado para a amostra de 10 clientes. |
-| Inadimplência financeira | `soma((rho * PD_i - InadFin_base) * Li) <= 0` | Garantir risco financeiro abaixo do baseline histórico. |
-| Não negatividade | `Li >= 0` | Condição padrão do Simplex. |
+| Elegibilidade | `flag_filtros == 0` e `delta_cap > 0` | Exclui clientes com restrição de negócio ou sem capacidade de pagamento. |
+| Teto individual | `L_i ≤ min(delta_cap_i × mult_risco(PD_i), R$ 25.000)` | Limita a exposição por cliente conforme faixa de risco. |
+| Inadimplência financeira | `Σ (ρ × PD_i − base_inad_fin) × L_i ≤ 0` | Mantém o risco financeiro ponderado por volume abaixo do histórico. |
+| Inadimplência física | `ρ × média(PD_i \| aprovados) ≤ base_inad_fisica` | Verificada após pós-processamento; se violada, aperta a restrição financeira e re-resolve. |
+| Não negatividade | `L_i ≥ 0` | Condição padrão do LP. |
 
-O multiplicador de risco usado no teto individual é:
+O multiplicador de risco aplicado ao teto individual é:
 
 ```text
-PD <= 0.30  -> multiplicador = 3.0
-PD <= 0.45  -> multiplicador = 2.0
-PD > 0.45   -> multiplicador = 1.0
+PD ≤ 0,30  →  multiplicador = 3×  (baixo risco)
+PD ≤ 0,45  →  multiplicador = 2×  (médio risco)
+PD > 0,45  →  multiplicador = 1×  (alto risco)
 ```
 
 ### 8.4 Pós-processamento
 
-Após resolver o LP contínuo, o algoritmo aplica regras operacionais:
+Após o LP contínuo ser resolvido, `pos_processar_limites` em `constraints.py` aplica:
 
-- arredonda o limite para baixo no múltiplo de R$ 50;
-- zera limites abaixo do mínimo operacional de R$ 200;
-- zera clientes inelegíveis por filtro ou capacidade;
-- calcula receita, perda e resultado esperado;
-- calcula inadimplência física em escala `over30mob3`;
-- se a inadimplência física estourar o baseline, reexecuta o modelo apertando gradualmente o baseline financeiro.
+- clipa valores negativos a zero por segurança numérica;
+- arredonda para o múltiplo de R$ 50 imediatamente inferior;
+- zera limites abaixo do piso operacional de R$ 200.
 
-Essa decisão preserva a linearidade do problema resolvido pelo Simplex. A imposição direta de múltiplos de R$ 50 e da regra "zero ou pelo menos R$ 200" exigiria variáveis inteiras/binárias, aumentando a complexidade para além do escopo desta primeira versão.
+O arredondamento é sempre para baixo para garantir que os tetos individuais e o orçamento de volume permaneçam satisfeitos após a discretização. Se a inadimplência física calculada por `calcular_inadimplencia_fisica` exceder o baseline histórico, o solver aperta gradualmente o baseline financeiro e re-resolve, preservando a linearidade do problema.
 
-### 8.5 Algoritmo clássico exato
+### 8.5 Algoritmo clássico exato: Dantzig-Wolfe com Simplex
 
-O método Simplex foi implementado manualmente, sem uso de bibliotecas prontas de otimização. As etapas principais são:
+O algoritmo principal é a **Decomposição de Dantzig-Wolfe** com geração de colunas, usando o **Simplex** como solver do PL mestre. Ambos implementados sem bibliotecas de otimização prontas — apenas numpy para operações vetorizadas e inversão de matrizes.
 
-1. montar o tableau inicial no formato `[A | I | b]`;
-2. escolher a coluna pivô pela regra de Dantzig;
-3. escolher a linha pivô pelo teste da razão mínima;
-4. aplicar pivoteamento por Gauss-Jordan;
-5. repetir até não existirem coeficientes negativos na linha objetivo;
-6. extrair a solução das colunas básicas;
-7. calcular o valor ótimo.
+**Por que Dantzig-Wolfe?**
 
-Funções principais:
+O LP original tem uma variável `L_i` por cliente. Para 1 milhão de clientes, um tableau direto teria ~1M × 1M células. A decomposição trabalha com "propostas de carteira" (`λ_p`), onde cada proposta define quais clientes incluir e quanto conceder. O PL mestre tem apenas 3 restrições (volume, risco financeiro e convexidade) e P variáveis (P = número de iterações realizadas, tipicamente 2–10).
 
-| Função | Papel |
-|---|---|
-| `montar_tableau(A, b, c)` | Cria o tableau inicial do Simplex. |
-| `encontrar_coluna_pivo(tableau)` | Escolhe a variável entrante. |
-| `encontrar_linha_pivo(tableau, col)` | Escolhe a variável que sai da base. |
-| `pivotear(tableau, linha, col)` | Executa Gauss-Jordan. |
-| `extrair_solucao(tableau, qtd_variaveis)` | Lê a solução final. |
-| `simplex(A, b, c)` | Orquestra a execução do algoritmo. |
+**Fluxo de execução em `dantzig_wolfe.py` e `solver.py`:**
 
-**Sobre os diagramas:** As Figuras 12 e 13 são diagramas de fluxo de otimização. Eles representam as etapas internas do motor matemático, desde a preparação dos dados até a montagem do modelo linear, execução do Simplex, validação e pós-processamento. Como referência para o tipo de representação, a ASQ descreve fluxogramas como diagramas de etapas sequenciais de um processo; para o método usado no otimizador, a Britannica define o Simplex como uma técnica de programação linear para resolver problemas com função objetivo e restrições lineares.
+1. inicializar com proposta vazia (nenhum cliente incluído);
+2. resolver o PL mestre com `simplex_mestre`, extraindo preços duais (π_vol, π_risco, σ);
+3. subproblema de precificação vetorizado O(N): `rc_i = c_i − π_vol − π_risco × coef_risco_i`;
+4. incluir clientes com `rc_i > 0` na nova proposta;
+5. se custo reduzido da proposta `≤ ε` → convergiu;
+6. caso contrário, adicionar proposta ao mestre e repetir;
+7. recuperar solução primal como combinação convexa das propostas geradas.
+
+**Funções principais:**
+
+| Função | Arquivo | Papel |
+|---|---|---|
+| `simplex_mestre(A, b, c)` | `solver.py` | Resolve o PL mestre pelo tableau Simplex com extração de preços duais. |
+| `resolver(c, u, coef_risco, volume_max)` | `dantzig_wolfe.py` | Orquestra a geração de colunas DW e retorna a alocação ótima contínua. |
+| `calcular_c(pd, score, score_min, score_max)` | `objective.py` | Calcula os coeficientes objetivo vetorizados para N clientes. |
+| `calcular_mascara_elegivel(flag, delta_cap)` | `constraints.py` | Filtra clientes elegíveis por máscara booleana. |
+| `calcular_limites_superiores(delta_cap, pd)` | `constraints.py` | Calcula tetos individuais com multiplicador de risco. |
+| `calcular_bases(flag_contrato, over30, limite)` | `constraints.py` | Calcula baselines históricos de inadimplência física e financeira. |
+| `pos_processar_limites(l_continuo)` | `constraints.py` | Discretiza limites contínuos para múltiplos de R$ 50 com piso de R$ 200. |
+| `calcular_inadimplencia_fisica(pd, l_final, rho)` | `constraints.py` | Verifica a taxa de inadimplência física esperada pós-processamento. |
+| `run_solver(dataset_rows, parameters)` | `solver.py` | Solver MVP guloso usado pelo fluxo REST API. |
+
+**Sobre os diagramas:** As Figuras 12 e 13 são diagramas de fluxo de otimização. Eles representam as etapas internas do motor matemático, desde a preparação dos dados até a montagem do modelo linear, execução do algoritmo, validação e pós-processamento. Como referência para o tipo de representação, a ASQ descreve fluxogramas como diagramas de etapas sequenciais de um processo; para o método usado no otimizador, a Britannica define o Simplex como uma técnica de programação linear para resolver problemas com função objetivo e restrições lineares.
 
 <div align="center">
   <p><sub>Figura 12 - Fluxo matemático do otimizador</sub></p>
@@ -537,7 +546,7 @@ Funções principais:
   <p><sup>Fonte: Elaborado pelos autores (2026).</sup></p>
 </div>
 
-**Explicação dos diagramas:** A Figura 12 mostra o fluxo lógico do otimizador: seleção de clientes elegíveis, cálculo dos coeficientes da função objetivo, montagem das restrições, execução do Simplex e aplicação das regras de pós-processamento. Essa sequência traduz a modelagem matemática em passos executáveis no código. A Figura 13 complementa essa visão ao mostrar como os parâmetros de entrada alimentam o modelo linear e como os resultados passam por validações de negócio antes de serem aceitos. A solução contínua obtida pelo Simplex precisa ser arredondada, comparada com limites mínimos e testada contra regras de elegibilidade e inadimplência. O resultado final é um conjunto de limites recomendados que pode ser comparado com a política atual e analisado pelo usuário.
+**Explicação dos diagramas:** A Figura 12 mostra o fluxo lógico do otimizador: filtragem de clientes elegíveis, cálculo vetorizado dos coeficientes da função objetivo, geração de colunas de Dantzig-Wolfe, resolução do PL mestre pelo Simplex e pós-processamento dos limites. Cada iteração DW adiciona uma proposta de carteira ao mestre até a convergência. A Figura 13 complementa essa visão mostrando como os parâmetros de entrada alimentam o modelo linear e como os resultados passam por validações antes de serem aceitos. A solução contínua obtida pelo DW é discretizada para múltiplos de R$ 50, verificada contra os baselines de inadimplência e, se necessário, o ciclo é repetido com restrição financeira mais apertada. O resultado final é um conjunto de limites recomendados por cliente, disponível para consulta, comparação e exportação pelo front-end.
 
 ## 9. Estado atual da integração back-end/otimizador
 
