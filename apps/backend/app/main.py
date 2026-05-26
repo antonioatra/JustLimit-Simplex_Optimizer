@@ -6,6 +6,11 @@ from app.core.database import init_db
 from app.core.observability import configure_logging
 from app.modules.resultados.router import router as resultados_router
 
+# Import models so SQLAlchemy registers them before init_db runs
+import app.modules.simulacao.models  # noqa: F401
+
+from app.modules.simulacao.router import router as simulacao_router
+
 
 def create_app() -> FastAPI:
     settings = get_settings()
@@ -18,6 +23,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    app.include_router(simulacao_router)
 
     @app.on_event("startup")
     def on_startup() -> None:
