@@ -53,6 +53,9 @@ apps/
 │       └── csv_teste.csv
 │
 ├── backend/
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   ├── docker-compose.yml
 │   ├── app/
 │   │   ├── main.py
 │   │   ├── core/
@@ -77,6 +80,7 @@ apps/
 │   │       ├── optimization_worker.py
 │   │       ├── results_worker.py
 │   │       └── export_worker.py
+│   ├── .env.example
 │   ├── docs/
 │   │   ├── estrutura_backend.md
 │   │   ├── modulo_simulacao.md
@@ -130,6 +134,7 @@ Componentes já criados:
 | Workers | `app/workers/*.py` | Tasks Celery de otimização, materialização de resultados e exportação. |
 | Módulos de domínio | `app/modules/*` | Estrutura para simulação, otimizador e resultados. |
 | Utilitários | `app/shared/*` | Funções comuns de CSV, dinheiro, paginação e enums. |
+| Dockerização | `Dockerfile` e `docker-compose.yml` | Sobe API FastAPI, PostgreSQL, Redis e worker Celery em containers. |
 
 Os módulos `simulacao`, `otimizador` e `resultados` já existem na estrutura do projeto e possuem arquivos separados por responsabilidade (`router`, `schemas`, `service`, `repository`, `models`, etc.). Nesta primeira entrega, eles estão preparados como scaffold para receber as regras de domínio. A documentação técnica em `apps/backend/docs` especifica os contratos e trechos de implementação esperados para cada módulo.
 
@@ -469,8 +474,41 @@ Resultado obtido:
 smoke ok: health endpoint and celery task registry
 ```
 
+Também foi validada a execução containerizada do back-end com Docker Compose. A stack sobe quatro serviços:
 
-Resultado obtido: build concluído com sucesso.
+- `backend`, executando FastAPI com Uvicorn;
+- `postgres`, banco PostgreSQL usado pela aplicação;
+- `redis`, broker e backend de resultado do Celery;
+- `celery-worker`, worker Celery consumindo as filas `optimization`, `results`, `exports` e `default`.
+
+Validações realizadas:
+
+```bash
+cd apps/backend
+docker compose up -d --build
+curl http://localhost:8000/health
+docker compose ps
+docker compose logs --tail=80 celery-worker
+```
+
+Resultado esperado para a API:
+
+```json
+{"status":"ok"}
+```
+
+No PostgreSQL, a inicialização da aplicação cria as tabelas registradas no SQLAlchemy:
+
+```text
+audit_logs
+exports
+materialized_metrics
+optimization_client_results
+```
+
+Essa criação acontece no startup da API por meio de `init_db()`, que executa `Base.metadata.create_all(bind=engine)`. O processo cria a estrutura das tabelas, mas não insere dados iniciais. Os registros passam a existir quando os fluxos da aplicação gravam resultados, auditoria, exportações ou métricas.
+
+Resultado obtido na validação Docker: build concluído com sucesso, API saudável, worker Celery pronto e tabelas criadas no PostgreSQL.
 
 ### 10.3 Otimizador
 
@@ -507,13 +545,261 @@ A suíte cobre:
 
 ### 11.1 Pré-requisitos
 
-- Python 3.9 ou superior;
-- `uv` instalado para o back-end;
+- Docker e Docker Compose para executar a stack containerizada;
+- Python 3.9 ou superior e `uv`, caso o back-end seja executado localmente fora do Docker;
 - Node.js e npm para o front-end;
-- Redis para execução dos workers Celery;
-- Docker, caso o Redis seja executado localmente por container.
+- Redis e PostgreSQL locais apenas se a execução for feita sem Docker Compose.
 
-### 11.2 Executar o back-end
+### 11.2 Executar o back-end com Docker Compose
+
+O modo recomendado para executar o back-end é com Docker Compose, pois ele sobe a API, o banco, o Redis e o worker Celery juntos.
+
+```bash
+cd apps/backend
+docker compose up -d --build
+```
+
+Serviços iniciados:
+
+| Serviço | Papel | Porta |
+|---|---|---|
+| `backend` | API FastAPI com Uvicorn | `8000` |
+| `postgres` | Banco PostgreSQL da aplicação | `5432` |
+| `redis` | Broker/backend de resultado do Celery | `6379` |
+| `celery-worker` | Worker Celery das filas assíncronas | sem porta HTTP |
+
+Verificar containers:
+
+```bash
+docker compose ps
+```
+
+Verificar API:
+
+```bash
+curl http://localhost:8000/health
+```
+
+Resposta esperada:
+
+```json
+{"status":"ok"}
+```
+
+Documentação interativa:
+
+```text
+http://localhost:8000/docs
+```
+
+Verificar logs do worker Celery:
+
+```bash
+docker compose logs -f celery-worker
+```
+
+O worker deve registrar as filas:
+
+```text
+default
+exports
+optimization
+results
+```
+
+E as tasks:
+
+```text
+workers.export.process_export_requested
+workers.optimization.process_simulation_requested
+workers.results.materialize_simulation_completed
+```
+
+Para parar a stack:
+
+```bash
+docker compose down
+```
+
+### 11.3 Banco de dados no Docker
+
+O banco de dados oficial da aplicação containerizada é PostgreSQL. O serviço fica definido no `docker-compose.yml` como `postgres`, usando a imagem `postgres:16-alpine`.
+
+Configuração do serviço:
+
+| Item | Valor |
+|---|---|
+| Container | `banco-pan-postgres` |
+| Banco | `banco_pan` |
+| Usuário | `banco_pan` |
+| Senha | `banco_pan` |
+| Porta publicada | `5432` |
+| Volume persistente | `postgres_data` |
+| Schema padrão | `public` |
+
+Dentro da rede Docker, a API usa o hostname do serviço `postgres`:
+
+```text
+DATABASE_URL=postgresql+psycopg://banco_pan:banco_pan@postgres:5432/banco_pan
+```
+
+Quando a API é executada localmente fora do Docker, o `.env` usa o PostgreSQL publicado na máquina hospedeira:
+
+```text
+DATABASE_URL=postgresql+psycopg://banco_pan:banco_pan@localhost:5432/banco_pan
+```
+
+O driver usado pela aplicação é `psycopg`, instalado pelo pacote `psycopg[binary]`. A conexão é criada em `app/core/database.py` com SQLAlchemy:
+
+```python
+engine = create_engine(settings.database_url, connect_args=connect_args)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+```
+
+As rotas recebem sessões de banco pela dependência `get_db()`, que abre uma sessão SQLAlchemy por requisição e fecha a conexão ao final do processamento.
+
+O banco é persistido no volume Docker `postgres_data`. Os arquivos gerados pela API, como datasets e exports, não ficam no PostgreSQL: eles são persistidos separadamente no volume `backend_storage`, montado em `/app/storage`.
+
+#### Criação das tabelas
+
+Ao iniciar a aplicação, o FastAPI executa o evento de startup definido em `app/main.py` e chama `init_db()`. Essa função está em `app/core/database.py` e executa:
+
+```python
+Base.metadata.create_all(bind=engine)
+```
+
+Com isso, as tabelas dos modelos SQLAlchemy registrados são criadas automaticamente no PostgreSQL. No estado atual do back-end, o módulo implementado com modelos reais é `resultados`, então as tabelas criadas são:
+
+```text
+optimization_client_results
+exports
+audit_logs
+materialized_metrics
+```
+
+Esse mecanismo cria a estrutura inicial, mas não substitui uma ferramenta de migração. Alterações futuras de schema, como renomear colunas, remover campos ou alterar tipos existentes, devem ser versionadas com uma ferramenta como Alembic.
+
+#### Tabelas atuais
+
+| Tabela | Modelo SQLAlchemy | Finalidade |
+|---|---|---|
+| `optimization_client_results` | `OptimizationClientResult` | Guarda o resultado individual de otimização por cliente e por execução (`run_id`). |
+| `exports` | `Export` | Controla solicitações e status de exportações CSV/Excel. |
+| `audit_logs` | `AuditLog` | Registra eventos auditáveis, como visualização de detalhe de cliente e solicitação de exportação. |
+| `materialized_metrics` | `MaterializedMetric` | Armazena métricas consolidadas materializadas por execução. |
+
+##### `optimization_client_results`
+
+Tabela principal de resultados individuais. Cada linha representa um cliente dentro de uma execução de otimização.
+
+| Campo | Tipo lógico | Obrigatório | Observação |
+|---|---|---|---|
+| `id` | inteiro | sim | Chave primária autoincremental. |
+| `run_id` | texto | sim | Identificador da execução. Possui índice. |
+| `token` | texto | sim | Identificador/token do cliente. Possui índice. |
+| `safra_ref_uso` | texto | não | Safra de referência. Possui índice. |
+| `score_interno` | inteiro | não | Score interno do cliente. |
+| `pd_produto` | decimal | não | Probabilidade de default do produto. Possui índice. |
+| `renda_estimada` | decimal | não | Renda estimada. Possui índice. |
+| `delta_capacidade_pagamento` | decimal | não | Variação ou margem de capacidade de pagamento. |
+| `limite_atual` | decimal | sim | Limite vigente antes da otimização. Valor padrão `0.0`. |
+| `novo_limite` | decimal | sim | Limite recomendado pela otimização. Valor padrão `0.0`. |
+| `variacao_absoluta` | decimal | sim | Diferença absoluta entre limite novo e atual. Valor padrão `0.0`. |
+| `variacao_percentual` | decimal | sim | Variação percentual entre limite novo e atual. Valor padrão `0.0`. |
+| `decil_risco` | texto | não | Decil de risco. Possui índice. |
+| `perfil_risco` | texto | não | Perfil de risco. Possui índice. |
+| `decisao` | texto | sim | Decisão operacional associada ao cliente. |
+| `receita_esperada` | decimal | sim | Receita esperada calculada. Valor padrão `0.0`. |
+| `perda_esperada` | decimal | sim | Perda esperada calculada. Valor padrão `0.0`. |
+| `rentabilidade_esperada` | decimal | sim | Rentabilidade esperada. Valor padrão `0.0`. |
+| `raw_data` | JSON | sim | Dados brutos complementares do cliente. |
+| `created_at` | data/hora | sim | Data de criação do registro. |
+
+Essa tabela sustenta os endpoints de listagem, filtro, detalhe por cliente, comparação e distribuições do módulo `resultados`.
+
+##### `exports`
+
+Tabela de controle das exportações geradas a partir dos resultados de uma execução.
+
+| Campo | Tipo lógico | Obrigatório | Observação |
+|---|---|---|---|
+| `id` | texto UUID | sim | Chave primária gerada automaticamente. |
+| `run_id` | texto | sim | Execução exportada. Possui índice. |
+| `job_id` | texto | sim | Identificador do job assíncrono. Possui índice. |
+| `export_type` | texto | sim | Tipo de exportação, como `csv` ou `excel`. |
+| `status` | texto | sim | Estado da exportação. |
+| `storage_path` | texto | não | Caminho interno do arquivo gerado. |
+| `download_url` | texto | não | URL de download, quando disponível. |
+| `error_message` | texto longo | não | Mensagem de erro em caso de falha. |
+| `created_at` | data/hora | sim | Data de criação da solicitação. |
+| `completed_at` | data/hora | não | Data de conclusão da exportação. |
+
+O arquivo exportado fica no storage (`/app/storage/exports` no container), enquanto a tabela guarda metadados, status e rastreabilidade.
+
+##### `audit_logs`
+
+Tabela de auditoria para registrar ações relevantes executadas por usuários ou workers.
+
+| Campo | Tipo lógico | Obrigatório | Observação |
+|---|---|---|---|
+| `id` | inteiro | sim | Chave primária autoincremental. |
+| `run_id` | texto | não | Execução relacionada ao evento. Possui índice. |
+| `event_type` | texto | sim | Tipo do evento auditado. Possui índice. |
+| `actor_id` | texto | sim | Usuário, sistema ou worker responsável. Valor padrão `system`. |
+| `details` | JSON | sim | Detalhes estruturados do evento. |
+| `created_at` | data/hora | sim | Data de criação do log. |
+
+Exemplos de eventos auditáveis no módulo atual: visualização de detalhe de cliente, solicitação de exportação, exportação concluída, exportação com falha e materialização de métricas.
+
+##### `materialized_metrics`
+
+Tabela de métricas consolidadas por execução. Ela serve para persistir agregados calculados a partir dos resultados individuais.
+
+| Campo | Tipo lógico | Obrigatório | Observação |
+|---|---|---|---|
+| `id` | inteiro | sim | Chave primária autoincremental. |
+| `run_id` | texto | sim | Execução relacionada. Possui índice. |
+| `metric_key` | texto | sim | Nome da métrica. |
+| `metric_value` | decimal | sim | Valor numérico da métrica. |
+| `dimension` | texto | não | Dimensão opcional de agrupamento. |
+| `created_at` | data/hora | sim | Data de criação do registro. |
+
+Essa tabela é preenchida pelo fluxo de materialização de resultados quando uma simulação ou otimização é concluída.
+
+#### Índices e consultas
+
+Os índices declarados nos modelos priorizam as consultas já existentes no módulo de resultados:
+
+| Tabela | Campos indexados |
+|---|---|
+| `optimization_client_results` | `run_id`, `token`, `safra_ref_uso`, `pd_produto`, `renda_estimada`, `decil_risco`, `perfil_risco` |
+| `exports` | `run_id`, `job_id` |
+| `audit_logs` | `run_id`, `event_type` |
+| `materialized_metrics` | `run_id` |
+
+Esses índices ajudam principalmente nas telas de histórico, listagem paginada, filtros por perfil/decil/safra e consulta de detalhes por cliente.
+
+Para verificar diretamente no banco:
+
+```bash
+docker exec banco-pan-postgres psql -U banco_pan -d banco_pan -c '\dt'
+```
+
+Para consultar a quantidade de registros por tabela:
+
+```bash
+docker exec banco-pan-postgres psql -U banco_pan -d banco_pan -c "
+select 'optimization_client_results' as tabela, count(*) from optimization_client_results
+union all select 'exports', count(*) from exports
+union all select 'audit_logs', count(*) from audit_logs
+union all select 'materialized_metrics', count(*) from materialized_metrics;
+"
+```
+
+Observação: esse processo cria o schema, mas não popula registros automaticamente. As tabelas permanecem vazias até que algum endpoint, worker ou script grave dados.
+
+### 11.4 Executar o back-end localmente, sem Docker
 
 ```bash
 cd apps/backend
@@ -521,6 +807,14 @@ uv sync
 cp .env.example .env
 uv run uvicorn app.main:app --reload --port 8000
 ```
+
+Nesse modo, o `.env` aponta para o PostgreSQL publicado pelo Compose em `localhost:5432`:
+
+```text
+DATABASE_URL=postgresql+psycopg://banco_pan:banco_pan@localhost:5432/banco_pan
+```
+
+Portanto, para rodar a API localmente sem container, mantenha pelo menos o serviço `postgres` ativo ou altere `DATABASE_URL` para outra instância PostgreSQL disponível.
 
 Verificação:
 
@@ -534,13 +828,13 @@ Documentação interativa:
 http://localhost:8000/docs
 ```
 
-### 11.3 Executar Redis
+### 11.5 Executar Redis localmente, sem Compose
 
 ```bash
 docker run --rm --name banco-pan-redis -p 6379:6379 redis:7
 ```
 
-### 11.4 Executar workers Celery
+### 11.6 Executar workers Celery localmente, sem Compose
 
 Em outro terminal:
 
@@ -559,7 +853,7 @@ uv run celery -A app.core.celery_app:celery_app worker --loglevel=INFO -Q result
 uv run celery -A app.core.celery_app:celery_app worker --loglevel=INFO -Q exports
 ```
 
-### 11.5 Executar o otimizador manualmente
+### 11.7 Executar o otimizador manualmente
 
 Na raiz do projeto:
 
@@ -578,7 +872,7 @@ python3 apps/algoritmo_simplex/algoritmo_simplex.py \
   --detalhado
 ```
 
-### 11.6 Validar com solver de referência
+### 11.8 Validar com solver de referência
 
 ```bash
 python3 apps/algoritmo_simplex/solver_referencia.py \
@@ -587,7 +881,7 @@ python3 apps/algoritmo_simplex/solver_referencia.py \
   --manual-csv resultado_algoritmo_simplex.csv
 ```
 
-### 11.7 Executar o front-end
+### 11.9 Executar o front-end
 
 ```bash
 cd apps/frontend

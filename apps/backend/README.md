@@ -105,6 +105,50 @@ A documentacao interativa do FastAPI fica em:
 http://localhost:8000/docs
 ```
 
+## Executando com Docker
+
+O backend tambem pode ser executado com Docker Compose. Este modo sobe:
+
+- `backend`: aplicacao FastAPI em Uvicorn.
+- `celery-worker`: worker Celery consumindo as filas da aplicacao.
+- `postgres`: banco PostgreSQL usado pela aplicacao.
+- `redis`: broker/backend usado pelo Celery.
+
+Entre na pasta do backend:
+
+```bash
+cd apps/backend
+```
+
+Suba os servicos:
+
+```bash
+docker compose up --build
+```
+
+Depois acesse:
+
+```text
+http://localhost:8000/health
+http://localhost:8000/docs
+```
+
+Por padrao, o Compose configura a aplicacao com:
+
+```text
+DATABASE_URL=postgresql+psycopg://banco_pan:banco_pan@postgres:5432/banco_pan
+STORAGE_DIR=/app/storage
+```
+
+Os dados do PostgreSQL ficam no volume Docker `postgres_data`, e os arquivos
+gerados pelo backend ficam no volume `backend_storage`.
+
+O worker Celery usa a mesma imagem do backend e consome as filas:
+
+```text
+optimization,results,exports,default
+```
+
 ## Executando Redis para Celery
 
 O setup usa Redis como broker e backend de resultados do Celery por padrao.
@@ -191,7 +235,7 @@ As variaveis ficam em `.env.example`.
 | Variavel | Exemplo | Uso |
 | --- | --- | --- |
 | `APP_NAME` | `Banco Pan Optimization Backend` | Nome exibido na aplicacao FastAPI. |
-| `DATABASE_URL` | `sqlite:///./storage/backend.db` | URL de conexao com o banco. |
+| `DATABASE_URL` | `postgresql+psycopg://banco_pan:banco_pan@localhost:5432/banco_pan` | URL de conexao com o banco. |
 | `STORAGE_DIR` | `./storage` | Pasta local para arquivos gerados ou recebidos. |
 | `EVENT_RETRY_LIMIT` | `3` | Limite planejado de tentativas para eventos. |
 | `MAX_OPTIMIZATION_CLIENTS` | `250` | Limite planejado de clientes por execucao do solver. |
@@ -200,8 +244,9 @@ As variaveis ficam em `.env.example`.
 | `CELERY_RESULT_BACKEND` | `redis://localhost:6379/1` | Backend de resultados do Celery. |
 | `CELERY_TIMEZONE` | `America/Sao_Paulo` | Timezone configurado no Celery. |
 
-Por padrao, o setup usa SQLite local para facilitar desenvolvimento. A troca
-para PostgreSQL deve ser feita alterando `DATABASE_URL`.
+Por padrao, o setup usa PostgreSQL. Para rodar a API localmente fora do Docker,
+mantenha o servico `postgres` do Compose ativo ou aponte `DATABASE_URL` para
+outra instancia PostgreSQL disponivel.
 
 ## Estrutura de pastas
 
@@ -264,7 +309,7 @@ arquivos `docs/modulo_*.md`.
 
 ```dotenv
 APP_NAME="Banco Pan Optimization Backend"
-DATABASE_URL="sqlite:///./storage/backend.db"
+DATABASE_URL="postgresql+psycopg://banco_pan:banco_pan@localhost:5432/banco_pan"
 STORAGE_DIR="./storage"
 EVENT_RETRY_LIMIT=3
 MAX_OPTIMIZATION_CLIENTS=250
@@ -363,7 +408,10 @@ class Settings:
 
     def __init__(self) -> None:
         self.app_name = os.getenv("APP_NAME", "Banco Pan Optimization Backend")
-        self.database_url = os.getenv("DATABASE_URL", "sqlite:///./storage/backend.db")
+        self.database_url = os.getenv(
+            "DATABASE_URL",
+            "postgresql+psycopg://banco_pan:banco_pan@localhost:5432/banco_pan",
+        )
         self.storage_dir = Path(os.getenv("STORAGE_DIR", "./storage"))
         if not self.storage_dir.is_absolute():
             self.storage_dir = BACKEND_DIR / self.storage_dir

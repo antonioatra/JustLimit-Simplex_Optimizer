@@ -25,7 +25,7 @@ class Settings:
         self.app_name = os.getenv("APP_NAME", "Banco Pan Optimization Backend")
         self.database_url = os.getenv(
             "DATABASE_URL",
-            "sqlite:///./storage/backend.db",
+            "postgresql+psycopg://banco_pan:banco_pan@localhost:5432/banco_pan",
         )
         self.storage_dir = Path(os.getenv("STORAGE_DIR", "./storage"))
         if not self.storage_dir.is_absolute():
