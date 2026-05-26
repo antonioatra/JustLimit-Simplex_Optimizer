@@ -15,3 +15,59 @@ class OptimizationRun(Base):
     job_id = Column (String, nullable = False, unique = True, index = True)
     scenario_id = Column (String, ForeignKey("scenarios.id"), nullable = False, index = True)
     dataset_id = Column (String, ForeignKey("datasets.id"), nullable = False, index = True)
+    user_id = Column(String, nullable=False, default="anonymous")
+    status = Column(String, nullable=False)
+    solver_name = Column(String, nullable=True)
+    objective_value = Column(Float, nullable=True)
+    error_message = Column(Text, nullable=True)
+    solver_metadata = Column(JSON, nullable=False, default=dict)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    completed_at = Column(DateTime, nullable=True)
+
+class OptimizationError(Base):
+    __tablename__ = "optimization_errors"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    run_id = Column(String, ForeignKey("optimization_runs.id"), nullable=False, index=True)
+    error_code = Column(String, nullable=False)
+    error_message = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class OptimizationLog(Base):
+    __tablename__ = "optimization_logs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    run_id = Column(String, ForeignKey("optimization_runs.id"), nullable=False, index=True)
+    status = Column(String, nullable=False)
+    message = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class EventMessage(Base):
+    __tablename__ = "event_messages"
+
+    id = Column(String, primary_key=True, default=new_uuid)
+    event_name = Column(String, nullable=False, index=True)
+    event_version = Column(Integer, nullable=False, default=1)
+    payload = Column(JSON, nullable=False)
+    job_id = Column(String, nullable=True, index=True)
+    run_id = Column(String, nullable=True, index=True)
+    status = Column(String, nullable=False)
+    attempts = Column(Integer, nullable=False, default=0)
+    last_error = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    consumed_at = Column(DateTime, nullable=True)
+
+
+class DeadLetterEvent(Base):
+    __tablename__ = "dead_letter_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    event_message_id = Column(String, ForeignKey("event_messages.id"), nullable=False)
+    event_name = Column(String, nullable=False)
+    payload = Column(JSON, nullable=False)
+    error_message = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

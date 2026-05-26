@@ -1,897 +1,292 @@
-# Modulo Otimizador
+# Módulo Otimizador
 
-Este documento e uma referencia de implementacao manual para o modulo
-`app/modules/otimizador`.
+Este documento descreve a arquitetura, os algoritmos e o fluxo de execução do módulo
+`app/modules/otimizador`. Ele foi escrito para ser acessível tanto para engenheiros
+de software quanto para pessoas sem experiência em otimização matemática.
 
-Ele contem codigo completo para todos os arquivos do modulo. O modulo foi
-desenhado para trabalhar com Celery: a API cria a run e enfileira a task; o
-worker executa a otimizacao fora do ciclo HTTP.
+---
 
-## Arquivos do modulo
+## 1. O que o otimizador faz (para quem não conhece matemática)
 
-```text
+Imagine que o banco tem milhões de clientes e precisa decidir, para cada um:
+**qual limite de crédito pré-aprovado oferecer?**
+
+Dar limite muito baixo → cliente não usa → banco não ganha.
+Dar limite muito alto → cliente pode não pagar → banco perde dinheiro.
+
+O otimizador encontra **o melhor limite para cada cliente ao mesmo tempo**, levando em conta:
+- A probabilidade de cada cliente pagar (PD — probabilidade de inadimplência)
+- A propensão de cada cliente de aceitar a oferta (score_propensao_contrato)
+- A capacidade de pagamento de cada cliente
+- O orçamento total de crédito disponível
+- Metas de inadimplência da carteira como um todo
+
+**Objetivo:** maximizar a receita esperada da carteira inteira respeitando as restrições.
+
+---
+
+## 2. Motivação para a Decomposição de Dantzig-Wolfe
+
+O problema é formalmente um **Programa Linear (LP)**:
+
+```
+max   Σ_i  L_i * c_i
+s.t.  Σ_i  L_i              ≤  V_max        (orçamento total)
+      Σ_i  (ρ*PD_i - b) * L_i  ≤  0         (inadimplência financeira)
+           0  ≤  L_i  ≤  u_i               (teto por cliente)
+```
+
+onde `L_i` é o limite a conceder ao cliente `i`, e `c_i` é o lucro esperado por R$1 de limite.
+
+Para 1 milhão de clientes, o LP tem 1 milhão de variáveis. Resolver diretamente com
+Simplex seria inviável: o tableau teria ~1M × 1M células (≈ 8 TB de memória).
+
+A **Decomposição de Dantzig-Wolfe** resolve isso: em vez de 1M variáveis `L_i`,
+trabalha com poucas "propostas de carteira" (colunas λ_p). Na prática, **2-10 colunas
+bastam para convergir ao ótimo** — o LP mestre fica com apenas 3 restrições × 10 colunas.
+
+---
+
+## 3. Arquitetura do módulo
+
+```
 app/modules/otimizador/
-  __init__.py
-  router.py
-  schemas.py
-  service.py
-  repository.py
-  models.py
-  solver.py
-  constraints.py
-  objective.py
-  jobs.py
-  consumers.py
+│
+├── solver.py          → Simplex numpy (algoritmo do PL mestre) + solver MVP legado
+├── objective.py       → Coeficientes c_i da função objetivo
+├── constraints.py     → Elegibilidade, tetos, baselines, pós-processamento
+├── dantzig_wolfe.py   → Geração de colunas DW (loop mestre ↔ subproblema)
+├── clustering.py      → Segmentação por score × renda × idade (só para relatório)
+│
+├── router.py          → Endpoints REST: POST /otimizacoes, GET, cancel, retry
+├── schemas.py         → Validação de entrada/saída (Pydantic)
+├── service.py         → Lógica de negócio do fluxo REST
+├── repository.py      → Acesso ao banco de dados (OptimizationRun, Logs, Errors)
+├── models.py          → Modelos SQLAlchemy (tabelas do banco)
+├── jobs.py            → Enfileiramento da task Celery
+└── consumers.py       → Ponte entre worker Celery e service.py
+
+app/workers/
+└── optimization_worker.py  → Task Celery: dois caminhos (DW via Parquet / REST via DB)
 ```
 
-## Fluxo principal
+---
 
-```text
+## 4. Dois caminhos de execução
+
+### Caminho 1: REST API (via banco de dados)
+
+```
 POST /otimizacoes
-  -> router.py
-  -> service.py
-  -> repository.py cria optimization_run
-  -> jobs.py publica task Celery
-  -> worker optimization executa consumers.py
-  -> service.py processa solver
-  -> resultados/repository.py salva resultados
+  → router.py
+  → service.py        cria OptimizationRun, enfileira Celery
+  → jobs.py           process_simulation_requested.delay(payload)
+  → optimization_worker.py  (payload sem "file_path" → delega ao consumers.py)
+  → consumers.py      abre sessão DB
+  → service.py        process_requested_simulation()
+  → solver.py         run_solver() ← solver MVP determinístico (heurística gulosa)
+  → results_repository salva resultados por cliente no banco
 ```
 
-## `__init__.py`
+Usado quando: frontend chama `POST /otimizacoes` com um `scenario_id`.
+Vantagem: integração completa com banco, status tracking, retry, cancel.
+Limitação: usa o solver MVP (heurística gulosa), não o LP com DW.
 
-```python
-"""Optimization domain module."""
+### Caminho 2: DW direto (via Parquet)
+
+```
+optimization_worker.process_simulation_requested({"file_path": ..., "volume_max": ..., ...})
+  → optimization_worker.py  (payload com "file_path" → pipeline DW)
+  → _carregar_dados()        lê .parquet (só colunas necessárias)
+  → calcular_bases()         baselines históricos de inadimplência
+  → calcular_mascara_elegivel()  filtra clientes inelegíveis
+  → calcular_c()             coeficientes da função objetivo
+  → calcular_limites_superiores()  tetos individuais
+  → _executar_dw_com_controle_fisico()  → dantzig_wolfe.resolver()
+  → pos_processar_limites()  discretiza para múltiplos de R$50
+  → _resumo_clusters()       agrega por segmento (relatório)
+  → retorna dict com métricas
 ```
 
-## `models.py`
-
-```python
-import uuid
-from datetime import datetime
-
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text
-
-from app.core.database import Base
-
-
-def new_uuid() -> str:
-    return str(uuid.uuid4())
-
-
-class OptimizationRun(Base):
-    __tablename__ = "optimization_runs"
-
-    id = Column(String, primary_key=True, default=new_uuid)
-    job_id = Column(String, nullable=False, unique=True, index=True)
-    scenario_id = Column(String, ForeignKey("scenarios.id"), nullable=False, index=True)
-    dataset_id = Column(String, ForeignKey("datasets.id"), nullable=False, index=True)
-    user_id = Column(String, nullable=False, default="anonymous")
-    status = Column(String, nullable=False)
-    solver_name = Column(String, nullable=True)
-    objective_value = Column(Float, nullable=True)
-    error_message = Column(Text, nullable=True)
-    solver_metadata = Column(JSON, nullable=False, default=dict)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    completed_at = Column(DateTime, nullable=True)
-
-
-class OptimizationError(Base):
-    __tablename__ = "optimization_errors"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    run_id = Column(String, ForeignKey("optimization_runs.id"), nullable=False, index=True)
-    error_code = Column(String, nullable=False)
-    error_message = Column(Text, nullable=False)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-
-
-class OptimizationLog(Base):
-    __tablename__ = "optimization_logs"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    run_id = Column(String, ForeignKey("optimization_runs.id"), nullable=False, index=True)
-    status = Column(String, nullable=False)
-    message = Column(Text, nullable=False)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-
-
-class EventMessage(Base):
-    __tablename__ = "event_messages"
-
-    id = Column(String, primary_key=True, default=new_uuid)
-    event_name = Column(String, nullable=False, index=True)
-    event_version = Column(Integer, nullable=False, default=1)
-    payload = Column(JSON, nullable=False)
-    job_id = Column(String, nullable=True, index=True)
-    run_id = Column(String, nullable=True, index=True)
-    status = Column(String, nullable=False)
-    attempts = Column(Integer, nullable=False, default=0)
-    last_error = Column(Text, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    consumed_at = Column(DateTime, nullable=True)
-
-
-class DeadLetterEvent(Base):
-    __tablename__ = "dead_letter_events"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    event_message_id = Column(String, ForeignKey("event_messages.id"), nullable=False)
-    event_name = Column(String, nullable=False)
-    payload = Column(JSON, nullable=False)
-    error_message = Column(Text, nullable=False)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+Payload de entrada:
+```json
+{
+    "file_path": "/path/to/dataset.parquet",
+    "volume_max": 10000000.0,
+    "rho_inadimplencia": 0.25
+}
 ```
 
-## `schemas.py`
+Usado quando: execução direta de grande volume (scripts batch, testes de escala).
+Vantagem: usa DW (otimização real), leitura eficiente de Parquet.
+Limitação: não persiste resultados por cliente no banco automaticamente.
 
-```python
-from typing import Any, Dict, Optional
+---
 
-from pydantic import BaseModel
+## 5. Algoritmo Dantzig-Wolfe — passo a passo
 
+### 5.1 Iteração típica
 
-class OptimizationCreateRequest(BaseModel):
-    scenario_id: str
-    user_id: Optional[str] = None
-
-
-class OptimizationRunResponse(BaseModel):
-    run_id: str
-    job_id: str
-    scenario_id: str
-    dataset_id: str
-    status: str
-    solver_name: Optional[str] = None
-    objective_value: Optional[float] = None
-    error_message: Optional[str] = None
-    metadata: Dict[str, Any]
-
-
-class OptimizationStatusResponse(BaseModel):
-    run_id: str
-    job_id: str
-    status: str
-    error_message: Optional[str] = None
-
-
-class RetryResponse(BaseModel):
-    run_id: str
-    job_id: str
-    status: str
-    celery_task_id: str
+```
+Início: 1 coluna (proposta vazia, λ_0 = carteira sem ninguém)
+         ↓
+┌─────────────────────────────────────────────────────┐
+│ 1. Resolve PL mestre (3 restrições × P colunas)     │
+│    → obtém λ* (pesos ótimos das propostas)           │
+│    → obtém π_vol, π_risco, σ (preços duais)          │
+└────────────────┬────────────────────────────────────┘
+                 ↓
+┌─────────────────────────────────────────────────────┐
+│ 2. Subproblema de precificação (vetorizado, O(N))    │
+│    para cada cliente i:                              │
+│      rc_i = c_i - π_vol - π_risco * coef_risco_i    │
+│      L_i = u_i se rc_i > 0, senão 0                 │
+│    → calcula rc_col da nova proposta                 │
+└────────────────┬────────────────────────────────────┘
+                 ↓
+         rc_col ≤ ε ?
+         ├── SIM → ÓTIMO, para
+         └── NÃO → adiciona nova coluna ao mestre, repete
 ```
 
-## `objective.py`
+### 5.2 Recuperação da solução
 
-```python
-from typing import Dict
-
-
-def expected_profitability(
-    limit_value: float,
-    pd_produto: float,
-    lgd: float,
-    taxa_uso: float,
-    taxa_interchange: float,
-    tempo_medio_meses: int,
-) -> Dict[str, float]:
-    receita = limit_value * taxa_uso * taxa_interchange * tempo_medio_meses
-    perda = limit_value * pd_produto * lgd
-    rentabilidade = receita - perda
-    return {
-        "receita_esperada": round(receita, 2),
-        "perda_esperada": round(perda, 2),
-        "rentabilidade_esperada": round(rentabilidade, 2),
-    }
-
-
-def objective_coefficient(
-    pd_produto: float,
-    lgd: float,
-    taxa_uso: float,
-    taxa_interchange: float,
-    tempo_medio_meses: int,
-    p_contrato: float = 1.0,
-) -> float:
-    receita_unitaria = taxa_uso * taxa_interchange * tempo_medio_meses
-    perda_unitaria = pd_produto * lgd
-    return p_contrato * (receita_unitaria - perda_unitaria)
+Ao final, a solução contínua é:
+```
+L_i = Σ_p  λ_p* × u_i × mascara_p_i
 ```
 
-## `constraints.py`
+Em seguida aplica pós-processamento:
+- Arredonda para múltiplo de R$50 (para baixo)
+- Zera limites < R$200 (piso operacional)
 
-```python
-import math
-from typing import Any, Dict
+### 5.3 Laço de controle de inadimplência física
 
+A inadimplência física (% de clientes inadimplentes) não é linear e não cabe no LP.
+Após pós-processamento, verifica-se:
 
-def as_float(value: Any) -> float:
-    if value is None or str(value).strip() == "":
-        return 0.0
-    return float(value)
-
-
-def as_int(value: Any) -> int:
-    if value is None or str(value).strip() == "":
-        return 0
-    return int(float(value))
-
-
-def is_client_eligible(client: Dict[str, Any]) -> bool:
-    if as_int(client.get("flag_filtros")) == 1:
-        return False
-    if as_float(client.get("delta_capacidade_pagamento")) <= 0:
-        return False
-    return True
-
-
-def rejection_reason(client: Dict[str, Any]) -> str:
-    if as_int(client.get("flag_filtros")) == 1:
-        return "Reprovado por filtro de negocio"
-    if as_float(client.get("delta_capacidade_pagamento")) <= 0:
-        return "Reprovado por capacidade de pagamento insuficiente"
-    return "Elegivel"
-
-
-def risk_multiplier(pd_produto: float) -> float:
-    if pd_produto <= 0.30:
-        return 3.0
-    if pd_produto <= 0.45:
-        return 2.0
-    return 1.0
-
-
-def max_limit_for_client(client: Dict[str, Any], parameters: Dict[str, Any]) -> float:
-    if not is_client_eligible(client):
-        return 0.0
-
-    pd_produto = as_float(client.get("pd_produto"))
-    capacidade = as_float(client.get("delta_capacidade_pagamento"))
-    limite_maximo = as_float(parameters["limite_maximo"])
-    return min(capacidade * risk_multiplier(pd_produto), limite_maximo)
-
-
-def discretize_limit(value: float, multiple: int) -> float:
-    if multiple <= 0:
-        return value
-    return math.floor(value / multiple) * multiple
-
-
-def apply_minimum_limit(value: float, minimum: float) -> float:
-    if value < minimum:
-        return 0.0
-    return value
-
-
-def decision(current_limit: float, new_limit: float) -> str:
-    if new_limit > current_limit:
-        return "AUMENTAR_LIMITE"
-    if new_limit < current_limit:
-        return "REDUZIR_LIMITE"
-    return "MANTER_LIMITE"
+```
+ρ × média(PD_i | aprovados) ≤ base_inad_fisica ?
+├── SIM → carteira aceita
+└── NÃO → aperta base_inad_financeira em -0.01 e resolve DW de novo
 ```
 
-## `solver.py`
+Na prática, 0-3 iterações externas bastam.
 
-```python
-from dataclasses import dataclass
-from typing import Any, Dict, List
+---
 
-from app.modules.otimizador.constraints import (
-    apply_minimum_limit,
-    as_float,
-    decision,
-    discretize_limit,
-    max_limit_for_client,
-    rejection_reason,
-)
-from app.modules.otimizador.objective import expected_profitability, objective_coefficient
+## 6. Coeficientes da função objetivo
 
-
-@dataclass
-class SolverOutput:
-    solver_name: str
-    objective_value: float
-    metadata: Dict[str, Any]
-    client_results: List[Dict[str, Any]]
-
-
-def normalize_risk_buckets(clients: List[Dict[str, Any]]) -> Dict[str, Dict[str, str]]:
-    ordered = sorted(clients, key=lambda item: as_float(item.get("pd_produto")))
-    total = len(ordered) or 1
-    buckets: Dict[str, Dict[str, str]] = {}
-
-    for index, client in enumerate(ordered, start=1):
-        decile = min(10, int(((index - 1) / total) * 10) + 1)
-        start = ((decile - 1) // 2) * 2 + 1
-        end = min(start + 1, 10)
-
-        if decile <= 2:
-            profile = "Baixo Risco"
-        elif decile <= 6:
-            profile = "Medio Risco"
-        else:
-            profile = "Alto Risco"
-
-        buckets[str(client["token"])] = {
-            "decil_risco": f"{start}-{end}",
-            "perfil_risco": profile,
-        }
-
-    return buckets
-
-
-def run_solver(dataset_rows: List[Dict[str, Any]], parameters: Dict[str, Any]) -> SolverOutput:
-    """MVP deterministic solver.
-
-    Esta versao e uma referencia funcional para o primeiro backend.
-    Depois, substitua o miolo por um adapter para `apps/algoritmo_simplex`.
-    """
-    multiple = int(parameters["multiplo_limite"])
-    minimum = as_float(parameters["limite_minimo"])
-    lgd = as_float(parameters["lgd"])
-    taxa_uso = as_float(parameters["taxa_uso"])
-    taxa_interchange = as_float(parameters.get("taxa_interchange", 0.0175))
-    tempo_medio_meses = int(parameters.get("tempo_medio_meses", 22))
-
-    risk_buckets = normalize_risk_buckets(dataset_rows)
-    client_results: List[Dict[str, Any]] = []
-    objective_value = 0.0
-
-    for client in dataset_rows:
-        token = str(client.get("token", ""))
-        current_limit = as_float(client.get("limite_ofertado"))
-        pd_produto = as_float(client.get("pd_produto"))
-        upper_limit = max_limit_for_client(client, parameters)
-
-        coefficient = objective_coefficient(
-            pd_produto=pd_produto,
-            lgd=lgd,
-            taxa_uso=taxa_uso,
-            taxa_interchange=taxa_interchange,
-            tempo_medio_meses=tempo_medio_meses,
-        )
-
-        if coefficient > 0:
-            proposed_limit = upper_limit
-        else:
-            proposed_limit = 0.0
-
-        new_limit = discretize_limit(proposed_limit, multiple)
-        new_limit = apply_minimum_limit(new_limit, minimum)
-
-        if rejection_reason(client) != "Elegivel":
-            new_limit = 0.0
-
-        profitability = expected_profitability(
-            limit_value=new_limit,
-            pd_produto=pd_produto,
-            lgd=lgd,
-            taxa_uso=taxa_uso,
-            taxa_interchange=taxa_interchange,
-            tempo_medio_meses=tempo_medio_meses,
-        )
-        objective_value += profitability["rentabilidade_esperada"]
-
-        bucket = risk_buckets.get(token, {"decil_risco": None, "perfil_risco": None})
-        variation_absolute = new_limit - current_limit
-        variation_percent = variation_absolute / current_limit if current_limit else 0.0
-
-        client_results.append(
-            {
-                "token": token,
-                "safra_ref_uso": client.get("safra_ref_uso"),
-                "score_interno": client.get("score_interno"),
-                "pd_produto": pd_produto,
-                "renda_estimada": as_float(client.get("renda_estimada")),
-                "delta_capacidade_pagamento": as_float(
-                    client.get("delta_capacidade_pagamento")
-                ),
-                "limite_atual": round(current_limit, 2),
-                "novo_limite": round(new_limit, 2),
-                "variacao_absoluta": round(variation_absolute, 2),
-                "variacao_percentual": round(variation_percent, 6),
-                "decil_risco": bucket["decil_risco"],
-                "perfil_risco": bucket["perfil_risco"],
-                "decisao": decision(current_limit, new_limit),
-                "receita_esperada": profitability["receita_esperada"],
-                "perda_esperada": profitability["perda_esperada"],
-                "rentabilidade_esperada": profitability["rentabilidade_esperada"],
-                "raw_data": client,
-            }
-        )
-
-    return SolverOutput(
-        solver_name="deterministic_mvp_solver",
-        objective_value=round(objective_value, 2),
-        metadata={
-            "source_rows": len(dataset_rows),
-            "selected_clients": len(client_results),
-        },
-        client_results=client_results,
-    )
+```
+c_i = P_contrato_i × (receita_unitaria - PD_i × LGD)
 ```
 
-## `repository.py`
+onde:
+- `receita_unitaria = T × u × r_ic = 22 × 0.75 × 0.0175 = 0.28875` (R$/R$ de limite)
+- `PD_i × LGD` = perda esperada por R$ de limite concedido
+- `P_contrato_i` = normalização min-max do `score_propensao_contrato` (0 a 1)
 
-```python
-import uuid
-from datetime import datetime
-from typing import Any, Dict, Optional
+**Limiar de rentabilidade:** `PD* = 0.28875 / 0.80 ≈ 0.361`
+- Clientes com `PD_i > 0.361` têm `c_i < 0` e tendem a receber limite zero.
 
-from sqlalchemy.orm import Session
+---
 
-from app.modules.otimizador.models import OptimizationError, OptimizationLog, OptimizationRun
+## 7. Restrições
 
+| # | Tipo | Formulação | Onde é aplicada |
+|---|------|-----------|-----------------|
+| R1 | Elegibilidade | `flag_filtros=0` AND `delta_cap > 0` | Pré-filtragem antes do DW |
+| R2 | Teto individual | `L_i ≤ u_i = min(delta_cap × mult_risco, 25000)` | Bounds do subproblema DW |
+| R3 | Inadimplência financeira | `Σ (ρ×PD_i - b_fin) × L_i ≤ 0` | Restrição linear do LP mestre |
+| R4 | Inadimplência física | `ρ × média(PD | aprovados) ≤ base_fisica` | Laço externo pós-processamento |
+| R5 | Piso e múltiplo | `L_i ∈ {0} ∪ {200, 250, ..., 25000}` | `pos_processar_limites()` |
 
-FINISHED_STATUSES = {"COMPLETED", "FAILED", "CANCELED"}
+---
 
+## 8. Escalabilidade
 
-class OptimizationRepository:
-    def create_run(
-        self,
-        db: Session,
-        scenario_id: str,
-        dataset_id: str,
-        user_id: str,
-    ) -> OptimizationRun:
-        run = OptimizationRun(
-            job_id=str(uuid.uuid4()),
-            scenario_id=scenario_id,
-            dataset_id=dataset_id,
-            user_id=user_id,
-            status="PENDING",
-            solver_metadata={},
-        )
-        db.add(run)
-        db.commit()
-        db.refresh(run)
-        self.add_log(db, run.id, run.status, "Optimization run created.")
-        return run
+| N clientes | Memória (arrays) | Tempo típico DW | Colunas geradas |
+|------------|-----------------|-----------------|-----------------|
+| 10.000 | ~1 MB | < 0.1 s | 2-5 |
+| 100.000 | ~10 MB | < 1 s | 2-10 |
+| 1.000.000 | ~100 MB | < 30 s | 2-10 |
 
-    def get_run(self, db: Session, run_id: str) -> Optional[OptimizationRun]:
-        return db.query(OptimizationRun).filter(OptimizationRun.id == run_id).first()
+Gargalos:
+- `simplex_mestre`: O(P³) com P pequeno (≤ 10) — negligenciável.
+- Subproblema DW: O(N) por iteração — gargalo principal, mas numpy vetorizado.
+- `construir_ids_cluster`: O(N) com list comprehension — ~0.5 s para N=1M.
 
-    def set_status(
-        self,
-        db: Session,
-        run: OptimizationRun,
-        status: str,
-        message: str,
-    ) -> OptimizationRun:
-        run.status = status
-        run.updated_at = datetime.utcnow()
-        if status in FINISHED_STATUSES:
-            run.completed_at = datetime.utcnow()
-        db.add(run)
-        db.commit()
-        db.refresh(run)
-        self.add_log(db, run.id, status, message)
-        return run
+---
 
-    def mark_completed(
-        self,
-        db: Session,
-        run: OptimizationRun,
-        solver_name: str,
-        objective_value: float,
-        metadata: Dict[str, Any],
-    ) -> OptimizationRun:
-        run.solver_name = solver_name
-        run.objective_value = objective_value
-        run.solver_metadata = metadata
-        return self.set_status(db, run, "COMPLETED", "Optimization completed.")
+## 9. Endpoints REST
 
-    def mark_failed(
-        self,
-        db: Session,
-        run: OptimizationRun,
-        error_code: str,
-        error_message: str,
-    ) -> OptimizationRun:
-        run.error_message = error_message
-        db.add(
-            OptimizationError(
-                run_id=run.id,
-                error_code=error_code,
-                error_message=error_message,
-            )
-        )
-        db.commit()
-        return self.set_status(db, run, "FAILED", error_message)
-
-    def add_log(
-        self,
-        db: Session,
-        run_id: str,
-        status: str,
-        message: str,
-    ) -> OptimizationLog:
-        log = OptimizationLog(run_id=run_id, status=status, message=message)
-        db.add(log)
-        db.commit()
-        db.refresh(log)
-        return log
-
-
-optimization_repository = OptimizationRepository()
+```
+POST   /otimizacoes              → cria e enfileira otimização (202 Accepted)
+GET    /otimizacoes/{run_id}     → resultado completo
+GET    /otimizacoes/{run_id}/status  → status resumido (para polling)
+POST   /otimizacoes/{run_id}/cancel  → cancela se não finalizado
+POST   /otimizacoes/{run_id}/retry   → reprocessa runs com status FAILED
 ```
 
-## `jobs.py`
+### Ciclo de vida do status
 
-```python
-from typing import Any, Dict
-
-from celery.result import AsyncResult
-
-from app.workers.optimization_worker import process_simulation_requested
-
-
-def enqueue_simulation_requested(payload: Dict[str, Any]) -> AsyncResult:
-    return process_simulation_requested.delay(payload)
+```
+PENDING → QUEUED → VALIDATING_DATASET → RUNNING_OPTIMIZATION → SAVING_RESULTS → COMPLETED
+                                                             ↘ FAILED
+                ↘ CANCELED (cancelado por usuário antes de completar)
 ```
 
-## `service.py`
+---
 
-```python
-from typing import Any, Dict
+## 10. Como rodar os testes
 
-from sqlalchemy.orm import Session
-
-from app.core.exceptions import bad_request, conflict, not_found
-from app.modules.otimizador.jobs import enqueue_simulation_requested
-from app.modules.otimizador.repository import optimization_repository
-from app.modules.otimizador.solver import run_solver
-from app.modules.simulacao.repository import simulation_repository
-
-
-class OptimizationService:
-    def create_optimization(
-        self,
-        db: Session,
-        scenario_id: str,
-        actor_id: str,
-    ) -> Any:
-        scenario = simulation_repository.get_scenario(db, scenario_id)
-        if not scenario:
-            raise not_found("Scenario not found.")
-        if scenario.dataset.status != "VALID":
-            raise bad_request("Scenario dataset is invalid.")
-
-        run = optimization_repository.create_run(
-            db=db,
-            scenario_id=scenario.id,
-            dataset_id=scenario.dataset_id,
-            user_id=actor_id,
-        )
-
-        payload = {
-            "event_name": "simulation.requested",
-            "job_id": run.job_id,
-            "run_id": run.id,
-            "scenario_id": scenario.id,
-            "dataset_id": scenario.dataset_id,
-            "user_id": actor_id,
-        }
-        celery_result = enqueue_simulation_requested(payload)
-        run.solver_metadata = {"celery_task_id": celery_result.id}
-        db.add(run)
-        db.commit()
-        db.refresh(run)
-
-        return optimization_repository.set_status(
-            db=db,
-            run=run,
-            status="QUEUED",
-            message="Optimization task queued.",
-        )
-
-    def get_run_or_404(self, db: Session, run_id: str) -> Any:
-        run = optimization_repository.get_run(db, run_id)
-        if not run:
-            raise not_found("Optimization run not found.")
-        return run
-
-    def get_status(self, db: Session, run_id: str) -> Any:
-        return self.get_run_or_404(db, run_id)
-
-    def cancel_run(self, db: Session, run_id: str, actor_id: str) -> Any:
-        run = self.get_run_or_404(db, run_id)
-        if run.status in {"COMPLETED", "FAILED", "CANCELED"}:
-            raise conflict("Run is already finished.")
-        return optimization_repository.set_status(
-            db=db,
-            run=run,
-            status="CANCELED",
-            message=f"Run canceled by {actor_id}.",
-        )
-
-    def retry_run(self, db: Session, run_id: str, actor_id: str) -> Dict[str, Any]:
-        run = self.get_run_or_404(db, run_id)
-        if run.status != "FAILED":
-            raise conflict("Only failed runs can be retried.")
-
-        run.error_message = None
-        optimization_repository.set_status(
-            db=db,
-            run=run,
-            status="QUEUED",
-            message="Run queued for retry.",
-        )
-
-        payload = {
-            "event_name": "simulation.requested",
-            "job_id": run.job_id,
-            "run_id": run.id,
-            "scenario_id": run.scenario_id,
-            "dataset_id": run.dataset_id,
-            "user_id": actor_id,
-            "retry": True,
-        }
-        celery_result = enqueue_simulation_requested(payload)
-        run.solver_metadata = {
-            **(run.solver_metadata or {}),
-            "retry_celery_task_id": celery_result.id,
-        }
-        db.add(run)
-        db.commit()
-        db.refresh(run)
-
-        return {"run": run, "celery_task_id": celery_result.id}
-
-    def process_requested_simulation(
-        self,
-        db: Session,
-        payload: Dict[str, Any],
-    ) -> Any:
-        run = self.get_run_or_404(db, payload["run_id"])
-        if run.status == "CANCELED":
-            return run
-
-        scenario = simulation_repository.get_scenario(db, run.scenario_id)
-        if not scenario:
-            raise ValueError("Scenario not found for run.")
-
-        try:
-            optimization_repository.set_status(
-                db,
-                run,
-                "VALIDATING_DATASET",
-                "Validating dataset before solver execution.",
-            )
-
-            rows = [
-                row.data
-                for row in simulation_repository.get_all_dataset_rows(db, scenario.dataset_id)
-            ]
-            parameters = {
-                "lgd": scenario.parameters.lgd,
-                "taxa_uso": scenario.parameters.taxa_uso,
-                "taxa_interchange": scenario.parameters.taxa_interchange,
-                "tempo_medio_meses": scenario.parameters.tempo_medio_meses,
-                "multiplo_limite": scenario.parameters.multiplo_limite,
-                "limite_minimo": scenario.parameters.limite_minimo,
-                "limite_maximo": scenario.parameters.limite_maximo,
-                "piso_operacionalizacao": scenario.parameters.piso_operacionalizacao,
-                "tolerancia_risco_fisico": scenario.parameters.tolerancia_risco_fisico,
-                "tolerancia_risco_financeiro": scenario.parameters.tolerancia_risco_financeiro,
-            }
-
-            optimization_repository.set_status(
-                db,
-                run,
-                "RUNNING_OPTIMIZATION",
-                "Running optimization solver.",
-            )
-
-            output = run_solver(dataset_rows=rows, parameters=parameters)
-
-            optimization_repository.set_status(
-                db,
-                run,
-                "SAVING_RESULTS",
-                "Saving optimization results.",
-            )
-
-            from app.modules.resultados.repository import results_repository
-            from app.workers.results_worker import materialize_simulation_completed
-
-            results_repository.replace_client_results(
-                db=db,
-                run_id=run.id,
-                results=output.client_results,
-            )
-
-            completed = optimization_repository.mark_completed(
-                db=db,
-                run=run,
-                solver_name=output.solver_name,
-                objective_value=output.objective_value,
-                metadata=output.metadata,
-            )
-
-            materialize_simulation_completed.delay(
-                {
-                    "event_name": "simulation.completed",
-                    "job_id": run.job_id,
-                    "run_id": run.id,
-                }
-            )
-            return completed
-        except Exception as exc:
-            optimization_repository.mark_failed(
-                db=db,
-                run=run,
-                error_code="OPTIMIZATION_ERROR",
-                error_message=str(exc),
-            )
-            raise
-
-
-optimization_service = OptimizationService()
+```bash
+cd apps/backend
+pytest tests/test_otimizador.py -v
 ```
 
-## `consumers.py`
+Os testes cobrem:
+- Simplex mestre (solução correta, preços duais, casos degenerados)
+- Coeficientes da função objetivo
+- Todas as funções de restrição
+- DW end-to-end com 4 clientes (solução verificável analiticamente)
+- DW com 100k clientes (teste de performance, limite de 30 segundos)
+- Funções vetorizadas com 1M clientes
 
-```python
-from typing import Any, Dict
+---
 
-from app.core.database import SessionLocal
-from app.modules.otimizador.service import optimization_service
+## 11. Arquivos do módulo — referência rápida
 
+### `solver.py`
+- `simplex_mestre(A, b, c)` → resolve max c^T x s.t. Ax≤b, x≥0; retorna (solução, valor, preços duais)
+- `run_solver(dataset_rows, parameters)` → solver MVP legado (heurística gulosa, sem DW)
+- `normalize_risk_buckets(clients)` → classifica clientes em decis de risco
+- `SolverOutput` → dataclass com resultado do solver MVP
 
-def handle_simulation_requested(payload: Dict[str, Any]) -> Dict[str, Any]:
-    db = SessionLocal()
-    try:
-        run = optimization_service.process_requested_simulation(
-            db=db,
-            payload=payload,
-        )
-        return {
-            "status": run.status,
-            "run_id": run.id,
-            "job_id": run.job_id,
-        }
-    finally:
-        db.close()
-```
+### `objective.py`
+- `calcular_c(pd, score, score_min, score_max)` → coeficientes c_i vetorizados (DW)
+- `expected_profitability(limit, pd, ...)` → receita/perda/rentabilidade de um cliente (MVP)
+- `objective_coefficient(pd, ...)` → coeficiente escalar (MVP)
 
-## `router.py`
+### `constraints.py`
+- `calcular_mascara_elegivel(flag, delta_cap)` → máscara bool de elegibilidade
+- `calcular_limites_superiores(delta_cap, pd)` → tetos individuais u_i
+- `calcular_bases(flag_contrato, over30, limite)` → baselines históricos
+- `pos_processar_limites(l)` → discretiza para múltiplos de R$50
+- `calcular_inadimplencia_fisica(pd, l_final, rho)` → taxa de default física
 
-```python
-from typing import Any, Dict
+### `dantzig_wolfe.py`
+- `resolver(c, u, coef_risco, volume_max)` → executa DW completo; retorna (l, valor, iterações)
 
-from fastapi import APIRouter, Depends, status
-from sqlalchemy.orm import Session
+### `clustering.py`
+- `construir_ids_cluster(score, renda, fx_idade)` → IDs "S{n}|R{n}|{faixa}" para relatório
 
-from app.core.database import get_db
-from app.core.security import get_current_user_id
-from app.modules.otimizador.schemas import (
-    OptimizationCreateRequest,
-    OptimizationRunResponse,
-    OptimizationStatusResponse,
-    RetryResponse,
-)
-from app.modules.otimizador.service import optimization_service
+### `optimization_worker.py`
+- `process_simulation_requested(payload)` → task Celery; roteia por payload
 
+### `repository.py`
+- `OptimizationRepository` → CRUD para OptimizationRun, Logs, Errors
 
-router = APIRouter(prefix="/otimizacoes", tags=["Otimizador"])
-
-
-def serialize_run(run: Any) -> Dict[str, Any]:
-    return {
-        "run_id": run.id,
-        "job_id": run.job_id,
-        "scenario_id": run.scenario_id,
-        "dataset_id": run.dataset_id,
-        "status": run.status,
-        "solver_name": run.solver_name,
-        "objective_value": run.objective_value,
-        "error_message": run.error_message,
-        "metadata": run.solver_metadata or {},
-    }
-
-
-@router.post(
-    "",
-    response_model=OptimizationRunResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-)
-def create_optimization(
-    payload: OptimizationCreateRequest,
-    db: Session = Depends(get_db),
-    actor_id: str = Depends(get_current_user_id),
-):
-    run = optimization_service.create_optimization(
-        db=db,
-        scenario_id=payload.scenario_id,
-        actor_id=payload.user_id or actor_id,
-    )
-    return serialize_run(run)
-
-
-@router.get("/{run_id}", response_model=OptimizationRunResponse)
-def get_optimization(
-    run_id: str,
-    db: Session = Depends(get_db),
-):
-    return serialize_run(optimization_service.get_run_or_404(db, run_id))
-
-
-@router.get("/{run_id}/status", response_model=OptimizationStatusResponse)
-def get_status(
-    run_id: str,
-    db: Session = Depends(get_db),
-):
-    run = optimization_service.get_status(db, run_id)
-    return {
-        "run_id": run.id,
-        "job_id": run.job_id,
-        "status": run.status,
-        "error_message": run.error_message,
-    }
-
-
-@router.post("/{run_id}/cancel", response_model=OptimizationStatusResponse)
-def cancel(
-    run_id: str,
-    db: Session = Depends(get_db),
-    actor_id: str = Depends(get_current_user_id),
-):
-    run = optimization_service.cancel_run(db, run_id, actor_id)
-    return {
-        "run_id": run.id,
-        "job_id": run.job_id,
-        "status": run.status,
-        "error_message": run.error_message,
-    }
-
-
-@router.post("/{run_id}/retry", response_model=RetryResponse)
-def retry(
-    run_id: str,
-    db: Session = Depends(get_db),
-    actor_id: str = Depends(get_current_user_id),
-):
-    result = optimization_service.retry_run(db, run_id, actor_id)
-    run = result["run"]
-    return {
-        "run_id": run.id,
-        "job_id": run.job_id,
-        "status": run.status,
-        "celery_task_id": result["celery_task_id"],
-    }
-```
-
-## Celery task em `app/workers/optimization_worker.py`
-
-Este arquivo fica fora do modulo, mas e parte do fluxo do otimizador.
-
-```python
-from typing import Any, Dict
-
-from app.core.celery_app import celery_app
-
-
-@celery_app.task(
-    bind=True,
-    name="workers.optimization.process_simulation_requested",
-)
-def process_simulation_requested(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-    from app.modules.otimizador.consumers import handle_simulation_requested
-
-    result = handle_simulation_requested(payload)
-    result["task_id"] = self.request.id
-    return result
-```
-
-## Como registrar o router no `app/main.py`
-
-```python
-from app.modules.otimizador.router import router as otimizador_router
-
-app.include_router(otimizador_router)
-```
-
+### `models.py`
+Tabelas do banco: `optimization_runs`, `optimization_errors`, `optimization_logs`,
+`event_messages`, `dead_letter_events`.
