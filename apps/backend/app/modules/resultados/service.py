@@ -1,3 +1,5 @@
+import logging
+import re
 import uuid
 from collections import defaultdict
 from pathlib import Path
@@ -239,10 +241,11 @@ class ResultsService:
             rows = results_repository.list_all_client_results(db, export.run_id)
             settings = get_settings()
             extension = "csv" if export.export_type == "csv" else "xlsx"
+            safe_run = re.sub(r"[^A-Za-z0-9_-]", "_", str(export.run_id))
             path = (
                 Path(settings.storage_dir)
                 / "exports"
-                / f"{export.run_id}-{export.id}.{extension}"
+                / f"{safe_run}-{export.id}.{extension}"
             )
 
             if export.export_type == "csv":
@@ -263,14 +266,15 @@ class ResultsService:
                 details={"export_id": export.id, "storage_path": str(path)},
             )
             return completed
-        except Exception as exc:
-            results_repository.mark_export_failed(db, export, str(exc))
+        except Exception:
+            logging.getLogger(__name__).exception("Export %s falhou", export.id)
+            results_repository.mark_export_failed(db, export, "Falha ao gerar o arquivo de exportação.")
             results_repository.create_audit(
                 db=db,
                 event_type="EXPORT_FAILED",
                 actor_id="worker",
                 run_id=export.run_id,
-                details={"export_id": export.id, "error": str(exc)},
+                details={"export_id": export.id},
             )
             raise
 

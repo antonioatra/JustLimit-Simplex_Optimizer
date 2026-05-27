@@ -45,7 +45,7 @@ def assert_openapi_documented(client: TestClient) -> None:
         for operation in operations
         if not operation.get("summary") or not operation.get("description")
     ]
-    assert len(operations) == 26, len(operations)
+    assert len(operations) == 27, len(operations)
     assert missing_docs == [], missing_docs
 
 
