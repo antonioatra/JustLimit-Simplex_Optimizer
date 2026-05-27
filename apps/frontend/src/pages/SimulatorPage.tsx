@@ -1,40 +1,74 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { PageShell } from '../components/layout/PageShell'
 import { OptimizationParametersForm } from '../components/simulator/OptimizationParametersForm'
 import { OptimizationSummaryCards } from '../components/simulator/OptimizationSummaryCards'
 import { CsvUploadDialog } from '../components/upload/CsvUploadDialog'
-import { api } from '../services/api'
+import { api, ApiError } from '../services/api'
+import { buildScenarioInput, type ParametersForm } from '../services/params'
+import { getCurrentRunId, setCurrentRunId } from '../services/session'
+import { usePersistedState } from '../hooks/usePersistedState'
+import type { OptimizationStatus } from '../services/types'
+
+const POLL_INTERVAL_MS = 1500
+const POLL_TIMEOUT_MS = 3 * 60 * 1000
 
 export function SimulatorPage() {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
-  const [datasetId, setDatasetId] = useState<string | undefined>()
-  const [runId, setRunId] = useState<string | undefined>()
-  const [isOptimizing, setIsOptimizing] = useState(false)
+  const [datasetId, setDatasetId] = usePersistedState<number | undefined>('sim_dataset_id', undefined)
+  const [datasetValid, setDatasetValid] = usePersistedState<boolean>('sim_dataset_valid', false)
+  const [runId, setRunId] = useState<string | undefined>(() => getCurrentRunId() ?? undefined)
+  const [status, setStatus] = useState<OptimizationStatus | undefined>()
+  const [error, setError] = useState<string | undefined>()
+  const timerRef = useRef<number | undefined>(undefined)
 
-  const handleExecuteOptimization = async (params: any) => {
-    if (!datasetId) return
-    setIsOptimizing(true)
-    
+  const stopPolling = () => {
+    if (timerRef.current) window.clearInterval(timerRef.current)
+    timerRef.current = undefined
+  }
+
+  useEffect(() => stopPolling, [])
+
+  const isOptimizing = status !== undefined &&
+    !['COMPLETED', 'FAILED', 'CANCELED'].includes(status)
+
+  const pollStatus = (newRunId: string) => {
+    stopPolling()
+    const startedAt = Date.now()
+    timerRef.current = window.setInterval(async () => {
+      try {
+        const s = await api.getOptimizationStatus(newRunId)
+        setStatus(s.status)
+        if (s.status === 'COMPLETED') {
+          stopPolling()
+          setCurrentRunId(newRunId)
+          setRunId(newRunId)
+        } else if (s.status === 'FAILED' || s.status === 'CANCELED') {
+          stopPolling()
+          setError(s.error_message || 'A otimização falhou.')
+        } else if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
+          stopPolling()
+          setError('Tempo limite excedido aguardando a otimização.')
+        }
+      } catch (err) {
+        stopPolling()
+        setError(err instanceof ApiError ? err.message : 'Erro ao consultar status.')
+      }
+    }, POLL_INTERVAL_MS)
+  }
+
+  const handleExecuteOptimization = async (form: ParametersForm) => {
+    if (!datasetId || !datasetValid) return
+    setError(undefined)
+    setRunId(undefined)
+    setStatus('PENDING')
     try {
-      // 1. Cria o cenário
-      const scenarioData = await api.createScenario({
-        dataset_id: datasetId,
-        parametros: params
-      })
-      
-      const scenarioId = scenarioData.id || scenarioData.scenario_id
-      
-      // 2. Inicia a otimização
-      const optData = await api.startOptimization(scenarioId)
-      const newRunId = optData.id || optData.run_id
-      
-      // 3. Define o runId para exibir os resultados (Pós Otimização)
-      setRunId(newRunId)
-      localStorage.setItem('current_run_id', newRunId)
+      const scenario = await api.createScenario(buildScenarioInput(datasetId, form))
+      const run = await api.startOptimization(scenario.id)
+      setStatus(run.status)
+      pollStatus(run.run_id)
     } catch (err) {
-      console.error("Falha ao executar otimização", err)
-    } finally {
-      setIsOptimizing(false)
+      setStatus('FAILED')
+      setError(err instanceof ApiError ? err.message : 'Falha ao iniciar a otimização.')
     }
   }
 
@@ -43,7 +77,7 @@ export function SimulatorPage() {
       <div className="text-gray-500 mb-6 max-w-3xl">
         Ajuste os parâmetros abaixo para prever o impacto na concessão e exposição ao risco.
       </div>
-      
+
       {!runId && (
         <div className="bg-[#00a8ff]/10 border border-[#00a8ff]/20 rounded-xl p-6 mb-8">
           <h3 className="font-bold text-[#0070f3] text-[15px] mb-2">Bem-vindo ao Simulador de Cenários!</h3>
@@ -57,30 +91,26 @@ export function SimulatorPage() {
           </ol>
         </div>
       )}
-      
-      <div className="flex flex-col gap-[18px]">
-          {/* Mostra KPIs apenas após a otimização ter sido executada (ter runId) */}
-          {runId && (
-            <OptimizationSummaryCards runId={runId} />
-          )}
 
-          <OptimizationParametersForm 
-            onImportCsv={() => setIsUploadModalOpen(true)} 
-            onExecute={handleExecuteOptimization}
-            isOptimizing={isOptimizing}
-            datasetId={datasetId}
-          />
-          
-          <CsvUploadDialog 
-            isOpen={isUploadModalOpen} 
-            onClose={() => setIsUploadModalOpen(false)}
-            onUploadSuccess={(id) => {
-              setDatasetId(id)
-              // Se já tínhamos um run anterior, podemos ou não limpar o runId. 
-              // Vamos manter para poder rodar de novo
-            }}
-          />
-        </div>
+      <div className="flex flex-col gap-[18px]">
+        {isOptimizing && <div className="text-sm text-gray-600 mb-4">Otimizando… ({status})</div>}
+        {error && <div className="text-sm text-red-600 mb-4">{error}</div>}
+
+        {runId && <OptimizationSummaryCards runId={runId} />}
+
+        <OptimizationParametersForm
+          onImportCsv={() => setIsUploadModalOpen(true)}
+          onExecute={handleExecuteOptimization}
+          isOptimizing={isOptimizing}
+          datasetId={datasetValid ? datasetId : undefined}
+        />
+
+        <CsvUploadDialog
+          isOpen={isUploadModalOpen}
+          onClose={() => setIsUploadModalOpen(false)}
+          onUploadSuccess={(id, valid) => { setDatasetId(id); setDatasetValid(valid) }}
+        />
+      </div>
     </PageShell>
   )
 }

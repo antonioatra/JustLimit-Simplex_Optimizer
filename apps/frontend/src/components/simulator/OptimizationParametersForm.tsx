@@ -1,19 +1,20 @@
-import { useState } from 'react'
+import type { ParametersForm } from '../../services/params'
+import { usePersistedState } from '../../hooks/usePersistedState'
 
 type OptimizationParametersFormProps = {
   onImportCsv: () => void
-  onExecute: (params: any) => void
+  onExecute: (params: ParametersForm) => void
   isOptimizing?: boolean
-  datasetId?: string
+  datasetId?: number | undefined
 }
 
 export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizing, datasetId }: OptimizationParametersFormProps) {
-  const [lgd, setLgd] = useState('45.5')
-  const [taxaUso, setTaxaUso] = useState('75.0')
-  const [multiplos, setMultiplos] = useState('50,00')
-  const [piso, setPiso] = useState('15.000,00')
-  const [tetoMin, setTetoMin] = useState('15.000,00')
-  const [tetoMax, setTetoMax] = useState('25.000,00')
+  const [lgd, setLgd] = usePersistedState('sim_lgd', '45.5')
+  const [taxaUso, setTaxaUso] = usePersistedState('sim_taxaUso', '75.0')
+  const [multiplos, setMultiplos] = usePersistedState('sim_multiplos', '50,00')
+  const [piso, setPiso] = usePersistedState('sim_piso', '15.000,00')
+  const [tetoMin, setTetoMin] = usePersistedState('sim_tetoMin', '15.000,00')
+  const [tetoMax, setTetoMax] = usePersistedState('sim_tetoMax', '25.000,00')
   const handleExecute = () => {
     onExecute({ lgd, taxaUso, multiplos, piso, tetoMin, tetoMax })
   }
