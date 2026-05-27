@@ -1,3 +1,7 @@
+# Aplicação de Programação Linear para Recomendação de Limites Pré-aprovados de Cartão de Crédito
+
+**Autores:** Antônio Augusto Tavares Ribeiro André, Caroline Moraes Paz, João Vitor Furtado de Freitas, Leunam Sousa de Jesus, Marco Ruas Sales Peixoto, Nicole Riedla Paiva Neves e Rafael Ryu Tati Nakahara.
+
 ##  1. Resumo
 ##  2. Introdução
 
