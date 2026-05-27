@@ -4,7 +4,6 @@ from fastapi import APIRouter, Depends, File, Path as PathParam, Query, UploadFi
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.exceptions import payload_too_large
 from app.modules.simulacao import service
 from app.modules.simulacao.schemas import (
     ClusterImpactResponse,
@@ -20,8 +19,6 @@ from app.modules.simulacao.schemas import (
 )
 
 router = APIRouter(prefix="/simulacoes", tags=["Simulação"])
-
-MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 
 NOT_FOUND_RESPONSE = {404: {"description": "Recurso não encontrado."}}
@@ -47,12 +44,7 @@ async def upload_dataset(
     file: UploadFile = File(..., description="Arquivo CSV com as colunas obrigatórias do modelo."),
     db: Session = Depends(get_db),
 ) -> DatasetUploadResponse:
-    if file.size is not None and file.size > MAX_UPLOAD_BYTES:
-        raise payload_too_large("Arquivo excede o limite de 25 MB.")
-    content = await file.read()
-    if len(content) > MAX_UPLOAD_BYTES:
-        raise payload_too_large("Arquivo excede o limite de 25 MB.")
-    return service.upload_dataset(db, content, file.filename or "upload.csv")
+    return service.upload_dataset(db, file.file, file.filename or "upload.csv")
 
 
 @router.get(
