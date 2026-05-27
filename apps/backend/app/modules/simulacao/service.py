@@ -137,9 +137,9 @@ def get_run_summary(db: Session, run_id: str) -> SimulationSummaryResponse:
                     delta=round_money(m.receita_projetada - m.baseline_receita)),
         SummaryCard(label="Perda esperada", value=round_money(m.perda_esperada), unit="R$"),
         SummaryCard(label="Rentabilidade", value=round_money(m.rentabilidade_esperada), unit="R$"),
-        SummaryCard(label="Inadimplência física", value=round(m.inadimplencia_fisica, 4), unit="%",
-                    delta=round(m.inadimplencia_fisica - m.baseline_inadimplencia_fisica, 4)),
-        SummaryCard(label="Inadimplência financeira", value=round(m.inadimplencia_financeira, 4), unit="%"),
+        SummaryCard(label="Inadimplência física", value=round(m.inadimplencia_fisica * 100, 2), unit="%",
+                    delta=round((m.inadimplencia_fisica - m.baseline_inadimplencia_fisica) * 100, 2)),
+        SummaryCard(label="Inadimplência financeira", value=round(m.inadimplencia_financeira * 100, 2), unit="%"),
     ]
 
     return SimulationSummaryResponse(run_id=run_id, scenario_id=m.scenario_id, cards=cards)
