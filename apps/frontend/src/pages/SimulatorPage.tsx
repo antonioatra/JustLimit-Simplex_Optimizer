@@ -93,7 +93,15 @@ export function SimulatorPage() {
       )}
 
       <div className="flex flex-col gap-[18px]">
-        {isOptimizing && <div className="text-sm text-gray-600 mb-4">Otimizando… ({status})</div>}
+        {isOptimizing && (
+          <div className="flex flex-col items-center justify-center gap-4 py-16">
+            <div className="relative h-14 w-14">
+              <div className="absolute inset-0 rounded-full border-4 border-[#00a8ff]/20"></div>
+              <div className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-[#00a8ff]"></div>
+            </div>
+            <span className="animate-pulse text-sm font-medium text-gray-600">Rodando otimização…</span>
+          </div>
+        )}
         {error && <div className="text-sm text-red-600 mb-4">{error}</div>}
 
         {runId && <OptimizationSummaryCards runId={runId} />}
