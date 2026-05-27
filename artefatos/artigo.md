@@ -23,7 +23,7 @@ influenciam o uso do cartão e a lucratividade da instituição financeira
 utiliza processos de decisão de Markov (MDP) para selecionar limites de crédito
 e pontos de precificação para cada portador de cartão, com o objetivo de maximizar
 o valor presente líquido (NPV) da carteira, empregando informações históricas em
-nível de conta — compras, pagamentos, lucratividade e risco de inadimplência —
+nível de conta como, compras, pagamentos, lucratividade e risco de inadimplência,
 para determinar as mudanças de limite e precificação (TRENCH et al., 2003).
 Em testes de benchmark competitivos realizados ao longo de mais de um ano, o
 modelo PORTICO superou o método vigente do banco, demonstrando potencial para
@@ -48,8 +48,8 @@ relevância prática.
 **Limitações**
 
 Entre as principais limitações identificadas, destacam-se: (1) a complexidade
-crescente com o número de estados, tipos de consumidores e períodos de tempo —
-problema conhecido como "maldição da dimensionalidade"; (2) a exigência de grande
+crescente com o número de estados, tipos de consumidores e períodos de tempo.
+Problema conhecido como "maldição da dimensionalidade"; (2) a exigência de grande
 volume de dados históricos para estimação confiável das probabilidades de
 transição entre estados; (3) a baixa transparência algorítmica do processo
 interno de otimização, não auditável por equipes operacionais; e (4) a
@@ -62,8 +62,8 @@ auditável do algoritmo (TRENCH et al., 2003).
 (2014) aborda diretamente o problema de definição ótima de limites de crédito
 visando a maximização do lucro líquido em operações de cartão de crédito. Sua
 inclusão se justifica por ser o trabalho mais diretamente comparável ao presente
-projeto em termos de formulação — incorporação explícita de probabilidade de
-inadimplência na função objetivo de otimização de limite —, não tendo sido
+projeto em termos de formulação com uma incorporação explícita de probabilidade de
+inadimplência na função objetivo de otimização de limite, não tendo sido
 identificado na literatura recente trabalho de escopo equivalente publicado em
 periódico de igual impacto. Os autores aplicam modelos de regressão para estimar
 a probabilidade de inadimplência do cliente e o saldo atual como função do limite
@@ -114,20 +114,20 @@ Alfonso-Sánchez et al. (2024) representa o estado da arte em gestão automatiza
 de limites de crédito. Os autores formulam o problema de ajuste de limite como
 um problema de otimização em que o lucro esperado é maximizado, equilibrando
 dois objetivos conflitantes: maximizar a receita da carteira e minimizar as
-provisões decorrentes de inadimplência (ALFONSO-SÁNCHEZ et al., 2024). Para
-resolver o problema, adotam técnicas de aprendizado por reforço (*reinforcement
-learning* — RL) com estratégia de aprendizado offline, treinada sobre dados
-históricos de uma super-app latino-americana que oferece produtos financeiros.
+provisões decorrentes de inadimplência. Pararesolver o problema, adotam 
+técnicas de aprendizado por reforço (RL) com estratégia de aprendizado 
+offline, treinada sobre dadoshistóricos de uma super-app latino-americana 
+que oferece produtos financeiros.
 
 &emsp; A formulação do problema é estruturalmente próxima à do presente projeto:
 em ambos os casos, o objetivo é maximizar o resultado esperado da carteira
 sujeito a restrições de risco de inadimplência, e as decisões são tomadas em
 nível individual de cliente (ALFONSO-SÁNCHEZ et al., 2024). A diferença central
-está na abordagem de solução: Alfonso-Sánchez et al. (2024) adotam um agente
-de RL que aprende a política ótima por interação com um simulador do ambiente,
-enquanto o presente projeto adota formulação linear estática resolvida pelo
-método Simplex implementado manualmente, priorizando rastreabilidade e
-auditabilidade sobre capacidade adaptativa dinâmica.
+está na abordagem de solução: Alfonso-Sánchez
+et al. (2024) adotam um agentede RL que aprende a política ótima por interação 
+com um simulador do ambiente,enquanto o presente projeto adota formulação 
+linear estática resolvida pelométodo Simplex implementado manualmente,
+priorizando rastreabilidade e auditabilidade sobre capacidade adaptativa dinâmica.
 
 &emsp; O trabalho também evidencia uma lacuna relevante na literatura: a maioria dos
 estudos anteriores negligencia a natureza rotativa das exposições de cartão de
@@ -148,7 +148,7 @@ de super-app latino-americana.
 **Limitações**
 
 Entre as principais limitações identificadas, destacam-se: (1) a política de
-RL é aprendida por interação com um simulador — qualquer viés na construção
+RL é aprendida por interação com um simulador, qualquer viés na construção
 do simulador propaga-se para a política resultante; (2) o processo de aprendizado
 não é diretamente auditável ou interpretável por equipes operacionais não
 especializadas em RL; (3) a abordagem requer infraestrutura computacional
@@ -189,13 +189,13 @@ ScienceDirect, SpringerLink, INFORMS PubsOnline e ResearchGate.
 (iv) relevância acadêmica e recorrência de citações na literatura especializada.
 
 &emsp; As buscas foram realizadas por meio das seguintes queries:
-`"credit limit optimization linear programming"`,
-`"credit card portfolio optimization simplex"`,
-`"loan portfolio optimization expected loss"`,
-`"credit risk optimization linear programming"`,
-`"credit card limit assignment optimization"`,
-`"portfolio optimization under default probability"` e
-`"credit line management Markov decision process"`.
+*"credit limit optimization linear programming"*,
+*"credit card portfolio optimization simplex"*,
+*"loan portfolio optimization expected loss"*,
+*"credit risk optimization linear programming"*,
+*"credit card limit assignment optimization"*,
+*"portfolio optimization under default probability"*,
+*"credit line management Markov decision process"*.
 
 ## 5. Resultados
 ## 6. Análise e discussão
