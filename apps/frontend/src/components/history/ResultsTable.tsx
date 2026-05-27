@@ -5,11 +5,25 @@ import { getCurrentRunId } from '../../services/session'
 import type { ClientResultResponse } from '../../services/types'
 import { brl, pctFromFraction } from '../../services/format'
 
+/** Lista de páginas a exibir, com 'ellipsis' nos trechos omitidos (ex.: 1 … 5 6 7 … 29). */
+function getPageItems(current: number, total: number): (number | 'ellipsis')[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1)
+  }
+  const items: (number | 'ellipsis')[] = [1]
+  const start = Math.max(2, current - 1)
+  const end = Math.min(total - 1, current + 1)
+  if (start > 2) items.push('ellipsis')
+  for (let page = start; page <= end; page += 1) items.push(page)
+  if (end < total - 1) items.push('ellipsis')
+  items.push(total)
+  return items
+}
 
 export function ResultsTable() {
   const [search, setSearch] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
-  const itemsPerPage = 5
+  const itemsPerPage = 15
 
   const [rows, setRows] = useState<ClientResultResponse[]>([])
   const [total, setTotal] = useState(0)
@@ -102,12 +116,13 @@ export function ResultsTable() {
             )}
             {!loading && rows.map((row) => {
               const varPct = row.variacao_percentual
-              const isPositive = varPct > 0
+              const isNewLimit = row.limite_atual === 0 && row.novo_limite > 0
+              const isPositive = !isNewLimit && varPct > 0
               const isNegative = varPct < 0
               let badgeStyle = "text-gray-500 bg-gray-100"
               let arrow = "-"
 
-              if (isPositive) {
+              if (isNewLimit || isPositive) {
                 badgeStyle = "text-[#00b894] bg-[#00b894]/10"
                 arrow = "↑"
               } else if (isNegative) {
@@ -125,7 +140,7 @@ export function ResultsTable() {
                   <td className="py-3 px-4">
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold ${badgeStyle}`}>
                       <span>{arrow}</span>
-                      {pctFromFraction(varPct)}
+                      {isNewLimit ? 'Novo' : pctFromFraction(Math.abs(varPct))}
                     </span>
                   </td>
                   <td className="py-3 px-4">{row.decisao}</td>
@@ -153,33 +168,36 @@ export function ResultsTable() {
           Mostrando {total > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} a {Math.min(currentPage * itemsPerPage, total)} de <span className="font-bold text-gray-700">{total}</span> propostas
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             disabled={currentPage === 1}
             onClick={handlePrevPage}
-            className="w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100 text-gray-400 disabled:opacity-50 disabled:hover:bg-transparent transition-colors"
+            aria-label="Página anterior"
+            className="w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
           </button>
 
-          {Array.from({ length: totalPages }).map((_, i) => {
-            const page = i + 1
-            const isCurrent = page === currentPage
-            return (
+          {getPageItems(currentPage, totalPages).map((item, idx) =>
+            item === 'ellipsis' ? (
+              <span key={`ellipsis-${idx}`} className="w-8 h-8 flex items-center justify-center text-gray-400 select-none">…</span>
+            ) : (
               <button
-                key={page}
-                onClick={() => setCurrentPage(page)}
-                className={`w-8 h-8 flex items-center justify-center rounded font-medium transition-colors ${isCurrent ? 'bg-[#00a8ff] text-white' : 'hover:bg-gray-100'}`}
+                key={item}
+                onClick={() => setCurrentPage(item)}
+                aria-current={item === currentPage ? 'page' : undefined}
+                className={`w-8 h-8 flex items-center justify-center rounded font-medium transition-colors ${item === currentPage ? 'bg-[#00a8ff] text-white' : 'hover:bg-gray-100'}`}
               >
-                {page}
+                {item}
               </button>
             )
-          })}
+          )}
 
           <button
             disabled={currentPage === totalPages || totalPages === 0}
             onClick={handleNextPage}
-            className="w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100 text-gray-600 disabled:opacity-50 disabled:hover:bg-transparent transition-colors"
+            aria-label="Próxima página"
+            className="w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100 text-gray-600 disabled:opacity-40 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>

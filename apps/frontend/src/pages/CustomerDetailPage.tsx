@@ -98,7 +98,9 @@ export function CustomerDetailPage() {
           <h3 className="font-bold text-gray-800 text-[15px] mb-3">Variação do Limite</h3>
           <p className="text-[13px] text-gray-600">
             <strong className="text-gray-800">Variação percentual:</strong>{' '}
-            {pctFromFraction(data.variacao_percentual)}
+            {data.limite_atual === 0 && data.novo_limite > 0
+              ? 'Novo limite concedido (sem limite anterior para comparação)'
+              : pctFromFraction(data.variacao_percentual)}
           </p>
           <p className="text-[13px] text-gray-600 mt-1">
             <strong className="text-gray-800">Decisão:</strong>{' '}

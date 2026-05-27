@@ -4,6 +4,29 @@ import { api, ApiError } from '../../services/api'
 import type { SimulationSummaryResponse, DistributionResponse, SummaryCard } from '../../services/types'
 import { brl, pct, int, decimal } from '../../services/format'
 
+/** Ordem fixa das faixas de renda: < 2k, 2k–5k, 5k–10k, > 10k. */
+function rendaRank(label: string): number {
+  if (label.includes('<')) return 0
+  if (label.includes('>')) return 3
+  const l = label.trim()
+  if (l.startsWith('2')) return 1
+  if (l.startsWith('5')) return 2
+  return 99
+}
+
+/** Ordem fixa das faixas de risco: Baixo, Médio, Alto. */
+function riscoRank(label: string): number {
+  const l = label.trim().toLowerCase()
+  if (l.startsWith('baix')) return 0
+  if (l.startsWith('m')) return 1
+  if (l.startsWith('alt')) return 2
+  return 99
+}
+
+function sortByRank<T extends { label: string }>(buckets: T[], rank: (label: string) => number): T[] {
+  return [...buckets].sort((a, b) => rank(a.label) - rank(b.label))
+}
+
 type OptimizationSummaryCardsProps = {
   runId: string
 }
@@ -65,7 +88,7 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
         <div key={c.label} className="bg-[#3b4754] text-white rounded-xl p-8 min-h-[180px] shadow-md flex flex-col justify-center">
           <span className="text-sm font-medium mb-2 opacity-90">{c.label}</span>
           <div className="text-4xl font-bold mb-1">{formatCard(c)}</div>
-          {c.delta != null && (
+          {c.delta != null && c.delta !== 0 && (
             <div className="text-xs text-[#00a8ff] flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
               {decimal(c.delta)}
@@ -75,15 +98,12 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
       ))}
 
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex items-center mb-6">
           <h3 className="font-bold text-gray-800 text-[15px]">Distribuição de Clientes por Renda</h3>
-          <button className="text-gray-400 hover:text-gray-600">
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-          </button>
         </div>
         {rendaDist && rendaDist.buckets.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={rendaDist.buckets}>
+            <BarChart data={sortByRank(rendaDist.buckets, rendaRank)}>
               <XAxis dataKey="label" /><YAxis /><Tooltip />
               <Bar dataKey="count" fill="#00a8ff" />
             </BarChart>
@@ -94,15 +114,12 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
       </div>
 
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex items-center mb-6">
           <h3 className="font-bold text-gray-800 text-[15px]">Distribuição de Clientes por Faixa de Risco</h3>
-          <button className="text-gray-400 hover:text-gray-600">
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-          </button>
         </div>
         {riscoDist && riscoDist.buckets.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={riscoDist.buckets}>
+            <BarChart data={sortByRank(riscoDist.buckets, riscoRank)}>
               <XAxis dataKey="label" /><YAxis /><Tooltip />
               <Bar dataKey="count" fill="#00a8ff" />
             </BarChart>

@@ -4,7 +4,7 @@ import { Sidebar } from '../components/navigation/Sidebar'
 
 export function AppLayout() {
   return (
-    <div className="flex min-h-[200vh] flex-col bg-[#f8f9fa]" style={{ zoom: 0.5 }}>
+    <div className="flex min-h-screen flex-col bg-[#f8f9fa]">
       <div className="grid flex-1 grid-cols-[248px_minmax(0,1fr)] max-[860px]:grid-cols-1">
         <Sidebar />
         <div className="flex min-w-0 flex-col">

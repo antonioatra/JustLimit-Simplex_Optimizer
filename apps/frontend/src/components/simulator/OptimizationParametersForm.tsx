@@ -75,15 +75,19 @@ export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizin
       </div>
 
 
-      <div className="flex items-center gap-2 mb-8 cursor-pointer w-fit text-gray-700 hover:text-pan-blue transition-colors" onClick={onImportCsv}>
-        <span className="text-sm font-semibold">Importar arquivo csv</span>
+      <button
+        type="button"
+        onClick={onImportCsv}
+        className="flex items-center gap-2 mb-8 h-11 px-5 rounded-md border-2 border-[#00a8ff] text-[#00a8ff] font-semibold hover:bg-[#00a8ff] hover:text-white transition-colors"
+      >
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="17 8 12 3 7 8"></polyline>
           <line x1="12" y1="3" x2="12" y2="15"></line>
         </svg>
+        <span className="text-sm font-semibold">Importar arquivo CSV</span>
         {datasetId && <span className="ml-2 px-2 py-1 bg-green-100 text-green-700 text-xs rounded-full">CSV Carregado</span>}
-      </div>
+      </button>
 
       <button
         onClick={handleExecute}
