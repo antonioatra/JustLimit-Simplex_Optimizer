@@ -52,7 +52,10 @@ def _to_float(value: Any) -> float:
 
 
 def parse_csv_bytes(content: bytes) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
-    text = content.decode("utf-8-sig")
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return [], [_issue(0, "file", "Arquivo não é um CSV de texto UTF-8 válido.")], []
     reader = csv.DictReader(io.StringIO(text))
     fieldnames = reader.fieldnames or []
     errors: List[Dict[str, Any]] = []
