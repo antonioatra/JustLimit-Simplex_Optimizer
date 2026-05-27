@@ -30,7 +30,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  // --- Datasets ---
   uploadCsv: async (file: File): Promise<DatasetUploadResponse> => {
     const formData = new FormData()
     formData.append('file', file)
@@ -40,7 +39,6 @@ export const api = {
   getDatasetValidation: (datasetId: number | string) =>
     request<DatasetValidationResponse>(`/simulacoes/datasets/${datasetId}/validation`),
 
-  // --- Cenários e Otimizações ---
   createScenario: (payload: SimulationParametersInput) =>
     request<ScenarioResponse>('/simulacoes/cenarios', {
       method: 'POST',
@@ -67,7 +65,6 @@ export const api = {
   retryOptimization: (runId: string) =>
     request<RetryResponse>(`/otimizacoes/${runId}/retry`, { method: 'POST' }),
 
-  // --- Métricas de simulação ---
   getSummary: (runId: string) =>
     request<SimulationSummaryResponse>(`/simulacoes/${runId}/summary`),
 
@@ -83,7 +80,6 @@ export const api = {
   getClusterImpact: (runId: string) =>
     request<ClusterImpactResponse>(`/simulacoes/${runId}/cluster-impact`),
 
-  // --- Resultados por cliente ---
   getClientes: (runId: string, params: { search?: string; page: number; page_size: number }) => {
     const q = new URLSearchParams()
     if (params.search) q.set('search', params.search)
@@ -95,11 +91,9 @@ export const api = {
   getClienteDetalhe: (runId: string, token: string) =>
     request<ClientDetailResponse>(`/resultados/${runId}/clientes/${token}`),
 
-  // --- Histórico ---
   getHistorico: () => request<HistoryItem[]>('/resultados/historico'),
   getHistoricoDetalhe: (runId: string) => request<HistoryItem>(`/resultados/historico/${runId}`),
 
-  // --- Exportação (assíncrona) ---
   requestExport: (runId: string, exportType: 'csv' | 'excel') =>
     request<ExportResponse>(`/resultados/${runId}/exports`, {
       method: 'POST',
@@ -116,6 +110,5 @@ export const api = {
     return res.blob()
   },
 
-  // --- Auditoria ---
   getAuditoria: () => request<AuditLogResponse[]>('/resultados/auditoria'),
 }

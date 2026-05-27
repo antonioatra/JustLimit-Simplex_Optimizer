@@ -1,3 +1,5 @@
+"""Testes do limite de tamanho no upload de dataset."""
+
 import io
 
 from fastapi.testclient import TestClient
@@ -6,6 +8,7 @@ from app.main import create_app
 
 
 def _client() -> TestClient:
+    """TestClient sobre uma instância nova do app."""
     return TestClient(create_app())
 
 

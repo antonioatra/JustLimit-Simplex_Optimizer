@@ -1,4 +1,4 @@
-// Tipos do contrato da API. snake_case espelhando os schemas Pydantic do backend.
+/** Tipos do contrato da API. snake_case espelhando os schemas Pydantic do backend. */
 
 export interface DatasetUploadResponse {
   dataset_id: number

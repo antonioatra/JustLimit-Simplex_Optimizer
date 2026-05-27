@@ -1,3 +1,5 @@
+"""Testes do tratamento de CSV não-UTF-8 em parse_csv_bytes."""
+
 from app.shared.csv_parser import parse_csv_bytes
 
 

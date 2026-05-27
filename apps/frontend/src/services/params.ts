@@ -1,6 +1,6 @@
 import type { SimulationParametersInput } from './types'
 
-// Valores como o formulário os mantém (strings BR: "45.5", "15.000,00", "50,00").
+/** Valores como o formulário os mantém (strings BR: "45.5", "15.000,00", "50,00"). */
 export interface ParametersForm {
   lgd: string
   taxaUso: string
@@ -10,13 +10,13 @@ export interface ParametersForm {
   tetoMax: string
 }
 
-// "45.5" (percentual) -> 0.455. Aceita vírgula ou ponto decimal.
+/** "45.5" (percentual) -> 0.455. Aceita vírgula ou ponto decimal. */
 function percentToFraction(value: string): number {
   const n = Number(value.replace(',', '.'))
   return n / 100
 }
 
-// "15.000,00" (moeda BR) -> 15000.0. Remove separador de milhar e troca vírgula decimal.
+/** "15.000,00" (moeda BR) -> 15000.0. Remove separador de milhar e troca vírgula decimal. */
 function moneyBrToFloat(value: string): number {
   return Number(value.replace(/\./g, '').replace(',', '.'))
 }

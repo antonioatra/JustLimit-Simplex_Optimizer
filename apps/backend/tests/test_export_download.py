@@ -1,3 +1,5 @@
+"""Testes do endpoint de download de exportação (404/409/200)."""
+
 import os
 import tempfile
 from pathlib import Path
@@ -65,6 +67,7 @@ def client(session_factory):
 # ---------------------------------------------------------------------------
 
 def _seed_client_result(sf, run_id: str) -> None:
+    """Insere um resultado de cliente para o run, usando a mesma sessão do get_db."""
     db = sf()
     try:
         db.add(
@@ -88,6 +91,7 @@ def _seed_client_result(sf, run_id: str) -> None:
 
 
 def _seed_completed_export(sf, run_id: str) -> str:
+    """Cria um export e o processa inline até COMPLETED; retorna o export_id."""
     _seed_client_result(sf, run_id)
     db = sf()
     try:
@@ -109,6 +113,7 @@ def _seed_completed_export(sf, run_id: str) -> str:
 
 
 def _seed_pending_export(sf, run_id: str) -> str:
+    """Cria um export sem processá-lo (fica PENDING); retorna o export_id."""
     _seed_client_result(sf, run_id)
     db = sf()
     try:

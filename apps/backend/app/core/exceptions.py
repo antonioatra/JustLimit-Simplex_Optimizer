@@ -14,4 +14,5 @@ def conflict(detail: str) -> HTTPException:
 
 
 def payload_too_large(detail: str) -> HTTPException:
+    """Erro HTTP 413 quando o payload excede o limite permitido."""
     return HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=detail)

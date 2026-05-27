@@ -278,6 +278,7 @@ def download_export(
     export_id: str = PathParam(..., description="UUID da exportação."),
     db: Session = Depends(get_db),
 ):
+    """Baixa o arquivo de uma exportação concluída (409 se ainda não estiver pronta)."""
     export = results_service.get_export(db, export_id, run_id=run_id)
     if export.status != "COMPLETED" or not export.storage_path:
         raise conflict("Exportação ainda não concluída.")

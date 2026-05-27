@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-// useState que persiste o valor em localStorage e o restaura ao recarregar/remontar.
+/** useState que persiste o valor em localStorage e o restaura ao recarregar/remontar. */
 export function usePersistedState<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => {
     try {

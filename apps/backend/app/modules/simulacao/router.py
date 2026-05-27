@@ -21,7 +21,7 @@ from app.modules.simulacao.schemas import (
 
 router = APIRouter(prefix="/simulacoes", tags=["Simulação"])
 
-MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 
 NOT_FOUND_RESPONSE = {404: {"description": "Recurso não encontrado."}}
