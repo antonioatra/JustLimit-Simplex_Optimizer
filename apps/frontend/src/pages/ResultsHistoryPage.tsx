@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ResultsTable } from '../components/history/ResultsTable'
+import { ExportControls } from '../components/export/ExportControls'
 import { PageShell } from '../components/layout/PageShell'
 
 export function ResultsHistoryPage() {
@@ -28,8 +29,11 @@ export function ResultsHistoryPage() {
 
   return (
     <PageShell eyebrow="" title="Resultados Individuais">
-      <div className="text-gray-500 mb-6 max-w-3xl text-sm">
-        Validação de amostras e limites calculados para a safra atual
+      <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
+        <p className="text-gray-500 text-sm max-w-3xl">
+          Validação de amostras e limites calculados para a safra atual
+        </p>
+        <ExportControls />
       </div>
       <ResultsTable />
     </PageShell>
