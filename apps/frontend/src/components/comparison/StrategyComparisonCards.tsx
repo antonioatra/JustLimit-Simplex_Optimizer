@@ -38,7 +38,6 @@ export function StrategyComparisonCards() {
 
   return (
     <div className="grid grid-cols-2 gap-4 max-[860px]:grid-cols-1">
-      {/* Estratégia Atual (Baseline) */}
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col">
         <h3 className="text-[15px] font-bold text-gray-800 mb-6 border-b border-gray-100 pb-4">
           Estratégia Atual (Baseline)
@@ -64,9 +63,7 @@ export function StrategyComparisonCards() {
         </div>
       </div>
 
-      {/* Estratégia Otimizada */}
       <div className="bg-white rounded-xl p-6 shadow-sm border-2 border-[#0070f3] flex flex-col relative overflow-hidden">
-        {/* Badge */}
         <div className="absolute top-0 right-0 bg-[#0070f3] text-white text-[10px] font-bold px-4 py-1.5 rounded-bl-lg">
           Cenário Novo
         </div>

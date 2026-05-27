@@ -1,10 +1,13 @@
-"""Testes do endpoint de download de exportação (404/409/200)."""
+"""Testes do endpoint de download de exportação (404/409/200).
+
+As variáveis de ambiente são definidas antes de qualquer importação de módulos da
+app para que o ``get_settings()`` com ``lru_cache`` leia o banco/storage de teste.
+"""
 
 import os
 import tempfile
 from pathlib import Path
 
-# Set env vars before any app module is imported so lru_cached get_settings() picks them up.
 _TEMP_ROOT = Path(tempfile.mkdtemp(prefix="banco-pan-export-dl-"))
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 os.environ["STORAGE_DIR"] = str(_TEMP_ROOT / "storage")
@@ -25,9 +28,6 @@ from app.modules.resultados.repository import results_repository
 from app.modules.resultados.service import results_service
 
 
-# ---------------------------------------------------------------------------
-# Fixtures — isolated in-memory SQLite, one fresh DB per test
-# ---------------------------------------------------------------------------
 
 @pytest.fixture()
 def engine():
@@ -62,9 +62,6 @@ def client(session_factory):
     app.dependency_overrides.clear()
 
 
-# ---------------------------------------------------------------------------
-# Seed helpers — accept a session_factory so they share the same DB as get_db
-# ---------------------------------------------------------------------------
 
 def _seed_client_result(sf, run_id: str) -> None:
     """Insere um resultado de cliente para o run, usando a mesma sessão do get_db."""
@@ -128,9 +125,6 @@ def _seed_pending_export(sf, run_id: str) -> str:
         db.close()
 
 
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
 
 def test_download_404_when_export_absent(client):
     res = client.get("/resultados/run-x/exports/nonexistent-id/download")

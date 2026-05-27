@@ -14,7 +14,7 @@ def _client() -> TestClient:
 
 def test_upload_rejects_file_over_limit():
     client = _client()
-    big = io.BytesIO(b"x" * (26 * 1024 * 1024))  # 26 MB > 25 MB cap
+    big = io.BytesIO(b"x" * (26 * 1024 * 1024))
     res = client.post(
         "/simulacoes/datasets/upload",
         files={"file": ("big.csv", big, "text/csv")},

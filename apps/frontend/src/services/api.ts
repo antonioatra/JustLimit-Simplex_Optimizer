@@ -23,7 +23,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       const body = await res.json()
       if (body?.detail) detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)
-    } catch { /* corpo não-JSON */ }
+    } catch {}
     throw new ApiError(res.status, detail)
   }
   return res.json() as Promise<T>

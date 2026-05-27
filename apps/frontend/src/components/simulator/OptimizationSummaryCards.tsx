@@ -74,7 +74,6 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
         </div>
       ))}
 
-      {/* Gráfico de Distribuição por Renda */}
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
         <div className="flex justify-between items-center mb-6">
           <h3 className="font-bold text-gray-800 text-[15px]">Distribuição de Clientes por Renda</h3>
@@ -94,7 +93,6 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
         )}
       </div>
 
-      {/* Gráfico de Distribuição por Risco */}
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
         <div className="flex justify-between items-center mb-6">
           <h3 className="font-bold text-gray-800 text-[15px]">Distribuição de Clientes por Faixa de Risco</h3>

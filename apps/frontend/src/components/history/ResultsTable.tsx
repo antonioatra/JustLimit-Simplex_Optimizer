@@ -51,7 +51,6 @@ export function ResultsTable() {
     if (currentPage < totalPages) setCurrentPage(p => p + 1)
   }
 
-  // Prevenir que o usuário fique em uma página vazia ao pesquisar
   useEffect(() => {
     if (currentPage > totalPages && totalPages > 0) {
       setCurrentPage(1)
@@ -60,7 +59,6 @@ export function ResultsTable() {
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col overflow-hidden">
-      {/* Filters Bar */}
       <div className="p-4 flex gap-3 items-center border-b border-gray-100 bg-gray-50/30 overflow-x-auto">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -80,7 +78,6 @@ export function ResultsTable() {
         </div>
       )}
 
-      {/* Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-[13px] text-left">
           <thead className="bg-[#3b4754] text-white">
@@ -151,7 +148,6 @@ export function ResultsTable() {
         </table>
       </div>
 
-      {/* Pagination Footer */}
       <div className="p-4 border-t border-gray-100 flex items-center justify-between text-[13px] text-gray-500 bg-white flex-wrap gap-4">
         <div>
           Mostrando {total > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} a {Math.min(currentPage * itemsPerPage, total)} de <span className="font-bold text-gray-700">{total}</span> propostas

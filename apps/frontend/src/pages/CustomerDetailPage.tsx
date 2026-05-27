@@ -61,7 +61,6 @@ export function CustomerDetailPage() {
     <PageShell eyebrow="Histórico > Detalhe do Cliente" title={`Token: ${customerToken}`}>
       <div className="flex flex-col gap-[18px]">
 
-        {/* Painel Resumo */}
         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex justify-between items-center">
           <div>
             <h3 className="text-gray-500 text-sm font-medium mb-1">Perfil de Risco Atual</h3>
@@ -76,7 +75,6 @@ export function CustomerDetailPage() {
           </div>
         </div>
 
-        {/* Grid de Indicadores */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col justify-center">
             <div className="text-gray-500 text-[13px] font-medium mb-1">PD Produto</div>
@@ -96,7 +94,6 @@ export function CustomerDetailPage() {
           </div>
         </div>
 
-        {/* Variação */}
         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <h3 className="font-bold text-gray-800 text-[15px] mb-3">Variação do Limite</h3>
           <p className="text-[13px] text-gray-600">
@@ -109,7 +106,6 @@ export function CustomerDetailPage() {
           </p>
         </div>
 
-        {/* Dados brutos */}
         {data.raw_data && Object.keys(data.raw_data).length > 0 && (
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-6 border-b border-gray-100">
