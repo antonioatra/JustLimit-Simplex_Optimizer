@@ -9,7 +9,9 @@ export function AppLayout() {
         <Sidebar />
         <div className="flex min-w-0 flex-col">
           <main className="flex-1 p-9 max-[860px]:px-[18px] max-[860px]:py-6">
-            <Outlet />
+            <div style={{ zoom: 0.8 }}>
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>

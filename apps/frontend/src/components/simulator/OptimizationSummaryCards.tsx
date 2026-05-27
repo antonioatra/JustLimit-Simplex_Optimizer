@@ -85,9 +85,9 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
   return (
     <div className="grid grid-cols-2 gap-4 mb-6 max-[860px]:grid-cols-1">
       {summary.cards.map((c) => (
-        <div key={c.label} className="bg-[#3b4754] text-white rounded-xl p-8 min-h-[180px] shadow-md flex flex-col justify-center">
-          <span className="text-sm font-medium mb-2 opacity-90">{c.label}</span>
-          <div className="text-4xl font-bold mb-1">{formatCard(c)}</div>
+        <div key={c.label} className="bg-[#3b4754] text-white rounded-xl p-5 min-h-[120px] shadow-md flex flex-col justify-center">
+          <span className="text-[13px] font-medium mb-1 opacity-90">{c.label}</span>
+          <div className="text-2xl font-bold mb-1">{formatCard(c)}</div>
           {c.delta != null && c.delta !== 0 && (
             <div className="text-xs text-[#00a8ff] flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
