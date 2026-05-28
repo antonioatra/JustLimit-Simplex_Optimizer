@@ -48,7 +48,7 @@ flowchart LR
     Run --> ClientResults["optimization_client_results"]
 
     SimMetrics --> SimViews["GET /simulacoes/{run_id}/summary, comparison, distributions, risk-return, cluster-impact"]
-    ClientResults --> ResultViews["GET /resultados/{run_id}/clientes, comparison, distributions"]
+    ClientResults --> ResultViews["GET /resultados/{run_id}/clientes, clientes/{token}"]
     ClientResults --> Export["POST /resultados/{run_id}/exports"]
     ResultViews --> Audit["audit_logs"]
     Export --> ExportFiles["storage/exports"]
@@ -241,8 +241,6 @@ app/modules/resultados/
 | `GET` | `/resultados/exports/{export_id}` | Consulta export por ID |
 | `GET` | `/resultados/{run_id}/clientes` | Lista resultados individuais paginados |
 | `GET` | `/resultados/{run_id}/clientes/{token}` | Detalhe de cliente e auditoria de acesso |
-| `GET` | `/resultados/{run_id}/comparison` | Compara baseline e resultado otimizado |
-| `GET` | `/resultados/{run_id}/distributions` | Distribuicoes por decil, perfil, safra ou decisao |
 | `POST` | `/resultados/{run_id}/exports` | Solicita exportacao CSV ou Excel |
 | `GET` | `/resultados/{run_id}/exports/{export_id}` | Consulta exportacao do run |
 
@@ -428,22 +426,19 @@ Essa rota cria um evento `CLIENT_DETAIL_VIEWED` em `audit_logs`.
 
 ### 7. Comparacao e distribuicoes de resultados
 
-Comparacao baseada em resultados individuais:
+Comparacao e distribuicoes sao servidas pelo modulo de simulacao, a partir das
+metricas agregadas gravadas apos a otimizacao:
 
 ```http
-GET /resultados/{run_id}/comparison
+GET /simulacoes/{run_id}/comparison
+GET /simulacoes/{run_id}/distributions?by=renda
+GET /simulacoes/{run_id}/distributions?by=risco
+GET /simulacoes/{run_id}/distributions?by=safra
+GET /simulacoes/{run_id}/distributions?by=decisao
 ```
 
-Distribuicoes baseadas em resultados individuais:
-
-```http
-GET /resultados/{run_id}/distributions?dimension=decil_risco
-GET /resultados/{run_id}/distributions?dimension=perfil_risco
-GET /resultados/{run_id}/distributions?dimension=safra
-GET /resultados/{run_id}/distributions?dimension=decisao
-```
-
-Se nao houver resultados individuais para o `run_id`, o backend retorna `404`.
+Os endpoints duplicados `/resultados/{run_id}/comparison` e `/distributions`
+foram removidos; o frontend consome as versoes em `/simulacoes`.
 
 ### 8. Exportacao
 

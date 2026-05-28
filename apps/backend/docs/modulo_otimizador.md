@@ -56,6 +56,7 @@ app/modules/otimizador/
 ├── objective.py       → Coeficientes c_i da função objetivo
 ├── constraints.py     → Elegibilidade, tetos, baselines, pós-processamento
 ├── dantzig_wolfe.py   → Geração de colunas DW (loop mestre ↔ subproblema)
+├── dw_pipeline.py     → Otimizador exato no fluxo REST (run_dw_solver) + laço de controle físico
 ├── clustering.py      → Segmentação por score × renda × idade (só para relatório)
 │
 ├── router.py          → Endpoints REST: POST /otimizacoes, GET, cancel, retry
@@ -84,13 +85,13 @@ POST /otimizacoes
   → optimization_worker.py  (payload sem "file_path" → delega ao consumers.py)
   → consumers.py      abre sessão DB
   → service.py        process_requested_simulation()
-  → solver.py         run_solver() ← solver MVP determinístico (heurística gulosa)
+  → dw_pipeline.py    run_dw_solver() ← otimizador exato (Dantzig-Wolfe + Simplex)
   → results_repository salva resultados por cliente no banco
 ```
 
 Usado quando: frontend chama `POST /otimizacoes` com um `scenario_id`.
-Vantagem: integração completa com banco, status tracking, retry, cancel.
-Limitação: usa o solver MVP (heurística gulosa), não o LP com DW.
+Vantagem: integração completa com banco, status tracking, retry, cancel, e o
+algoritmo clássico exato (DW + Simplex) respeitando os parâmetros do cenário.
 
 ### Caminho 2: DW direto (via Parquet)
 
@@ -259,13 +260,13 @@ Os testes cobrem:
 
 ### `solver.py`
 - `simplex_mestre(A, b, c)` → resolve max c^T x s.t. Ax≤b, x≥0; retorna (solução, valor, preços duais)
-- `run_solver(dataset_rows, parameters)` → solver MVP legado (heurística gulosa, sem DW)
+- `run_solver(dataset_rows, parameters)` → solver MVP legado (heurística gulosa, sem DW); baseline de comparação, não é mais o fluxo REST
 - `normalize_risk_buckets(clients)` → classifica clientes em decis de risco
-- `SolverOutput` → dataclass com resultado do solver MVP
+- `SolverOutput` → dataclass com resultado do solver (usada pelo MVP e pelo `run_dw_solver`)
 
 ### `objective.py`
 - `calcular_c(pd, score, score_min, score_max)` → coeficientes c_i vetorizados (DW)
-- `expected_profitability(limit, pd, ...)` → receita/perda/rentabilidade de um cliente (MVP)
+- `expected_profitability(limit, pd, ...)` → receita/perda/rentabilidade de um cliente (MVP e DW)
 - `objective_coefficient(pd, ...)` → coeficiente escalar (MVP)
 
 ### `constraints.py`
@@ -277,6 +278,11 @@ Os testes cobrem:
 
 ### `dantzig_wolfe.py`
 - `resolver(c, u, coef_risco, volume_max)` → executa DW completo; retorna (l, valor, iterações)
+
+### `dw_pipeline.py`
+- `run_dw_solver(dataset_rows, parameters)` → otimizador exato no fluxo REST; monta o LP do cenário, roda o DW + Simplex e devolve `SolverOutput` por cliente
+- `executar_dw_com_controle_fisico(...)` → laço externo de controle de inadimplência física (compartilhado com o caminho batch do worker)
+- baseline financeiro ausente/zero → R3 não-vinculante (evita carteira zerada)
 
 ### `clustering.py`
 - `construir_ids_cluster(score, renda, fx_idade)` → IDs "S{n}|R{n}|{faixa}" para relatório
