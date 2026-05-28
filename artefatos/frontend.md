@@ -19,9 +19,10 @@ A aba de **Comparação** (Análise de Impacto) materializa a US06, que exige a 
 - A tela consome os endpoints analíticos do backend (como o `api.getSummary` e `api.getDistributions`) para renderizar os *cards* comparativos lado a lado: Estratégia Atual (Baseline) e Estratégia Otimizada.
 - A aplicação utiliza o `useEffect` do React para buscar e formatar visualmente as variações financeiras e a média de inadimplência, demonstrando explicitamente as restrições de capacidade de pagamento e regras de risco calculadas pelo algoritmo.
 
-### Fluxo 3 — Resultados Individuais (US05, US06)
+### Fluxo 3 — Resultados Individuais e Detalhamento (US05, US06, US07)
 A aba de **Resultados Individuais** atende à necessidade de auditoria pontual da safra.
 - Em vez de apenas apresentar números macros, a tabela implementada carrega a listagem detalhada de clientes da API, listando o "Delta de Capacidade de Pagamento", "Limite Atual" e o "Novo Limite", destacando na interface quais clientes sofreram variação (redução/aumento), mitigando os riscos de superendividamento.
+- **Tela de Detalhamento do Cliente:** Ao clicar em "Detalhes" em qualquer registro da tabela, o gestor é levado a uma visão dedicada (`CustomerDetailPage`). Essa interface mostra o cruzamento do Perfil de Risco e o Decil alocado daquele CPF/Token. Ela consolida os indicadores individuais (Score Interno, PD Produto, Limite Atual) frente ao Novo Limite Sugerido. Além disso, fornece uma trilha de **Auditoria e Justificativa do Modelo**, esclarecendo o motivo da alteração de limite e quais regras de negócio restritivas (ex: "Travado na Capacidade de Pagamento") foram acionadas pelo algoritmo.
 
 ---
 
@@ -33,7 +34,6 @@ O front-end desenvolvido mantém fidelidade com os wireframes e o protótipo de 
 ![Depois Algoritmo](../assets/frontend/after_algorithm.png)
 
 No entanto, durante a tradução do protótipo para o código interativo e diante de feedbacks de usabilidade, **melhorias funcionais significativas foram projetadas e incorporadas**, diferindo pontualmente do planejamento em prol de uma melhor experiência para o gestor:
-
 
 
 ### 3.1 Lógica de Navegação e *Empty States* (Estados Vazios)
@@ -71,15 +71,15 @@ O painel foi construído utilizando um *stack* moderno (*React* + *Vite* + *Tail
 ### Elementos Gráficos Reativos
 - **Canvas e Tabelas Mapeadas** – *Curva Risco vs Retorno* e a **Tabela de Impacto por Clusters de Risco** são renderizadas dinamicamente a partir das respostas da API (`api.getDistributions`). O uso de `.map()` permite que novos clusters sejam adicionados sem alterações de código, enquanto estados de carregamento exibem placeholders esqueléticos.
   ![Curva Risco vs Retorno](../assets/frontend/curva_risco_retorno.png)
+
 - **Cards de Estratégia** – Os cartões *Estratégia Atual* e *Estratégia Otimizada* exibem KPIs (Inadimplência, Limite Médio, Receita Projetada). Para a estratégia otimizada, aplicamos um destaque ciano (`#00a8ff`) com badge “Cenário Novo” e *pills* de delta acompanhados de setas SVG que indicam aumento ou redução.
   ![Cards Estratégia](../assets/frontend/cards_estrategia.png)
-- **Resultados Individuais** – A tabela de resultados apresenta filtros por decil e variação de limite, visualizando mudanças em tempo real. Linhas com variação negativa são destacadas em vermelho, enquanto aumentos recebem fundo azul claro. Hover sobre cada linha exibe tooltip com detalhes do cliente.
+
+- **Resultados Individuais com Busca e Paginação** – A tabela de resultados não apenas lista os dados, mas conta com uma lógica de **paginação dinâmica** integrada à API (`itemsPerPage`) e uma barra de **busca em tempo real (por Token/Cliente)**. Isso garante performance e fluidez mesmo quando a base possui milhares de registros analisados. Linhas com variação negativa são destacadas em vermelho, enquanto aumentos recebem fundo azul claro. Hover sobre cada linha exibe tooltip com detalhes do cliente.
   ![Tabela Resultados Individuais](../assets/frontend/tabela_resultados.png)
+  
+- **Validação de Prontidão e Upload Dinâmico** – No `SimulatorPage`, o botão de *Executar Otimização Linear* inicia bloqueado (`disabled`). Ele apenas é liberado após o usuário importar um arquivo CSV válido. Uma vez importado, o sistema exibe dinamicamente uma tag visual `CSV Carregado` (verde), dando *feedback* imediato da prontidão do sistema para rodar os dados.
 - **Animações e Interatividade** – Tooltip customizados, transições de fade‑in ao mudar de abas, e micro‑animações nos ícones de delta (setas pulsantes) criam feedback imediato ao usuário.
-
-
-----
-
 
 ## 6. Rotas da Aplicação
 
@@ -88,5 +88,48 @@ O painel foi construído utilizando um *stack* moderno (*React* + *Vite* + *Tail
 | `/simulador` | `SimulatorPage.tsx` | Tela principal para configuração, upload CSV e disparo da otimização. | `api.uploadCsv`, `api.createScenario`, `api.startOptimization` |
 | `/comparacao` | `ImpactAnalysisPage.tsx` (ou `ComparisonPage.tsx`) | Exibe comparação entre a Estratégia Atual e a Estratégia Otimizada, gráficos de risco/retorno e tabelas de impacto por clusters. | `api.getSummary`, `api.getDistributions` |
 | `/historico` | `ResultsHistoryPage.tsx` | Listagem de resultados individuais por cliente, filtros por decil e variação de limite. | `api.getClientes`, `api.getHistorico` |
+| `/historico/:customerToken` | `CustomerDetailPage.tsx` | Tela de detalhamento (Auditoria) de um cliente específico com justificativa do limite gerado. | `api.getClienteDetalhe` |
 | `/` (raiz) | Redireciona para `/simulador` | Entrada padrão da aplicação. | — |
 
+## 7. Como Rodar a Aplicação
+
+Siga os passos abaixo para testar e rodar o front-end na sua máquina. Certifique-se de que o backend (API) já está configurado e rodando para que os dados sejam carregados corretamente.
+
+### 7.1. Pré-requisitos
+- **Node.js** (versão 18 ou superior recomendada).
+- **npm** (incluso com o Node) ou **yarn**.
+- O backend do projeto rodando localmente (normalmente em `http://localhost:8080`).
+
+### 7.2. Passos de Instalação e Execução
+
+1. **Acessar o diretório do front-end**
+   Abra o terminal e navegue até a pasta `apps/frontend` na raiz do repositório:
+   ```bash
+   cd apps/frontend
+   ```
+
+2. **Instalar as dependências**
+   Execute o comando para instalar todos os pacotes requeridos:
+   ```bash
+   npm install
+   ```
+
+3. **Configurar as Variáveis de Ambiente (Opcional)**
+   Por padrão, o front-end fará as requisições para `http://localhost:8080/api` conforme definido no arquivo `api.ts`. Se o seu backend estiver em outra porta, crie um arquivo `.env` na pasta `apps/frontend` e adicione:
+   ```env
+   VITE_API_BASE_URL=http://localhost:SUA_PORTA/api
+   ```
+
+4. **Rodar o Servidor de Desenvolvimento**
+   Inicie a aplicação com o comando:
+   ```bash
+   npm run dev
+   ```
+   O terminal retornará a porta onde o front-end está rodando (geralmente `http://localhost:5173`). Abra esse link no seu navegador.
+
+### 7.3. Testando o Fluxo Completo
+Para navegar corretamente e não esbarrar nos bloqueios de segurança (Empty States):
+1. **Abra o Simulador:** Configure os dados de risco (LGD, Uso) como desejar.
+2. **Faça o Upload:** Use qualquer arquivo CSV compatível no botão de Upload.
+3. **Execute a Otimização:** Ao clicar em executar, se o backend retornar sucesso, os KPIs vão aparecer e as abas **Comparação** e **Resultados Individuais** serão desbloqueadas.
+4. **Analise:** Navegue entre as abas para ver os gráficos, tabelas e não se esqueça de clicar em "Detalhes" em algum cliente na tabela para ver a tela de Auditoria (`CustomerDetailPage`).
