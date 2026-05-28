@@ -31,7 +31,7 @@ A aba de **Resultados Individuais** atende à necessidade de auditoria pontual d
 O front-end desenvolvido mantém fidelidade com os wireframes e o protótipo de alta fidelidade desenhado no Figma, respeitando estritamente a paleta de cores institucional (Azul Ciano e Azul PAN) e a tipografia requerida. 
 
 > **Depois da Execução:** Tela de Simulador com KPIs, cards comparativos e tabelas populadas.
-![Depois Algoritmo](../assets/frontend/after_algorithm.png)
+![Depois Algoritmo](../assets/frontend/tela-simulador.jpeg)
 
 No entanto, durante a tradução do protótipo para o código interativo e diante de feedbacks de usabilidade, **melhorias funcionais significativas foram projetadas e incorporadas**, diferindo pontualmente do planejamento em prol de uma melhor experiência para o gestor:
 
@@ -41,27 +41,24 @@ No entanto, durante a tradução do protótipo para o código interativo e diant
 - **Justificativa:** Garantir uma navegação condicional rígida. O sistema agora verifica de forma independente (via `localStorage` retendo o ID da simulação) se o cenário já foi gerado. Caso não tenha, ele oculta os gráficos e renderiza uma mensagem clara: *"Você precisa executar o simulador com uma base de dados primeiro..."*, junto com um botão de ação para direcionar o usuário à etapa correta.
 
 > **Estados Vazios (Empty States):** Lógica funcional de bloqueio quando a simulação ainda não foi rodada.
-![Empty State Frontend](../assets/frontend/empty_state.png)
+![Empty State Frontend](../assets/frontend/estado-bloqueado.jpeg)
 
 ### 3.2 Mudança de Nomenclatura (Histórico → Resultados Individuais)
 - **O que mudou:** O botão de navegação da *sidebar* e o título da aba que constavam como "Histórico" no protótipo foram substituídos no código para "Resultados Individuais".
 - **Justificativa:** A tela avaliada demonstrou ser uma listagem comparativa analítica da safra simulada (cliente a cliente), e não uma trilha de logs ou versões antigas do sistema (como a palavra "Histórico" sugere). Essa mudança alinha melhor a semântica da tela à sua real função.
-
-> **Resultados Individuais e Comparação:** Dinamismo de dados reais integrados (painel interativo).
-![Impacto e Resultados](../assets/frontend/analise_resultados.png)
 
 ### 3.3 Instruções Iniciais no Fluxo (*Onboarding*)
 - **O que mudou:** Inserção de um banner fixo de boas‑vindas com um *passo a passo* (1. Defina os parâmetros, 2. Importe o CSV, 3. Execute) no topo da tela do Simulador.
 - **Justificativa:** Faltavam instruções iniciais para orientar a jornada do gestor que chega ao sistema pela primeira vez. Com essa melhoria, assim que a otimização é rodada com sucesso, esse banner some automaticamente, dando o protagonismo aos resultados numéricos e despoluindo a tela de forma inteligente.
 
 > **Antes da Execução:** Tela de Simulador sem resultados (estado inicial).
-![Antes Algoritmo](../assets/frontend/before_algorithm.png)
+![Antes Algoritmo](../assets/frontend/antes-execucao.jpeg)
 
 ### 3.4 Refinamento Visual Semântico e Ícones
 - **O que mudou:** O ícone do botão *"Importar arquivo CSV"* que estava incoerente (usava uma seta de "download") foi consertado nativamente via SVG para o ícone semântico de Upload (seta para cima). Textos *Lorem Ipsum* presentes nos wireframes originais e valores estáticos estranhos foram removidos; hoje o sistema só renderiza dados se a API retornar os pacotes JSON.
 
 > **Tela do Simulador:** Com instruções de *Onboarding* e ícone de upload corrigido.
-![Simulador Frontend](../assets/frontend/simulador_instrucoes.png)
+![Simulador Frontend](../assets/frontend/upload-arquivo.png)
 ---
 
 ## 4. Qualidade da Visualização de Dados e Interações
@@ -70,14 +67,17 @@ O painel foi construído utilizando um *stack* moderno (*React* + *Vite* + *Tail
 
 ### Elementos Gráficos Reativos
 - **Canvas e Tabelas Mapeadas** – *Curva Risco vs Retorno* e a **Tabela de Impacto por Clusters de Risco** são renderizadas dinamicamente a partir das respostas da API (`api.getDistributions`). O uso de `.map()` permite que novos clusters sejam adicionados sem alterações de código, enquanto estados de carregamento exibem placeholders esqueléticos.
-  ![Curva Risco vs Retorno](../assets/frontend/curva_risco_retorno.png)
 
-- **Cards de Estratégia** – Os cartões *Estratégia Atual* e *Estratégia Otimizada* exibem KPIs (Inadimplência, Limite Médio, Receita Projetada). Para a estratégia otimizada, aplicamos um destaque ciano (`#00a8ff`) com badge “Cenário Novo” e *pills* de delta acompanhados de setas SVG que indicam aumento ou redução.
-  ![Cards Estratégia](../assets/frontend/cards_estrategia.png)
+
+- **Cards de Estratégia** – Os cartões *Estratégia Atual* e *Estratégia Otimizada* exibem KPIs (Inadimplência, Limite Médio, Receita Projetada). Para a estratégia otimizada, aplicando um destaque ciano (`#00a8ff`) com badge “Cenário Novo” e *pills* de delta acompanhados de setas SVG que indicam aumento ou redução.
+
+> **Resultados Individuais e Comparação:** Dinamismo de dados reais integrados (painel interativo).
+![Impacto e Resultados](../assets/frontend/analise_resultados.jpeg)
 
 - **Resultados Individuais com Busca e Paginação** – A tabela de resultados não apenas lista os dados, mas conta com uma lógica de **paginação dinâmica** integrada à API (`itemsPerPage`) e uma barra de **busca em tempo real (por Token/Cliente)**. Isso garante performance e fluidez mesmo quando a base possui milhares de registros analisados. Linhas com variação negativa são destacadas em vermelho, enquanto aumentos recebem fundo azul claro. Hover sobre cada linha exibe tooltip com detalhes do cliente.
-  ![Tabela Resultados Individuais](../assets/frontend/tabela_resultados.png)
-  
+  ![Tabela Resultados Individuais](../assets/frontend/tabela_resultados.jpeg)
+  ![Tela Resultados Individuais](../assets/frontend/resultados-individuais.jpeg)
+
 - **Validação de Prontidão e Upload Dinâmico** – No `SimulatorPage`, o botão de *Executar Otimização Linear* inicia bloqueado (`disabled`). Ele apenas é liberado após o usuário importar um arquivo CSV válido. Uma vez importado, o sistema exibe dinamicamente uma tag visual `CSV Carregado` (verde), dando *feedback* imediato da prontidão do sistema para rodar os dados.
 - **Animações e Interatividade** – Tooltip customizados, transições de fade‑in ao mudar de abas, e micro‑animações nos ícones de delta (setas pulsantes) criam feedback imediato ao usuário.
 
