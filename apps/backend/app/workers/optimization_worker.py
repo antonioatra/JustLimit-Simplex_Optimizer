@@ -16,7 +16,7 @@ Dois caminhos de execução
 
 2. **Caminho REST (DB)** — ativado quando o payload tem "run_id":
    - Lê o dataset do banco de dados (via consumers.py → service.py)
-   - Usa o solver MVP determinístico (ver solver.py → run_solver)
+   - Usa o otimizador exato (Dantzig-Wolfe + Simplex) em dw_pipeline.run_dw_solver
    - Persiste os resultados por cliente no banco (via results_repository)
    - Payload esperado: {"run_id": str, "scenario_id": str, "dataset_id": str, ...}
 
@@ -51,7 +51,7 @@ Payload retornado (caminho DW)
 }
 """
 
-from typing import Any, Dict, Tuple
+from typing import Any, Dict
 
 import numpy as np
 import pandas as pd
@@ -64,9 +64,8 @@ from app.modules.otimizador.constraints import (
     calcular_inadimplencia_fisica,
     calcular_limites_superiores,
     calcular_mascara_elegivel,
-    pos_processar_limites,
 )
-from app.modules.otimizador.dantzig_wolfe import resolver as dw_resolver
+from app.modules.otimizador.dw_pipeline import executar_dw_com_controle_fisico
 from app.modules.otimizador.objective import calcular_c
 
 # Apenas as colunas que o DW precisa — Parquet lê só essas, economizando memória
@@ -103,76 +102,6 @@ def _carregar_dados(caminho_arquivo: str) -> pd.DataFrame:
     df["limite_ofertado"] = df["limite_ofertado"].fillna(0.0)
     df["fx_idade"] = df["fx_idade"].fillna("desconhecido")
     return df
-
-
-def _executar_dw_com_controle_fisico(
-    c: np.ndarray,
-    u: np.ndarray,
-    pd_elegiveis: np.ndarray,
-    volume_max: float,
-    rho: float,
-    base_inad_fisica: float,
-    base_inad_financeira: float,
-) -> Tuple[np.ndarray, float, int, int]:
-    """Executa o DW com o laço externo de controle de inadimplência física.
-
-    Por que existe este laço?
-    -------------------------
-    A inadimplência física (% de clientes inadimplentes) não pode ser
-    representada como restrição linear num LP puro sem variáveis binárias —
-    porque ela depende de *quais* clientes foram aprovados, não apenas dos limites.
-
-    A solução adotada é um laço externo:
-      1. Resolve o DW com a restrição financeira (linear, dentro do LP)
-      2. Arredonda os limites para múltiplos de R$50 (pós-processamento)
-      3. Verifica se a inadimplência física da carteira pós-arredondamento
-         está dentro do limite histórico
-      4. Se não, aperta a restrição financeira em 0.01 e repete
-
-    Na prática, o arredondamento muda quais clientes ficam acima de R$200
-    (piso de aprovação), e isso pode aumentar a inadimplência física.
-    O laço garante que o resultado final respeite ambas as restrições.
-
-    Parâmetros
-    ----------
-    c : (n,) coeficientes objetivo c_i por cliente elegível
-    u : (n,) limites superiores individuais u_i por cliente elegível
-    pd_elegiveis : (n,) PD de cada cliente elegível
-    volume_max : orçamento global de crédito (R$)
-    rho : fator de escala PD → over30mob3 (padrão 0.25)
-    base_inad_fisica : baseline histórico de inadimplência física
-    base_inad_financeira : baseline histórico de inadimplência financeira
-
-    Retorno
-    -------
-    (l_final, val_otimo, iters_dw, iters_controle) onde:
-    - l_final : limites pós-processados (múltiplos de R$50)
-    - val_otimo : valor da função objetivo no DW
-    - iters_dw : iterações do DW na última resolução
-    - iters_controle : quantas vezes o laço externo re-executou
-    """
-    # Passo de aperto: 1% por iteração (ou menor se a base for menor que 1%)
-    passo = min(0.01, base_inad_financeira) if base_inad_financeira > 0 else 0.0
-    rhs_inad_financeira_atual = base_inad_financeira
-    iters_controle = 0
-
-    while True:
-        # coef_risco[i] = ρ*PD_i − base_fin → restrição: Σ coef_risco_i * L_i ≤ 0
-        coef_risco = rho * pd_elegiveis - rhs_inad_financeira_atual
-        l_continuo, val_otimo, iters_dw = dw_resolver(c, u, coef_risco, volume_max)
-
-        # Pós-processamento: arredonda para múltiplos de R$50, zera abaixo de R$200
-        l_final = pos_processar_limites(l_continuo)
-
-        inad_fis = calcular_inadimplencia_fisica(pd_elegiveis, l_final, rho)
-
-        # Critérios de parada: (a) inad. física OK, (b) passo = 0 (base_fin muito pequena),
-        # (c) RHS chegou a 0 (limite máximo de aperto atingido)
-        if inad_fis <= base_inad_fisica + 1e-12 or passo == 0.0 or rhs_inad_financeira_atual <= 0.0:
-            return l_final, val_otimo, iters_dw, iters_controle
-
-        iters_controle += 1
-        rhs_inad_financeira_atual = max(0.0, rhs_inad_financeira_atual - passo)
 
 
 def _resumo_clusters(
@@ -241,7 +170,7 @@ def process_simulation_requested(self, payload: Dict[str, Any]) -> Dict[str, Any
     Roteamento por payload
     ----------------------
     - "file_path" no payload → caminho DW: lê Parquet, executa DW, retorna métricas
-    - "run_id" no payload  → caminho REST: delega para consumers.py → service.py → MVP solver
+    - "run_id" no payload  → caminho REST: delega para consumers.py → service.py → run_dw_solver
 
     O caminho REST é o usado pelo fluxo POST /otimizacoes (REST API).
     O caminho DW é para execução direta de grande volume (ex: scripts batch).
@@ -324,7 +253,7 @@ def process_simulation_requested(self, payload: Dict[str, Any]) -> Dict[str, Any
     u = calcular_limites_superiores(delta_cap_elegiveis, pd_elegiveis)
 
     # Executa o DW com laço de controle físico
-    l_final_elegiveis, val_otimo, iters_dw, iters_controle = _executar_dw_com_controle_fisico(
+    l_final_elegiveis, val_otimo, iters_dw, iters_controle = executar_dw_com_controle_fisico(
         c=c,
         u=u,
         pd_elegiveis=pd_elegiveis,

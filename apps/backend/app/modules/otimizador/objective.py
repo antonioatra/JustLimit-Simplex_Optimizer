@@ -60,6 +60,8 @@ def calcular_c(
     score_propensao_contrato: np.ndarray,
     score_min: float,
     score_max: float,
+    receita_unitaria: float = _RECEITA_UNITARIA,
+    lgd: float = LGD,
 ) -> np.ndarray:
     """Calcula os coeficientes objetivo c_i para todos os clientes elegíveis (vetorizado).
 
@@ -84,6 +86,9 @@ def calcular_c(
     score_propensao_contrato : (n,) scores de propensão a contratar (escala ordinal)
     score_min : float — mínimo global do score em TODO o dataset
     score_max : float — máximo global do score em TODO o dataset
+    receita_unitaria : float — receita esperada por R$1 de limite (default: constantes do parceiro).
+        O fluxo REST passa T * taxa_uso * taxa_interchange derivado dos parâmetros do cenário.
+    lgd : float — perda dado default (default: 0.80). O fluxo REST passa o LGD do cenário.
 
     Retorno
     -------
@@ -95,10 +100,11 @@ def calcular_c(
     else:
         p_contrato = (score_propensao_contrato - score_min) / (score_max - score_min)
 
-    retorno_liquido = _RECEITA_UNITARIA - pd_produto * LGD
+    retorno_liquido = receita_unitaria - pd_produto * lgd
     return p_contrato * retorno_liquido
 
-# Funções do solver legado MVP — usadas por service.py → run_solver()
+# Funções do solver legado MVP (run_solver, baseline de referência).
+# O fluxo REST usa calcular_c (acima) via dw_pipeline.run_dw_solver.
 
 def expected_profitability(
     limit_value: float,

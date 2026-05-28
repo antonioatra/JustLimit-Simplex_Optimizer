@@ -12,8 +12,6 @@ from app.modules.resultados.schemas import (
     AuditLogResponse,
     ClientDetailResponse,
     ClientResultsPage,
-    ComparisonResponse,
-    DistributionResponse,
     ExportRequest,
     ExportResponse,
     HistoryItem,
@@ -176,45 +174,6 @@ def get_client(
         token=token,
         actor_id=actor_id,
     )
-
-
-@router.get(
-    "/{run_id}/comparison",
-    response_model=ComparisonResponse,
-    summary="Comparar resultados do run",
-    description="Calcula comparação entre limites atuais e limites otimizados a partir dos resultados individuais.",
-    response_description="Comparação baseline versus otimizado.",
-    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
-)
-def comparison(
-    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
-    db: Session = Depends(get_db),
-):
-    return results_service.comparison(db, run_id)
-
-
-@router.get(
-    "/{run_id}/distributions",
-    response_model=DistributionResponse,
-    summary="Listar distribuição dos resultados",
-    description="Agrupa resultados individuais por decil, perfil de risco, safra ou decisão.",
-    response_description="Distribuição agregada dos resultados individuais.",
-    responses={
-        400: {"description": "Dimensão inválida."},
-        **NOT_FOUND_RESPONSE,
-        **VALIDATION_ERROR_RESPONSE,
-    },
-)
-def distributions(
-    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
-    dimension: str = Query(
-        "decil_risco",
-        pattern="^(decil_risco|perfil_risco|safra|decisao)$",
-        description="Dimensão de agrupamento dos resultados.",
-    ),
-    db: Session = Depends(get_db),
-):
-    return results_service.distributions(db, run_id, dimension)
 
 
 @router.post(

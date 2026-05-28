@@ -4,8 +4,8 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import bad_request, conflict, not_found
 from app.modules.otimizador.jobs import enqueue_simulation_requested
+from app.modules.otimizador.dw_pipeline import run_dw_solver
 from app.modules.otimizador.repository import optimization_repository
-from app.modules.otimizador.solver import run_solver
 from app.modules.simulacao.metrics import (
     calculate_aggregate_metrics,
     calculate_cluster_impact,
@@ -154,7 +154,7 @@ class OptimizationService:
                 "Running optimization solver.",
             )
 
-            output = run_solver(dataset_rows=rows, parameters=parameters)
+            output = run_dw_solver(dataset_rows=rows, parameters=parameters)
 
             optimization_repository.set_status(
                 db,

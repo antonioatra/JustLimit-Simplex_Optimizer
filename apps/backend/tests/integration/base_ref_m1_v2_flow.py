@@ -45,7 +45,7 @@ def assert_openapi_documented(client: TestClient) -> None:
         for operation in operations
         if not operation.get("summary") or not operation.get("description")
     ]
-    assert len(operations) == 27, len(operations)
+    assert len(operations) == 25, len(operations)
     assert missing_docs == [], missing_docs
 
 
@@ -143,12 +143,12 @@ def create_and_process_optimization(
 def assert_simulation_endpoints(client: TestClient, run_id: str) -> None:
     summary = assert_ok(client.get(f"/simulacoes/{run_id}/summary"))
     cards = summary["cards"]
-    assert cards[0]["value"] == 152
-    assert cards[1]["value"] == 871600.0
+    assert cards[0]["value"] == 151
+    assert cards[1]["value"] == 846600.0
 
     comparison = assert_ok(client.get(f"/simulacoes/{run_id}/comparison"))
-    assert comparison["optimized"]["publico_elegivel"] == 152
-    assert comparison["optimized"]["limite_total"] == 871600.0
+    assert comparison["optimized"]["publico_elegivel"] == 151
+    assert comparison["optimized"]["limite_total"] == 846600.0
 
     for dimension in ("renda", "risco", "safra", "decisao"):
         distribution = assert_ok(
@@ -177,16 +177,6 @@ def assert_results_endpoints(client: TestClient, run_id: str) -> None:
     assert client_detail["token"] == first_token
     assert "raw_data" in client_detail
 
-    comparison = assert_ok(client.get(f"/resultados/{run_id}/comparison"))
-    assert comparison["otimizado"]["clientes"] == 152.0
-    assert comparison["otimizado"]["limite_total"] == 871600.0
-
-    for dimension in ("decil_risco", "perfil_risco", "safra", "decisao"):
-        distribution = assert_ok(
-            client.get(f"/resultados/{run_id}/distributions?dimension={dimension}")
-        )
-        assert distribution["dimension"] == dimension
-        assert distribution["items"], distribution
 
     history_items = assert_ok(client.get("/resultados/historico?limit=10"))
     assert any(
@@ -239,10 +229,11 @@ def main() -> None:
         )
 
         assert run["status"] == "COMPLETED"
-        assert run["solver_name"] == "deterministic_mvp_solver"
+        assert run["solver_name"] == "dantzig_wolfe_simplex"
         assert run["metadata"]["source_rows"] == 1000
-        assert run["metadata"]["selected_clients"] == 1000
-        assert abs(run["objective_value"] - 101358.27) < 0.01
+        assert run["metadata"]["n_elegiveis"] == 340
+        assert run["metadata"]["n_aprovados"] == 151
+        assert abs(run["objective_value"] - 97039.52) < 0.01
 
         run_id = run["run_id"]
         assert_simulation_endpoints(client, run_id)
