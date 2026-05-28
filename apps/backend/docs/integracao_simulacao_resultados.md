@@ -1,38 +1,37 @@
-# Integracao dos Modulos de Simulacao e Resultados
+# Integração dos Módulos de Simulação e Resultados
 
-Este documento descreve como os modulos implementados `simulacao` e
+Este documento descreve como os módulos implementados `simulacao` e
 `resultados` se integram no backend FastAPI.
 
-O objetivo e deixar claro:
+O objetivo é deixar claro:
 
-- quais rotas cada modulo expoe;
-- quais tabelas cada modulo usa;
-- qual e o contrato entre dataset, cenario, run e resultado;
+- quais rotas cada módulo expõe;
+- quais tabelas cada módulo usa;
+- qual é o contrato entre dataset, cenário, run e resultado;
 - como um CSV percorre o backend;
-- como resultados individuais, metricas, historico, auditoria e exportacao se conectam;
-- quais testes validam a integracao atual.
+- como resultados individuais, métricas, histórico, auditoria e exportação se conectam;
+- quais testes validam a integração atual.
 
 ## Status atual
 
-Os modulos implementados e registrados na aplicacao sao:
+Os módulos implementados e registrados na aplicação são:
 
 - `app.modules.simulacao`
 - `app.modules.resultados`
+- `app.modules.otimizador`
 
-O modulo `otimizador` ainda esta como scaffold. Portanto, a integracao atual
-cobre:
+A integração atual cobre:
 
-- upload, validacao e preview de datasets;
-- criacao e consulta de cenarios;
-- leitura de metricas agregadas de simulacao quando elas ja existem;
-- consulta de resultados individuais quando eles ja existem;
-- comparacao, distribuicoes, historico, auditoria e exportacao dos resultados.
+- upload, validação e preview de datasets;
+- criação e consulta de cenários;
+- execução assíncrona da otimização (`POST /otimizacoes`) com o algoritmo exato
+  (Dantzig-Wolfe + Simplex), que gera o `run_id`, calcula os novos limites, salva
+  os resultados individuais e persiste as métricas agregadas;
+- leitura das métricas agregadas de simulação;
+- consulta de resultados individuais;
+- histórico, auditoria e exportação dos resultados.
 
-O pipeline automatico completo ainda depende da implementacao do otimizador para
-gerar `run_id`, calcular novos limites, salvar resultados individuais e persistir
-metricas agregadas.
-
-## Visao geral
+## Visão geral
 
 ```mermaid
 flowchart LR
@@ -60,7 +59,7 @@ flowchart LR
 
 `dataset_id` identifica o CSV importado.
 
-No modulo de simulacao ele e inteiro, gerado automaticamente pela tabela
+No módulo de simulação ele é inteiro, gerado automaticamente pela tabela
 `datasets`.
 
 Uso principal:
@@ -71,19 +70,19 @@ Uso principal:
 
 ### `scenario_id`
 
-`scenario_id` identifica os parametros de simulacao ligados a um dataset.
+`scenario_id` identifica os parâmetros de simulação ligados a um dataset.
 
-Ele e inteiro e vem da tabela `scenarios`.
+Ele é inteiro e vem da tabela `scenarios`.
 
 Uso principal:
 
 - `GET /simulacoes/cenarios/{scenario_id}`
-- associacao das metricas em `simulation_metrics`, `distribution_metrics` e
+- associação das métricas em `simulation_metrics`, `distribution_metrics` e
   `cluster_metrics`
 
 ### `run_id`
 
-`run_id` identifica uma execucao de otimizacao/simulacao.
+`run_id` identifica uma execução de otimização/simulação.
 
 O contrato atual entre `simulacao` e `resultados` usa `run_id` como `string`.
 Isso permite usar identificadores como UUIDs ou IDs externos, por exemplo:
@@ -104,21 +103,21 @@ O mesmo `run_id` deve ser usado em:
 - `audit_logs.run_id`
 - `materialized_metrics.run_id`
 
-Essa e a chave logica que conecta os dois modulos.
+Essa é a chave lógica que conecta os dois módulos.
 
-## Modulo de Simulacao
+## Módulo de Simulação
 
 ### Responsabilidades
 
-O modulo `simulacao` e responsavel por:
+O módulo `simulacao` é responsável por:
 
 - receber o CSV;
-- validar colunas obrigatorias e regras basicas;
+- validar colunas obrigatórias e regras básicas;
 - salvar linhas normalizadas;
 - listar preview;
 - expor erros e warnings;
-- criar cenarios de parametros;
-- expor metricas agregadas de um `run_id`.
+- criar cenários de parâmetros;
+- expor métricas agregadas de um `run_id`.
 
 ### Arquivos principais
 
@@ -135,20 +134,20 @@ app/modules/simulacao/
 
 ### Rotas
 
-| Metodo | Rota | Descricao |
+| Método | Rota | Descrição |
 | --- | --- | --- |
 | `POST` | `/simulacoes/datasets/upload` | Importa CSV, valida e cria dataset |
 | `GET` | `/simulacoes/datasets/{dataset_id}/preview` | Retorna amostra das linhas importadas |
 | `GET` | `/simulacoes/datasets/{dataset_id}/validation` | Retorna erros, warnings e status |
-| `POST` | `/simulacoes/cenarios` | Cria cenario com parametros |
-| `GET` | `/simulacoes/cenarios/{scenario_id}` | Consulta cenario salvo |
+| `POST` | `/simulacoes/cenarios` | Cria cenário com parâmetros |
+| `GET` | `/simulacoes/cenarios/{scenario_id}` | Consulta cenário salvo |
 | `GET` | `/simulacoes/{run_id}/summary` | Cards principais do run |
 | `GET` | `/simulacoes/{run_id}/comparison` | Compara baseline e resultado otimizado |
-| `GET` | `/simulacoes/{run_id}/distributions?by=renda` | Distribuicoes agregadas |
+| `GET` | `/simulacoes/{run_id}/distributions?by=renda` | Distribuições agregadas |
 | `GET` | `/simulacoes/{run_id}/risk-return-curve` | Curva risco vs retorno |
 | `GET` | `/simulacoes/{run_id}/cluster-impact` | Impacto por decil/cluster |
 
-### Colunas obrigatorias do CSV
+### Colunas obrigatórias do CSV
 
 O parser exige as seguintes colunas:
 
@@ -172,49 +171,48 @@ over30mob3
 token
 ```
 
-### Regras de validacao do CSV
+### Regras de validação do CSV
 
-O CSV e considerado `VALID` quando nao existem erros.
+O CSV é considerado `VALID` quando não existem erros.
 
 Principais erros bloqueantes:
 
-- coluna obrigatoria ausente;
-- `pd_produto` nao numerico;
+- coluna obrigatória ausente;
+- `pd_produto` não numérico;
 - `pd_produto` fora do intervalo `0..1`;
 - valores negativos em `limite_ofertado`, `capacidade_pagamento` ou
   `renda_estimada`;
-- flags binarias diferentes de `0` ou `1`;
+- flags binárias diferentes de `0` ou `1`;
 - `token` vazio;
 - `token` duplicado dentro da mesma safra.
 
-CSV sem linhas gera warning, nao erro.
+CSV sem linhas gera warning, não erro.
 
-### Tabelas de simulacao
+### Tabelas de simulação
 
-| Tabela | Funcao |
+| Tabela | Função |
 | --- | --- |
 | `datasets` | Metadados do CSV importado |
 | `dataset_rows` | Linhas normalizadas do CSV |
 | `dataset_validation_issues` | Erros e warnings por linha/campo |
-| `scenarios` | Parametros de simulacao por dataset |
-| `simulation_metrics` | Metricas agregadas por `run_id` |
-| `distribution_metrics` | Buckets agregados por dimensao e `run_id` |
+| `scenarios` | Parâmetros de simulação por dataset |
+| `simulation_metrics` | Métricas agregadas por `run_id` |
+| `distribution_metrics` | Buckets agregados por dimensão e `run_id` |
 | `cluster_metrics` | Impacto por decil/cluster e `run_id` |
 
-## Modulo de Resultados
+## Módulo de Resultados
 
 ### Responsabilidades
 
-O modulo `resultados` e responsavel por:
+O módulo `resultados` é responsável por:
 
 - consultar resultados individuais por `run_id`;
-- aplicar filtros e paginacao;
+- aplicar filtros e paginação;
 - exibir detalhe de cliente;
 - criar auditoria de acessos;
-- calcular comparacoes e distribuicoes a partir dos resultados individuais;
-- listar historico;
+- listar histórico;
 - exportar resultados em CSV ou Excel;
-- materializar metricas simples de runs concluidos.
+- materializar métricas simples de runs concluídos.
 
 ### Arquivos principais
 
@@ -233,31 +231,31 @@ app/modules/resultados/
 
 ### Rotas
 
-| Metodo | Rota | Descricao |
+| Método | Rota | Descrição |
 | --- | --- | --- |
 | `GET` | `/resultados/historico` | Lista runs conhecidos |
-| `GET` | `/resultados/historico/{run_id}` | Detalhe historico do run |
+| `GET` | `/resultados/historico/{run_id}` | Detalhe histórico do run |
 | `GET` | `/resultados/auditoria` | Lista logs de auditoria |
 | `GET` | `/resultados/exports/{export_id}` | Consulta export por ID |
 | `GET` | `/resultados/{run_id}/clientes` | Lista resultados individuais paginados |
 | `GET` | `/resultados/{run_id}/clientes/{token}` | Detalhe de cliente e auditoria de acesso |
-| `POST` | `/resultados/{run_id}/exports` | Solicita exportacao CSV ou Excel |
-| `GET` | `/resultados/{run_id}/exports/{export_id}` | Consulta exportacao do run |
+| `POST` | `/resultados/{run_id}/exports` | Solicita exportação CSV ou Excel |
+| `GET` | `/resultados/{run_id}/exports/{export_id}` | Consulta exportação do run |
 
 ### Tabelas de resultados
 
-| Tabela | Funcao |
+| Tabela | Função |
 | --- | --- |
 | `optimization_client_results` | Resultado individual por cliente e `run_id` |
-| `exports` | Controle de exportacoes solicitadas |
-| `audit_logs` | Eventos auditaveis |
-| `materialized_metrics` | Metricas materializadas por `run_id` |
+| `exports` | Controle de exportações solicitadas |
+| `audit_logs` | Eventos auditáveis |
+| `materialized_metrics` | Métricas materializadas por `run_id` |
 
-## Fluxo de integracao atual
+## Fluxo de integração atual
 
 ### 1. Upload do CSV
 
-Requisicao:
+Requisição:
 
 ```http
 POST /simulacoes/datasets/upload
@@ -270,7 +268,7 @@ Campo esperado:
 file=<arquivo csv>
 ```
 
-Resposta esperada para CSV valido:
+Resposta esperada para CSV válido:
 
 ```json
 {
@@ -284,15 +282,15 @@ Resposta esperada para CSV valido:
 }
 ```
 
-Persistencia:
+Persistência:
 
 - cria registro em `datasets`;
 - cria registros em `dataset_rows`;
 - cria registros em `dataset_validation_issues` se existirem erros/warnings.
 
-### 2. Validacao e preview
+### 2. Validação e preview
 
-Validacao:
+Validação:
 
 ```http
 GET /simulacoes/datasets/{dataset_id}/validation
@@ -304,12 +302,12 @@ Preview:
 GET /simulacoes/datasets/{dataset_id}/preview?limit=20&offset=0
 ```
 
-Mesmo datasets invalidos podem ser visualizados no preview. Campos invalidos ou
+Mesmo datasets inválidos podem ser visualizados no preview. Campos inválidos ou
 vazios podem aparecer como `null`.
 
-### 3. Criacao do cenario
+### 3. Criação do cenário
 
-Requisicao:
+Requisição:
 
 ```http
 POST /simulacoes/cenarios
@@ -352,31 +350,29 @@ Resposta:
 
 Regra importante:
 
-- cenario so pode ser criado para dataset `VALID`;
+- cenário só pode ser criado para dataset `VALID`;
 - dataset `INVALID` retorna `422`.
 
-### 4. Geracao do run
+### 4. Geração do run
 
-O `run_id` representa a execucao que conecta simulacao e resultados.
+O `run_id` representa a execução que conecta simulação e resultados.
 
-Como o modulo `otimizador` ainda nao foi implementado, hoje o `run_id` precisa
-ser criado pelo processo que salva os resultados/metricas.
+Quando o frontend chama `POST /otimizacoes` com um `scenario_id`, o backend cria
+o `run_id` e enfileira a otimização. O worker então executa o pipeline:
 
-Contrato esperado para esse processo:
+1. lê `scenario_id`;
+2. recupera `dataset_id` e parâmetros;
+3. gera um `run_id` string;
+4. calcula os novos limites com o otimizador exato (Dantzig-Wolfe + Simplex);
+5. salva resultados individuais em `optimization_client_results`;
+6. salva métricas agregadas em `simulation_metrics`;
+7. salva distribuições em `distribution_metrics`;
+8. salva impacto por cluster em `cluster_metrics`;
+9. registra eventos em `audit_logs`.
 
-1. ler `scenario_id`;
-2. recuperar `dataset_id` e parametros;
-3. gerar um `run_id` string;
-4. calcular novos limites;
-5. salvar resultados individuais em `optimization_client_results`;
-6. salvar metricas agregadas em `simulation_metrics`;
-7. salvar distribuicoes em `distribution_metrics`;
-8. salvar impacto por cluster em `cluster_metrics`;
-9. opcionalmente criar eventos em `audit_logs`.
+### 5. Consulta das métricas de simulação
 
-### 5. Consulta das metricas de simulacao
-
-Depois que as metricas existem, o modulo de simulacao expõe:
+Depois que as métricas existem, o módulo de simulação expõe:
 
 ```http
 GET /simulacoes/{run_id}/summary
@@ -389,11 +385,11 @@ GET /simulacoes/{run_id}/risk-return-curve
 GET /simulacoes/{run_id}/cluster-impact
 ```
 
-Se nao houver metricas para o `run_id`, o backend retorna `404`.
+Se não houver métricas para o `run_id`, o backend retorna `404`.
 
 ### 6. Consulta de resultados individuais
 
-Depois que `optimization_client_results` existe para o mesmo `run_id`, o modulo
+Depois que `optimization_client_results` existe para o mesmo `run_id`, o módulo
 de resultados expõe:
 
 ```http
@@ -424,10 +420,10 @@ GET /resultados/{run_id}/clientes/{token}
 
 Essa rota cria um evento `CLIENT_DETAIL_VIEWED` em `audit_logs`.
 
-### 7. Comparacao e distribuicoes de resultados
+### 7. Comparação e distribuições de resultados
 
-Comparacao e distribuicoes sao servidas pelo modulo de simulacao, a partir das
-metricas agregadas gravadas apos a otimizacao:
+Comparação e distribuições são servidas pelo módulo de simulação, a partir das
+métricas agregadas gravadas após a otimização:
 
 ```http
 GET /simulacoes/{run_id}/comparison
@@ -438,11 +434,11 @@ GET /simulacoes/{run_id}/distributions?by=decisao
 ```
 
 Os endpoints duplicados `/resultados/{run_id}/comparison` e `/distributions`
-foram removidos; o frontend consome as versoes em `/simulacoes`.
+foram removidos; o frontend consome as versões em `/simulacoes`.
 
-### 8. Exportacao
+### 8. Exportação
 
-Criar exportacao:
+Criar exportação:
 
 ```http
 POST /resultados/{run_id}/exports
@@ -470,7 +466,7 @@ storage/exports/{run_id}-{export_id}.csv
 storage/exports/{run_id}-{export_id}.xlsx
 ```
 
-Consultar exportacao:
+Consultar exportação:
 
 ```http
 GET /resultados/{run_id}/exports/{export_id}
@@ -483,11 +479,11 @@ Eventos de auditoria relacionados:
 - `EXPORT_COMPLETED`
 - `EXPORT_FAILED`
 
-## Persistencia esperada para integrar os dois modulos
+## Persistência esperada para integrar os dois módulos
 
 ### Resultado individual
 
-Cada linha em `optimization_client_results` deve conter no minimo:
+Cada linha em `optimization_client_results` deve conter no mínimo:
 
 ```json
 {
@@ -512,7 +508,7 @@ Cada linha em `optimization_client_results` deve conter no minimo:
 }
 ```
 
-### Metricas agregadas
+### Métricas agregadas
 
 Cada run deve ter um registro em `simulation_metrics`:
 
@@ -538,9 +534,9 @@ Cada run deve ter um registro em `simulation_metrics`:
 }
 ```
 
-### Distribuicoes
+### Distribuições
 
-`distribution_metrics` guarda o JSON de buckets por dimensao:
+`distribution_metrics` guarda o JSON de buckets por dimensão:
 
 ```json
 {
@@ -558,7 +554,7 @@ Cada run deve ter um registro em `simulation_metrics`:
 }
 ```
 
-Para curva risco-retorno, a dimensao usada e:
+Para curva risco-retorno, a dimensão usada é:
 
 ```text
 risk_return
@@ -596,14 +592,14 @@ Formato:
 
 ## Workers e eventos
 
-Existem workers registrados para resultados e exportacao:
+Existem workers registrados para resultados e exportação:
 
 ```text
 workers.results.materialize_simulation_completed
 workers.export.process_export_requested
 ```
 
-### Materializacao de resultados
+### Materialização de resultados
 
 Worker:
 
@@ -617,16 +613,16 @@ Consumer:
 app.modules.resultados.consumers.handle_simulation_completed
 ```
 
-Servico chamado:
+Serviço chamado:
 
 ```text
 results_service.materialize_simulation_completed
 ```
 
-Esse fluxo le `optimization_client_results` do `run_id`, calcula um resumo
+Esse fluxo lê `optimization_client_results` do `run_id`, calcula um resumo
 simples e substitui registros em `materialized_metrics`.
 
-### Exportacao
+### Exportação
 
 Worker:
 
@@ -640,7 +636,7 @@ Consumer:
 app.modules.resultados.consumers.handle_export_requested
 ```
 
-Servico chamado:
+Serviço chamado:
 
 ```text
 results_service.process_export_requested
@@ -648,7 +644,7 @@ results_service.process_export_requested
 
 Esse fluxo gera CSV ou Excel a partir de `optimization_client_results`.
 
-## Validacao com `csv_teste.csv`
+## Validação com `csv_teste.csv`
 
 O arquivo abaixo foi validado contra o backend:
 
@@ -656,7 +652,7 @@ O arquivo abaixo foi validado contra o backend:
 algoritmo_simplex/analise_modelo/csv_teste.csv
 ```
 
-Resultado da validacao:
+Resultado da validação:
 
 ```text
 upload_status = 201
@@ -671,13 +667,13 @@ scenario_status = 201
 Isso confirma que o CSV de teste funciona para:
 
 - upload;
-- validacao;
+- validação;
 - preview;
-- criacao de cenario.
+- criação de cenário.
 
-## Scripts de verificacao
+## Scripts de verificação
 
-Rodar a compilacao:
+Rodar a compilação:
 
 ```bash
 UV_CACHE_DIR=/tmp/uv-cache PYTHONPYCACHEPREFIX=/tmp/pycache-backend \
@@ -698,22 +694,22 @@ UV_CACHE_DIR=/tmp/uv-cache PYTHONPYCACHEPREFIX=/tmp/pycache-backend \
 uv run python tests/results_flow.py
 ```
 
-Fluxo de simulacao:
+Fluxo de simulação:
 
 ```bash
 UV_CACHE_DIR=/tmp/uv-cache PYTHONPYCACHEPREFIX=/tmp/pycache-backend \
 uv run python tests/simulacao_flow.py
 ```
 
-## Pontos de atencao
+## Pontos de atenção
 
 ### Banco existente
 
-`init_db()` usa `Base.metadata.create_all()`. Esse metodo cria tabelas novas,
-mas nao altera colunas existentes.
+`init_db()` usa `Base.metadata.create_all()`. Esse método cria tabelas novas,
+mas não altera colunas existentes.
 
-Se um banco ja tiver sido criado antes da mudanca de `run_id` para texto, sera
-necessario migrar ou recriar as colunas:
+Se um banco já tiver sido criado antes da mudança de `run_id` para texto, será
+necessário migrar ou recriar as colunas:
 
 ```text
 simulation_metrics.run_id
@@ -721,34 +717,25 @@ distribution_metrics.run_id
 cluster_metrics.run_id
 ```
 
-### Otimizador ainda nao implementado
-
-O backend ja consegue consumir e expor os dados dos dois modulos implementados,
-mas a geracao automatica dos resultados ainda depende do modulo `otimizador`.
-
-Enquanto o otimizador nao existir, os dados de `optimization_client_results` e
-as metricas de `simulation_metrics`, `distribution_metrics` e `cluster_metrics`
-precisam ser inseridos por um processo externo, seed, script de teste ou futura
-implementacao do solver.
-
 ## Resumo operacional
 
-Fluxo minimo que ja funciona:
+Fluxo completo que já funciona:
 
 ```text
 1. POST /simulacoes/datasets/upload
 2. GET /simulacoes/datasets/{dataset_id}/validation
 3. GET /simulacoes/datasets/{dataset_id}/preview
 4. POST /simulacoes/cenarios
-5. Inserir metricas e resultados para um run_id string
-6. GET /simulacoes/{run_id}/summary
-7. GET /resultados/{run_id}/clientes
-8. POST /resultados/{run_id}/exports
+5. POST /otimizacoes (gera o run_id e executa o otimizador exato)
+6. GET /otimizacoes/{run_id}/status (polling até COMPLETED)
+7. GET /simulacoes/{run_id}/summary
+8. GET /resultados/{run_id}/clientes
+9. POST /resultados/{run_id}/exports
 ```
 
 Contrato mais importante:
 
 ```text
-O mesmo run_id string deve ser usado em todas as tabelas de metricas, resultados,
+O mesmo run_id string deve ser usado em todas as tabelas de métricas, resultados,
 exports e auditoria.
 ```
