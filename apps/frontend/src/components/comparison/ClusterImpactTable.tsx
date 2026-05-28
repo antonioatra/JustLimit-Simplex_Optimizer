@@ -1,18 +1,31 @@
 import { useEffect, useState } from 'react'
-import { api } from '../../services/api'
+import { api, ApiError } from '../../services/api'
+import { getCurrentRunId } from '../../services/session'
+import type { DecilImpact } from '../../services/types'
+import { brl, pctFromFraction, int } from '../../services/format'
 
 export function ClusterImpactTable() {
-  const [data, setData] = useState<any[]>([])
+  const [clusters, setClusters] = useState<DecilImpact[]>([])
   const [loading, setLoading] = useState(true)
+  const [aguardando, setAguardando] = useState(false)
 
   useEffect(() => {
     const fetchData = async () => {
+      const runId = getCurrentRunId()
+      if (!runId) {
+        setLoading(false)
+        setAguardando(true)
+        return
+      }
       try {
-        const runId = localStorage.getItem('current_run_id') || 'default_run_id'
-        const res = await api.getDistributions(runId)
-        setData(res || [])
+        const res = await api.getClusterImpact(runId)
+        setClusters(res.clusters)
       } catch (err) {
-        console.error(err)
+        if (err instanceof ApiError && err.status === 404) {
+          setAguardando(true)
+        } else {
+          console.error(err)
+        }
       } finally {
         setLoading(false)
       }
@@ -34,35 +47,38 @@ export function ClusterImpactTable() {
           <thead>
             <tr className="text-gray-400 font-medium border-b border-gray-100">
               <th className="pb-4 font-medium uppercase text-xs">Decil</th>
-              <th className="pb-4 font-medium uppercase text-xs text-left pl-8">Perfil de Risco</th>
+              <th className="pb-4 font-medium uppercase text-xs">Clientes</th>
               <th className="pb-4 font-medium uppercase text-xs">Limite Atual</th>
               <th className="pb-4 font-medium uppercase text-xs">Novo Limite</th>
-              <th className="pb-4 font-medium uppercase text-xs">Variação (R$)</th>
+              <th className="pb-4 font-medium uppercase text-xs">Variação (%)</th>
+              <th className="pb-4 font-medium uppercase text-xs">Inadimpl. Média</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-gray-500">Carregando dados...</td>
+                <td colSpan={6} className="py-8 text-center text-gray-500">Carregando dados...</td>
               </tr>
-            ) : data.length > 0 ? (
-              data.map((item, idx) => (
-                <tr key={idx} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
-                  <td className="py-4 font-bold text-gray-700">{item.decil || '-'}</td>
-                  <td className="py-4 text-left pl-8 flex items-center gap-2 text-gray-500">
-                    <div className={`w-2.5 h-2.5 rounded-full ${item.risco === 'Alto Risco' ? 'bg-[#ff4757]' : 'bg-[#00a8ff]'}`}></div>
-                    {item.risco || '-'}
+            ) : aguardando ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-gray-400 text-sm">Aguardando resultados</td>
+              </tr>
+            ) : clusters.length > 0 ? (
+              clusters.map((item) => (
+                <tr key={item.decil} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
+                  <td className="py-4 font-bold text-gray-700">{item.decil}</td>
+                  <td className="py-4 text-gray-500">{int(item.client_count)}</td>
+                  <td className="py-4 text-gray-500">{brl(item.limite_medio_atual)}</td>
+                  <td className="py-4 text-gray-500">{brl(item.limite_medio_novo)}</td>
+                  <td className={`py-4 font-medium ${item.variacao_percentual >= 0 ? 'text-[#00a8ff]' : 'text-[#ff4757]'}`}>
+                    {pctFromFraction(item.variacao_percentual)}
                   </td>
-                  <td className="py-4 text-gray-500">{item.limiteAtual || '-'}</td>
-                  <td className="py-4 text-gray-500">{item.novoLimite || '-'}</td>
-                  <td className={`py-4 font-medium ${item.risco === 'Alto Risco' ? 'text-[#ff4757]' : 'text-[#00a8ff]'}`}>
-                    {item.variacao || '-'}
-                  </td>
+                  <td className="py-4 text-gray-500">{pctFromFraction(item.inadimplencia_media)}</td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-gray-500">Nenhum dado encontrado para os clusters.</td>
+                <td colSpan={6} className="py-8 text-center text-gray-500">Nenhum dado encontrado para os clusters.</td>
               </tr>
             )}
           </tbody>

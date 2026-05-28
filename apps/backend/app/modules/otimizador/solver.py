@@ -14,9 +14,9 @@ nunca tem uma variável por cliente. Em vez disso, cada iteração gera uma úni
 todas as propostas geradas até então. Com 2-10 iterações típicas, o mestre
 tem apenas 2-10 variáveis (λ_p) e 3 restrições — trivial para o Simplex.
 
-Também contém o solver legado MVP (run_solver), que ainda é usado pelo fluxo
-REST API (service.py → consumers.py). O MVP é um algoritmo guloso simples que
-não usa DW — útil como referência e para testes de integração.
+Também contém o solver legado MVP (run_solver), uma heurística gulosa mantida como
+baseline de referência. O fluxo REST (POST /otimizacoes) NÃO usa mais o MVP: ele
+executa o otimizador exato em dw_pipeline.run_dw_solver (Dantzig-Wolfe + Simplex).
 
 Formação do PL mestre:
     max  c^T λ
@@ -164,12 +164,12 @@ def simplex_mestre(
 
 
 # =============================================================================
-# Solver legado MVP — fluxo REST API (service.py → consumers.py)
+# Solver legado MVP — baseline de referência (NÃO é mais o fluxo REST)
 # =============================================================================
 # Este solver é uma heurística gulosa: para cada cliente, atribui o maior limite
-# possível se o coeficiente objetivo for positivo. Não usa DW nem Simplex.
-# É usado pelo fluxo POST /otimizacoes → workers.optimization_worker.
-# Mantido para compatibilidade com o fluxo REST API existente até a migração completa.
+# possível se o coeficiente objetivo for positivo. Não usa DW nem Simplex, e ignora
+# a restrição de inadimplência financeira (R3). Mantido como baseline de comparação;
+# o fluxo POST /otimizacoes usa dw_pipeline.run_dw_solver (otimizador exato).
 # =============================================================================
 
 @dataclass
@@ -243,9 +243,9 @@ def run_solver(dataset_rows: List[Dict[str, Any]], parameters: Dict[str, Any]) -
     (receita esperada − perda esperada) for positivo, ou zero caso contrário.
     Não garante a otimalidade global da carteira, mas é simples e rápido.
 
-    Este solver é usado pelo fluxo REST API (POST /otimizacoes via service.py).
-    Para otimização com LP e restrições globais de inadimplência, use o pipeline
-    Dantzig-Wolfe em optimization_worker.py (fluxo direto via Parquet).
+    Baseline de referência (não é mais o fluxo REST). O fluxo POST /otimizacoes usa
+    o otimizador exato em dw_pipeline.run_dw_solver (Dantzig-Wolfe + Simplex), que
+    aplica as restrições globais de inadimplência (R3/R4).
 
     Parâmetros
     ----------

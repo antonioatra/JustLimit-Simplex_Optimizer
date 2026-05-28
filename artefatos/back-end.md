@@ -76,6 +76,7 @@ apps/
 │   │   │   │   ├── constraints.py
 │   │   │   │   ├── consumers.py
 │   │   │   │   ├── dantzig_wolfe.py
+│   │   │   │   ├── dw_pipeline.py
 │   │   │   │   ├── jobs.py
 │   │   │   │   ├── models.py
 │   │   │   │   ├── objective.py
@@ -268,8 +269,6 @@ No estado atual do código, o endpoint de saúde e as operações dos módulos `
 | `GET` | `/resultados/exports/{export_id}` | Implementado e testado | Consulta uma exportação diretamente pelo identificador. |
 | `GET` | `/resultados/{run_id}/clientes` | Implementado e testado | Lista resultados individuais com filtros e paginação. |
 | `GET` | `/resultados/{run_id}/clientes/{token}` | Implementado e testado | Consulta detalhe auditável de um cliente. |
-| `GET` | `/resultados/{run_id}/comparison` | Implementado e testado | Compara estratégia atual e estratégia otimizada. |
-| `GET` | `/resultados/{run_id}/distributions` | Implementado e testado | Agrega resultados por decil, perfil de risco, safra ou decisão. |
 | `POST` | `/resultados/{run_id}/exports` | Implementado e testado | Solicita exportação CSV ou Excel e registra auditoria. |
 | `GET` | `/resultados/{run_id}/exports/{export_id}` | Implementado e testado | Consulta status da exportação dentro de uma execução. |
 
@@ -315,8 +314,6 @@ O módulo `resultados` já implementa o contrato necessário para as telas de co
 | Listagem paginada | `GET /resultados/{run_id}/clientes`, com `page` e `page_size`. |
 | Filtros de clientes | `search`, `decil_risco`, `perfil_risco`, `variacao`, `safra`, score, PD e renda. |
 | Detalhe auditável | `GET /resultados/{run_id}/clientes/{token}` grava evento `CLIENT_DETAIL_VIEWED`. |
-| Comparação | `GET /resultados/{run_id}/comparison` calcula baseline, otimizado e delta. |
-| Distribuições | `GET /resultados/{run_id}/distributions` agrega por `decil_risco`, `perfil_risco`, `safra` ou `decisao`. |
 | Histórico | `GET /resultados/historico` e `GET /resultados/historico/{run_id}`. |
 | Exportação | `POST /resultados/{run_id}/exports` cria job e dispara Celery ou fallback inline. |
 | Auditoria | `GET /resultados/auditoria` retorna eventos persistidos em `audit_logs`. |
@@ -433,19 +430,20 @@ token
 
 ## 8. Otimizador implementado
 
-O otimizador está implementado em `apps/backend/app/modules/otimizador`. O módulo oferece dois caminhos de resolução complementares: um solver MVP determinístico para o fluxo REST API e um solver baseado em Decomposição de Dantzig-Wolfe com Simplex para execuções de grande volume, ambos implementados sem bibliotecas prontas de otimização (apenas numpy para operações vetorizadas e álgebra de matrizes).
+O otimizador está implementado em `apps/backend/app/modules/otimizador`. O fluxo REST da aplicação (`POST /otimizacoes`) resolve o problema com o algoritmo clássico exato: Decomposição de Dantzig-Wolfe com Simplex (`dw_pipeline.run_dw_solver`). O mesmo pipeline DW também atende o caminho de execução em lote (Parquet) para grande volume. O solver MVP determinístico (`run_solver`, heurística gulosa) foi mantido apenas como baseline de comparação e não é mais o caminho do usuário. Tudo é implementado sem bibliotecas prontas de otimização (apenas numpy para operações vetorizadas e álgebra de matrizes).
 
 Arquivos principais:
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `apps/backend/app/modules/otimizador/solver.py` | Implementa o algoritmo Simplex completo (`simplex_mestre`) com tableau, pivotação Gauss-Jordan e extração de preços duais, usado pelo PL mestre do DW; e o solver MVP determinístico (`run_solver`), heurística gulosa usada pelo fluxo REST API. |
+| `apps/backend/app/modules/otimizador/solver.py` | Implementa o algoritmo Simplex completo (`simplex_mestre`) com tableau, pivotação Gauss-Jordan e extração de preços duais, usado pelo PL mestre do DW; e o solver MVP determinístico (`run_solver`), heurística gulosa mantida como baseline de comparação (não é mais o fluxo REST). |
 | `apps/backend/app/modules/otimizador/dantzig_wolfe.py` | Executa a geração de colunas de Dantzig-Wolfe: em cada iteração resolve o subproblema de precificação de forma vetorizada (O(N) com numpy), gera uma proposta de carteira e entrega ao Simplex mestre até convergência (tipicamente 2–10 iterações). |
+| `apps/backend/app/modules/otimizador/dw_pipeline.py` | Liga o otimizador exato ao fluxo REST. `run_dw_solver` monta o LP a partir das linhas do dataset (respeitando LGD, taxa de uso e teto do cenário), executa o DW + Simplex com o laço de controle de inadimplência física (compartilhado com o caminho batch) e devolve os resultados por cliente. Quando não há histórico de inadimplência utilizável, a restrição financeira (R3) fica não-vinculante para não zerar a carteira. |
 | `apps/backend/app/modules/otimizador/objective.py` | Calcula os coeficientes `c_i = P_contrato_i × (T × u × r_ic − PD_i × LGD)` de forma vetorizada (`calcular_c`) para o pipeline DW e de forma escalar (`objective_coefficient`) para o solver MVP. |
 | `apps/backend/app/modules/otimizador/constraints.py` | Define todas as restrições do LP: máscara de elegibilidade, tetos individuais com multiplicador de risco por faixa de PD, baselines históricos de inadimplência física e financeira, pós-processamento discreto (múltiplo de R$ 50, piso de R$ 200) e cálculo de inadimplência física pós-processamento. |
 | `apps/backend/app/modules/otimizador/clustering.py` | Atribui IDs de cluster a cada cliente elegível combinando bins de score interno (10 bins), renda estimada (5 bins por quantis) e faixa etária, para o relatório agregado por segmento. Não interfere na otimização. |
 | `apps/backend/app/modules/otimizador/router.py` | Cinco rotas HTTP: `POST /otimizacoes` (cria e enfileira), `GET /otimizacoes/{run_id}` (metadados), `GET /otimizacoes/{run_id}/status` (progresso), `POST /otimizacoes/{run_id}/cancel` e `POST /otimizacoes/{run_id}/retry`. |
-| `apps/backend/app/modules/otimizador/service.py` | Orquestra o fluxo: valida o cenário, cria o `OptimizationRun`, publica a task Celery via `jobs.py`, executa o solver no consumer e aciona a materialização de resultados ao concluir. |
+| `apps/backend/app/modules/otimizador/service.py` | Orquestra o fluxo: valida o cenário, cria o `OptimizationRun`, publica a task Celery via `jobs.py`, executa o otimizador exato (`run_dw_solver`) no consumer e aciona a materialização de resultados ao concluir. |
 | `apps/backend/app/modules/otimizador/consumers.py` | Adapta o payload assíncrono recebido do worker Celery para chamadas da camada de serviço, abrindo e fechando a sessão de banco. |
 | `apps/backend/app/modules/otimizador/jobs.py` | Publica a task `process_simulation_requested` na fila Celery `optimization`. |
 | `apps/backend/app/modules/otimizador/models.py` | Modelos SQLAlchemy: `OptimizationRun`, `OptimizationError`, `OptimizationLog`, `EventMessage` e `DeadLetterEvent`. |
@@ -560,7 +558,9 @@ O LP original tem uma variável `L_i` por cliente. Para 1 milhão de clientes, u
 | `calcular_bases(flag_contrato, over30, limite)` | `constraints.py` | Calcula baselines históricos de inadimplência física e financeira. |
 | `pos_processar_limites(l_continuo)` | `constraints.py` | Discretiza limites contínuos para múltiplos de R$ 50 com piso de R$ 200. |
 | `calcular_inadimplencia_fisica(pd, l_final, rho)` | `constraints.py` | Verifica a taxa de inadimplência física esperada pós-processamento. |
-| `run_solver(dataset_rows, parameters)` | `solver.py` | Solver MVP guloso usado pelo fluxo REST API. |
+| `run_dw_solver(dataset_rows, parameters)` | `dw_pipeline.py` | Otimizador exato (DW + Simplex) usado pelo fluxo REST API; devolve os resultados por cliente. |
+| `executar_dw_com_controle_fisico(...)` | `dw_pipeline.py` | Laço externo que re-resolve o DW apertando a restrição financeira até a inadimplência física ficar dentro do histórico. |
+| `run_solver(dataset_rows, parameters)` | `solver.py` | Solver MVP guloso, mantido como baseline de comparação (não é mais o fluxo REST). |
 
 **Sobre os diagramas:** As Figuras 12 e 13 são diagramas de fluxo de otimização. Eles representam as etapas internas do motor matemático, desde a preparação dos dados até a montagem do modelo linear, execução do algoritmo, validação e pós-processamento. Como referência para o tipo de representação, a ASQ descreve fluxogramas como diagramas de etapas sequenciais de um processo; para o método usado no otimizador, a Britannica define o Simplex como uma técnica de programação linear para resolver problemas com função objetivo e restrições lineares.
 
@@ -590,12 +590,12 @@ Estado atual:
 | Módulo `resultados` | Implementado | Consulta resultados, compara estratégias, gera distribuições, exporta arquivos e registra auditoria. |
 | Módulo `simulacao` | Implementado | Upload, validação de dataset, preview, cenários e métricas de simulação. |
 | Módulo `otimizador` | Implementado | Router com 5 rotas, service, repository, models, schemas, consumers, solver (Simplex + MVP), Dantzig-Wolfe, constraints, objective, clustering e jobs. |
-| Worker de otimização | Implementado | A task `workers.optimization.process_simulation_requested` roteia para dois caminhos: DW via Parquet (grande volume) ou solver MVP via banco (fluxo REST). |
+| Worker de otimização | Implementado | A task `workers.optimization.process_simulation_requested` roteia para dois caminhos, ambos executando o otimizador exato (DW + Simplex): DW via Parquet (grande volume) e DW via banco (`run_dw_solver`, fluxo REST). |
 | Worker de resultados | Implementado | Materializa métricas com base nos resultados persistidos. |
 | Worker de exportação | Implementado | Gera CSV ou Excel a partir dos resultados persistidos. |
 | Otimizador Simplex standalone | Implementado | O motor em `apps/algoritmo_simplex` executa manualmente por script e possui suíte própria de 47 testes unitários. |
 
-O fluxo de integração entre API e otimizador está implementado de ponta a ponta. Quando o front-end chama `POST /otimizacoes`, o service cria o `OptimizationRun`, enfileira a task `process_simulation_requested` via Celery, e o worker carrega os dados do banco, executa o solver MVP, persiste os resultados em `optimization_client_results` e aciona a materialização de métricas. Para execuções diretas de grande volume, o worker aceita também um payload com `file_path` e executa a Decomposição de Dantzig-Wolfe sobre o arquivo Parquet, retornando métricas de carteira sem gravar resultados individuais no banco.
+O fluxo de integração entre API e otimizador está implementado de ponta a ponta. Quando o front-end chama `POST /otimizacoes`, o service cria o `OptimizationRun`, enfileira a task `process_simulation_requested` via Celery, e o worker carrega os dados do banco, executa o otimizador exato (Dantzig-Wolfe + Simplex via `run_dw_solver`), persiste os resultados em `optimization_client_results` e aciona a materialização de métricas. Para execuções diretas de grande volume, o worker aceita também um payload com `file_path` e executa a Decomposição de Dantzig-Wolfe sobre o arquivo Parquet, retornando métricas de carteira sem gravar resultados individuais no banco.
 
 ## 10. Testes realizados
 
@@ -669,7 +669,7 @@ A documentação interativa fica disponível em:
 http://localhost:8000/docs
 ```
 
-O OpenAPI foi validado com 26 operações HTTP documentadas com `summary` e `description`.
+O OpenAPI foi validado com 25 operações HTTP documentadas com `summary` e `description`.
 
 ### 10.3 Teste de integração com CSV real
 
@@ -688,7 +688,7 @@ O fluxo cobre:
 - execução da task `workers.optimization.process_simulation_requested`;
 - consulta de status e metadados da otimização;
 - telas de simulação: resumo, comparação, distribuições, curva risco-retorno e impacto por cluster;
-- telas de resultados: clientes paginados, detalhe de cliente, comparação, distribuições, histórico e auditoria;
+- telas de resultados: clientes paginados, detalhe de cliente, histórico e auditoria;
 - exportação CSV e consulta da exportação por run e por ID;
 - regras de guarda para `cancel` e `retry` em run já concluído.
 
@@ -700,13 +700,13 @@ Resultado obtido com `base_ref_M1_v2_amostra.csv`:
 | Status do dataset | `VALID` |
 | Erros de validação | `0` |
 | Avisos de validação | `0` |
-| Solver | `deterministic_mvp_solver` |
+| Solver | `dantzig_wolfe_simplex` |
 | Clientes processados | `1000` |
-| Público elegível | `152` |
-| Limite otimizado total | `871600.0` |
-| Receita projetada | `251674.64` |
-| Perda esperada | `150316.36` |
-| Rentabilidade esperada / objetivo | `101358.27` |
+| Público elegível | `151` |
+| Limite otimizado total | `846600.0` |
+| Receita projetada | `244455.75` |
+| Perda esperada | `147416.36` |
+| Rentabilidade esperada / objetivo | `97039.39` |
 | Exportação CSV | `COMPLETED` |
 
 Saída esperada do script:
@@ -717,11 +717,11 @@ base_ref_m1_v2 integration ok: dataset, scenario, optimization, simulation views
 
 ### 10.4 Relatório consolidado de testes
 
-Última execução registrada: 26/05/2026.
+Última execução registrada: 27/05/2026.
 
 | Validação | Comando | Resultado |
 |---|---|---|
-| Suíte principal do back-end | `uv run --with pytest python -m pytest tests` | `205 passed`, com 2 warnings de depreciação do `FastAPI on_event`. |
+| Suíte principal do back-end | `uv run --with pytest python -m pytest tests` | `229 passed`, com warnings de depreciação do `FastAPI on_event` e `datetime.utcnow`. |
 | Integração com CSV real | `uv run python tests/integration/base_ref_m1_v2_flow.py` | Passou. Dataset válido, otimização concluída, views e exportação funcionando. |
 | Wrapper pytest da integração | `uv run --with pytest python -m pytest tests/integration/test_base_ref_m1_v2_flow.py -q` | `1 passed`. |
 | Compilação Python | `uv run python -m compileall app tests` | Passou sem erro de sintaxe. |
@@ -729,7 +729,7 @@ base_ref_m1_v2 integration ok: dataset, scenario, optimization, simulation views
 | Fluxo de simulação | `uv run python tests/simulacao_flow.py` | Passou: upload, validação, cenário e endpoints de simulação. |
 | Fluxo de resultados | `uv run python tests/results_flow.py` | Passou: endpoints, auditoria e exportação CSV. |
 | Docker Compose | `docker compose up -d --build` | Passou: API, PostgreSQL, Redis e worker Celery iniciados. |
-| Swagger/OpenAPI | `curl http://localhost:8000/docs` e `curl http://localhost:8000/openapi.json` | Passou: documentação acessível e 26 operações documentadas. |
+| Swagger/OpenAPI | `curl http://localhost:8000/docs` e `curl http://localhost:8000/openapi.json` | Passou: documentação acessível e 25 operações documentadas. |
 
 ### 10.5 Cobertura por módulo
 

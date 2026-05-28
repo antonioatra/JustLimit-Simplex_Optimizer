@@ -25,24 +25,76 @@ from app.modules.simulacao.schemas import (
     BaselineMetrics,
     OptimizedMetrics,
 )
+import io
+from typing import BinaryIO, Union
+
 from app.modules.simulacao.validators import assert_dataset_valid
-from app.shared.csv_parser import parse_csv_bytes
+from app.shared.csv_parser import (
+    DEFAULT_MAX_STORED_ISSUES,
+    ParseResult,
+    iter_validated_rows,
+)
 from app.shared.money import round_money
 
 
-def upload_dataset(db: Session, content: bytes, filename: str) -> DatasetUploadResponse:
-    rows, errors, warnings = parse_csv_bytes(content)
+ROW_INSERT_BATCH_SIZE = 10_000
 
-    dataset = repo.save_dataset(
+
+def upload_dataset(
+    db: Session,
+    source: Union[bytes, bytearray, BinaryIO],
+    filename: str,
+) -> DatasetUploadResponse:
+    """Import a CSV into a new dataset, streaming rows in batches so files of
+    arbitrary size never need to be fully materialized in memory.
+
+    ``source`` may be raw bytes (kept for in-memory callers/tests) or a binary
+    stream. Some test/runtime file objects expose ``read`` but not the full
+    ``IOBase`` API expected by ``TextIOWrapper``; those are normalized to BytesIO.
+    """
+    if isinstance(source, (bytes, bytearray)):
+        binary: BinaryIO = io.BytesIO(source)
+    elif hasattr(source, "readable"):
+        binary = source
+    else:
+        binary = io.BytesIO(source.read())
+    text = io.TextIOWrapper(binary, encoding="utf-8-sig", newline="")
+
+    dataset = repo.save_dataset(db, filename=filename, row_count=0, error_count=0, warning_count=0)
+    result = ParseResult(max_stored_issues=DEFAULT_MAX_STORED_ISSUES)
+
+    batch: List[Dict[str, Any]] = []
+    next_row_number = 1
+    try:
+        for normalized in iter_validated_rows(text, result):
+            batch.append(normalized)
+            if len(batch) >= ROW_INSERT_BATCH_SIZE:
+                repo.save_dataset_rows(db, dataset.id, batch, start_row_number=next_row_number)
+                next_row_number += len(batch)
+                batch = []
+        if batch:
+            repo.save_dataset_rows(db, dataset.id, batch, start_row_number=next_row_number)
+    except UnicodeDecodeError:
+        db.rollback()
+        dataset = repo.save_dataset(db, filename=filename, row_count=0, error_count=1, warning_count=0)
+        repo.save_validation_issues(
+            db,
+            dataset.id,
+            [{"row": 0, "field": "file", "message": "Arquivo não é um CSV de texto UTF-8 válido."}],
+            [],
+        )
+        db.commit()
+        db.refresh(dataset)
+        return DatasetUploadResponse.model_validate(dataset)
+
+    repo.finalize_dataset(
         db,
-        filename=filename,
-        row_count=len(rows),
-        error_count=len(errors),
-        warning_count=len(warnings),
+        dataset,
+        row_count=result.row_count,
+        error_count=result.error_count,
+        warning_count=result.warning_count,
     )
-    if rows:
-        repo.save_dataset_rows(db, dataset.id, rows)
-    repo.save_validation_issues(db, dataset.id, errors, warnings)
+    repo.save_validation_issues(db, dataset.id, result.errors, result.warnings)
 
     db.commit()
     db.refresh(dataset)
@@ -106,6 +158,7 @@ def create_scenario(db: Session, params: SimulationParametersInput) -> ScenarioR
         multiplo_limite=params.multiplo_limite,
         limite_minimo=params.limite_minimo,
         limite_maximo=params.limite_maximo,
+        volume_max=params.volume_max,
         piso_operacionalizacao=params.piso_operacionalizacao,
         tolerancia_risco_fisico=params.tolerancia_risco_fisico,
         tolerancia_risco_financeiro=params.tolerancia_risco_financeiro,
@@ -137,9 +190,9 @@ def get_run_summary(db: Session, run_id: str) -> SimulationSummaryResponse:
                     delta=round_money(m.receita_projetada - m.baseline_receita)),
         SummaryCard(label="Perda esperada", value=round_money(m.perda_esperada), unit="R$"),
         SummaryCard(label="Rentabilidade", value=round_money(m.rentabilidade_esperada), unit="R$"),
-        SummaryCard(label="Inadimplência física", value=round(m.inadimplencia_fisica, 4), unit="%",
-                    delta=round(m.inadimplencia_fisica - m.baseline_inadimplencia_fisica, 4)),
-        SummaryCard(label="Inadimplência financeira", value=round(m.inadimplencia_financeira, 4), unit="%"),
+        SummaryCard(label="Inadimplência física", value=round(m.inadimplencia_fisica * 100, 2), unit="%",
+                    delta=round((m.inadimplencia_fisica - m.baseline_inadimplencia_fisica) * 100, 2)),
+        SummaryCard(label="Inadimplência financeira", value=round(m.inadimplencia_financeira * 100, 2), unit="%"),
     ]
 
     return SimulationSummaryResponse(run_id=run_id, scenario_id=m.scenario_id, cards=cards)

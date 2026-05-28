@@ -1,17 +1,17 @@
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Path as PathParam, Query, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.exceptions import conflict
 from app.core.security import get_current_user_id
 from app.modules.resultados.filters import build_client_filters
 from app.modules.resultados.schemas import (
     AuditLogResponse,
     ClientDetailResponse,
     ClientResultsPage,
-    ComparisonResponse,
-    DistributionResponse,
     ExportRequest,
     ExportResponse,
     HistoryItem,
@@ -176,45 +176,6 @@ def get_client(
     )
 
 
-@router.get(
-    "/{run_id}/comparison",
-    response_model=ComparisonResponse,
-    summary="Comparar resultados do run",
-    description="Calcula comparação entre limites atuais e limites otimizados a partir dos resultados individuais.",
-    response_description="Comparação baseline versus otimizado.",
-    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
-)
-def comparison(
-    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
-    db: Session = Depends(get_db),
-):
-    return results_service.comparison(db, run_id)
-
-
-@router.get(
-    "/{run_id}/distributions",
-    response_model=DistributionResponse,
-    summary="Listar distribuição dos resultados",
-    description="Agrupa resultados individuais por decil, perfil de risco, safra ou decisão.",
-    response_description="Distribuição agregada dos resultados individuais.",
-    responses={
-        400: {"description": "Dimensão inválida."},
-        **NOT_FOUND_RESPONSE,
-        **VALIDATION_ERROR_RESPONSE,
-    },
-)
-def distributions(
-    run_id: str = PathParam(..., description="UUID ou identificador lógico do run."),
-    dimension: str = Query(
-        "decil_risco",
-        pattern="^(decil_risco|perfil_risco|safra|decisao)$",
-        description="Dimensão de agrupamento dos resultados.",
-    ),
-    db: Session = Depends(get_db),
-):
-    return results_service.distributions(db, run_id, dimension)
-
-
 @router.post(
     "/{run_id}/exports",
     response_model=ExportResponse,
@@ -257,3 +218,32 @@ def get_export_for_run(
     db: Session = Depends(get_db),
 ):
     return serialize_export(results_service.get_export(db, export_id, run_id=run_id))
+
+
+_DOWNLOAD_MEDIA = {
+    "csv": "text/csv",
+    "excel": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+
+@router.get(
+    "/{run_id}/exports/{export_id}/download",
+    summary="Baixar arquivo de exportação",
+    description="Retorna o arquivo gerado quando a exportação está COMPLETED.",
+    responses={**NOT_FOUND_RESPONSE, 409: {"description": "Exportação ainda não concluída."}},
+)
+def download_export(
+    run_id: str = PathParam(..., description="Identificador do run."),
+    export_id: str = PathParam(..., description="UUID da exportação."),
+    db: Session = Depends(get_db),
+):
+    """Baixa o arquivo de uma exportação concluída (409 se ainda não estiver pronta)."""
+    export = results_service.get_export(db, export_id, run_id=run_id)
+    if export.status != "COMPLETED" or not export.storage_path:
+        raise conflict("Exportação ainda não concluída.")
+    extension = "csv" if export.export_type == "csv" else "xlsx"
+    return FileResponse(
+        export.storage_path,
+        media_type=_DOWNLOAD_MEDIA.get(export.export_type, "application/octet-stream"),
+        filename=f"resultados-{run_id}.{extension}",
+    )

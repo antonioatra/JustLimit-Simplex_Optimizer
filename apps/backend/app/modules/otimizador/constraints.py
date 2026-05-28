@@ -90,6 +90,7 @@ def _multiplicador_risco(pd_produto: np.ndarray) -> np.ndarray:
 def calcular_limites_superiores(
     delta_capacidade_pagamento: np.ndarray,
     pd_produto: np.ndarray,
+    limite_maximo: float = LIMITE_MAXIMO,
 ) -> np.ndarray:
     """Calcula o teto individual u_i para cada cliente elegível.
 
@@ -107,13 +108,15 @@ def calcular_limites_superiores(
     ----------
     delta_capacidade_pagamento : (n,) array dos clientes ELEGÍVEIS (já filtrados)
     pd_produto : (n,) array de PDs dos clientes ELEGÍVEIS
+    limite_maximo : teto absoluto por cliente (default: LIMITE_MAXIMO). O fluxo REST
+        passa o limite_maximo configurado no cenário.
 
     Retorno
     -------
     u : (n,) limites superiores individuais em R$ (≥ 0, ≤ LIMITE_MAXIMO)
     """
     mult = _multiplicador_risco(pd_produto)
-    return np.minimum(np.maximum(delta_capacidade_pagamento * mult, 0.0), LIMITE_MAXIMO)
+    return np.minimum(np.maximum(delta_capacidade_pagamento * mult, 0.0), limite_maximo)
 
 
 def calcular_bases(
@@ -254,7 +257,8 @@ def calcular_inadimplencia_fisica(
         return 0.0
     return float(rho * pd_produto[aprovados].mean())
 
-# SEÇÃO 2: Funções escalares — solver legado MVP (service.py → run_solver)
+# SEÇÃO 2: Funções escalares — solver legado MVP (run_solver, baseline de referência)
+# Obs.: o fluxo REST usa as funções vetorizadas da Seção 1 via dw_pipeline.run_dw_solver.
 
 def as_float(value: Any) -> float:
     """Converte um valor arbitrário para float, retornando 0.0 se nulo ou vazio."""

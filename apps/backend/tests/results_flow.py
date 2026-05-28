@@ -81,8 +81,6 @@ def main() -> None:
         checks = [
             client.get("/resultados/run-results-test/clientes"),
             client.get("/resultados/run-results-test/clientes/TK-1"),
-            client.get("/resultados/run-results-test/comparison"),
-            client.get("/resultados/run-results-test/distributions?dimension=decil_risco"),
             client.get("/resultados/historico"),
             client.get("/resultados/auditoria?run_id=run-results-test"),
         ]

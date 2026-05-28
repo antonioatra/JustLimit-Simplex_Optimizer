@@ -73,6 +73,7 @@ class Scenario(Base):
     multiplo_limite = Column(Integer, nullable=False, default=50)
     limite_minimo = Column(Float, nullable=False, default=200.0)
     limite_maximo = Column(Float, nullable=False, default=25000.0)
+    volume_max = Column(Float, nullable=True)
     piso_operacionalizacao = Column(Float, nullable=True)
     tolerancia_risco_fisico = Column(Integer, nullable=False, default=5)
     tolerancia_risco_financeiro = Column(Integer, nullable=False, default=5)

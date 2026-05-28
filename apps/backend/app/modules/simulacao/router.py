@@ -44,8 +44,7 @@ async def upload_dataset(
     file: UploadFile = File(..., description="Arquivo CSV com as colunas obrigatórias do modelo."),
     db: Session = Depends(get_db),
 ) -> DatasetUploadResponse:
-    content = await file.read()
-    return service.upload_dataset(db, content, file.filename or "upload.csv")
+    return service.upload_dataset(db, file.file, file.filename or "upload.csv")
 
 
 @router.get(

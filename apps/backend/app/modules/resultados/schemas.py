@@ -64,30 +64,6 @@ class HistoryItem(BaseModel):
     completed_at: Optional[str] = None
 
 
-class ComparisonResponse(BaseModel):
-    run_id: str
-    baseline: Dict[str, float]
-    otimizado: Dict[str, float]
-    delta: Dict[str, float]
-
-
-class DistributionItem(BaseModel):
-    dimension: str
-    bucket: str
-    count: int
-    limite_atual_total: float
-    novo_limite_total: float
-    variacao_total: float
-    rentabilidade_esperada_total: float
-    pd_medio: Optional[float] = None
-
-
-class DistributionResponse(BaseModel):
-    run_id: str
-    dimension: str
-    items: List[DistributionItem]
-
-
 class AuditLogResponse(BaseModel):
     id: int
     run_id: Optional[str] = None

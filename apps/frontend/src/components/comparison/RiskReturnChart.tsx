@@ -1,18 +1,31 @@
 import { useEffect, useState } from 'react'
-import { api } from '../../services/api'
+import { ScatterChart, Scatter, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import { api, ApiError } from '../../services/api'
+import { getCurrentRunId } from '../../services/session'
+import type { RiskReturnPoint } from '../../services/types'
 
 export function RiskReturnChart() {
-  const [data, setData] = useState<any[]>([])
+  const [points, setPoints] = useState<RiskReturnPoint[]>([])
   const [loading, setLoading] = useState(true)
+  const [aguardando, setAguardando] = useState(false)
 
   useEffect(() => {
     const fetchData = async () => {
+      const runId = getCurrentRunId()
+      if (!runId) {
+        setLoading(false)
+        setAguardando(true)
+        return
+      }
       try {
-        const runId = localStorage.getItem('current_run_id') || 'default_run_id'
-        const res = await api.getDistributions(runId)
-        setData(res || [])
+        const res = await api.getRiskReturnCurve(runId)
+        setPoints(res.points)
       } catch (err) {
-        console.error(err)
+        if (err instanceof ApiError && err.status === 404) {
+          setAguardando(true)
+        } else {
+          console.error(err)
+        }
       } finally {
         setLoading(false)
       }
@@ -28,23 +41,26 @@ export function RiskReturnChart() {
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
         </button>
       </div>
-      
-      {/* Empty Chart Area */}
-      <div className="flex-1 relative flex flex-col justify-end pb-8">
+
+      <div className="flex-1">
         {loading ? (
           <div className="text-center text-gray-500 py-10">Carregando dados do gráfico...</div>
-        ) : data.length > 0 ? (
-          <>
-            {/* Dotted horizontal line */}
-            <div className="absolute top-1/2 left-0 w-full border-t border-dashed border-gray-200"></div>
-
-            {/* X-Axis labels */}
-            <div className="absolute bottom-0 left-0 w-full flex justify-around text-[10px] font-bold">
-              {data.map((item, idx) => (
-                <span key={idx} className="text-gray-500">{item.label}</span>
-              ))}
-            </div>
-          </>
+        ) : aguardando ? (
+          <div className="text-center text-gray-400 py-10 text-sm">Aguardando resultados</div>
+        ) : points.length > 0 ? (
+          <ResponsiveContainer width="100%" height={320}>
+            <ScatterChart>
+              <XAxis type="number" dataKey="pd_medio" name="PD" />
+              <YAxis type="number" dataKey="rentabilidade" name="Rentabilidade" />
+              <Tooltip cursor={{ strokeDasharray: '3 3' }} />
+              <Scatter
+                data={[...points].sort((a, b) => a.pd_medio - b.pd_medio)}
+                fill="#0070f3"
+                line={{ stroke: '#0070f3', strokeWidth: 2 }}
+                lineType="joint"
+              />
+            </ScatterChart>
+          </ResponsiveContainer>
         ) : (
           <div className="text-center text-gray-500 py-10">Sem dados para exibir.</div>
         )}

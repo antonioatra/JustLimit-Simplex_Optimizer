@@ -36,10 +36,27 @@ def save_dataset(
     return dataset
 
 
+def finalize_dataset(
+    db: Session,
+    dataset: Dataset,
+    *,
+    row_count: int,
+    error_count: int,
+    warning_count: int,
+) -> Dataset:
+    dataset.row_count = row_count
+    dataset.error_count = error_count
+    dataset.warning_count = warning_count
+    dataset.status = DatasetStatus.VALID if error_count == 0 else DatasetStatus.INVALID
+    db.flush()
+    return dataset
+
+
 def save_dataset_rows(
     db: Session,
     dataset_id: int,
     raw_rows: List[Dict[str, Any]],
+    start_row_number: int = 1,
 ) -> None:
     def _to_float(v: Any) -> Optional[float]:
         try:
@@ -54,7 +71,7 @@ def save_dataset_rows(
             return None
 
     rows = []
-    for idx, raw in enumerate(raw_rows, start=1):
+    for idx, raw in enumerate(raw_rows, start=start_row_number):
         row = DatasetRow(
             dataset_id=dataset_id,
             row_number=idx,
@@ -270,6 +287,7 @@ def get_cluster_metrics(db: Session, run_id: str) -> List[ClusterMetrics]:
 
 class SimulationRepository:
     save_dataset = staticmethod(save_dataset)
+    finalize_dataset = staticmethod(finalize_dataset)
     save_dataset_rows = staticmethod(save_dataset_rows)
     save_validation_issues = staticmethod(save_validation_issues)
     get_dataset = staticmethod(get_dataset)
