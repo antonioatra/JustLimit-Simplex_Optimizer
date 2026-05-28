@@ -11,6 +11,7 @@ class SimulationParametersInput(BaseModel):
     multiplo_limite: int = Field(50, ge=1)
     limite_minimo: float = Field(200.0, ge=0.0)
     limite_maximo: float = Field(25000.0, ge=0.0)
+    volume_max: Optional[float] = Field(None, ge=0.0)
     piso_operacionalizacao: Optional[float] = None
     tolerancia_risco_fisico: int = Field(5, ge=0, le=10)
     tolerancia_risco_financeiro: int = Field(5, ge=0, le=10)
@@ -81,6 +82,7 @@ class ScenarioResponse(BaseModel):
     multiplo_limite: int
     limite_minimo: float
     limite_maximo: float
+    volume_max: Optional[float]
     piso_operacionalizacao: Optional[float]
     tolerancia_risco_fisico: int
     tolerancia_risco_financeiro: int

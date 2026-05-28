@@ -74,12 +74,12 @@ export function SimulatorPage() {
 
   return (
     <PageShell eyebrow="" title="Simulador de Cenários">
-      <div className="text-gray-500 mb-6 max-w-3xl">
+      <div className="mb-4 max-w-3xl text-gray-500">
         Ajuste os parâmetros abaixo para prever o impacto na concessão e exposição ao risco.
       </div>
 
       {!runId && (
-        <div className="bg-[#00a8ff]/10 border border-[#00a8ff]/20 rounded-xl p-6 mb-8">
+        <div className="mb-6 rounded-xl border border-[#00a8ff]/20 bg-[#00a8ff]/10 p-5">
           <h3 className="font-bold text-[#0070f3] text-[15px] mb-2">Bem-vindo ao Simulador de Cenários!</h3>
           <p className="text-[13px] text-gray-700 leading-relaxed mb-4">
             Para visualizar a análise de impacto e o histórico de clientes, você precisa primeiro executar uma simulação. Siga os passos:
@@ -92,9 +92,9 @@ export function SimulatorPage() {
         </div>
       )}
 
-      <div className="flex flex-col gap-[18px]">
+      <div className="flex flex-col gap-4">
         {isOptimizing && (
-          <div className="flex flex-col items-center justify-center gap-4 py-16">
+          <div className="flex flex-col items-center justify-center gap-4 py-10">
             <div className="relative h-14 w-14">
               <div className="absolute inset-0 rounded-full border-4 border-[#00a8ff]/20"></div>
               <div className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-[#00a8ff]"></div>

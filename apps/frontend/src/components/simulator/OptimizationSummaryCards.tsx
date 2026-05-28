@@ -68,11 +68,11 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
   }, [runId])
 
   if (loading) {
-    return <div className="text-gray-500 animate-pulse text-center py-10">Carregando resultados da otimização...</div>
+    return <div className="animate-pulse py-3 text-center text-sm text-gray-500">Carregando resultados da otimização...</div>
   }
 
   if (aguardando || !summary) {
-    return <div className="text-gray-400 text-center py-10 text-sm">Aguardando resultados</div>
+    return <div className="py-3 text-center text-sm text-gray-400">Aguardando resultados</div>
   }
 
   function formatCard(c: SummaryCard): string {
@@ -83,11 +83,11 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 mb-6 max-[860px]:grid-cols-1">
+    <div className="mb-5 grid grid-cols-2 gap-4 max-[860px]:grid-cols-1">
       {summary.cards.map((c) => (
-        <div key={c.label} className="bg-[#3b4754] text-white rounded-xl p-5 min-h-[120px] shadow-md flex flex-col justify-center">
+        <div key={c.label} className="flex min-h-[112px] flex-col justify-center rounded-xl bg-[#3b4754] p-5 text-white shadow-md max-[640px]:p-4">
           <span className="text-[13px] font-medium mb-1 opacity-90">{c.label}</span>
-          <div className="text-2xl font-bold mb-1">{formatCard(c)}</div>
+          <div className="mb-1 break-words text-2xl font-bold max-[640px]:text-xl">{formatCard(c)}</div>
           {c.delta != null && c.delta !== 0 && (
             <div className="text-xs text-[#00a8ff] flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>

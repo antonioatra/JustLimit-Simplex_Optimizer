@@ -33,6 +33,7 @@ export interface SimulationParametersInput {
   multiplo_limite?: number
   limite_minimo?: number
   limite_maximo?: number
+  volume_max?: number | null
   piso_operacionalizacao?: number | null
   tolerancia_risco_fisico?: number
   tolerancia_risco_financeiro?: number
@@ -46,6 +47,7 @@ export interface ScenarioResponse {
   multiplo_limite: number
   limite_minimo: number
   limite_maximo: number
+  volume_max: number | null
   piso_operacionalizacao: number | null
   tolerancia_risco_fisico: number
   tolerancia_risco_financeiro: number

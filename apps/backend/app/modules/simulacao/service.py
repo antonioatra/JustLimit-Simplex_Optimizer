@@ -48,10 +48,16 @@ def upload_dataset(
     """Import a CSV into a new dataset, streaming rows in batches so files of
     arbitrary size never need to be fully materialized in memory.
 
-    ``source`` may be raw bytes (kept for in-memory callers/tests) or any binary
-    readable stream — e.g. the temporary file backing an ``UploadFile``.
+    ``source`` may be raw bytes (kept for in-memory callers/tests) or a binary
+    stream. Some test/runtime file objects expose ``read`` but not the full
+    ``IOBase`` API expected by ``TextIOWrapper``; those are normalized to BytesIO.
     """
-    binary: BinaryIO = io.BytesIO(source) if isinstance(source, (bytes, bytearray)) else source
+    if isinstance(source, (bytes, bytearray)):
+        binary: BinaryIO = io.BytesIO(source)
+    elif hasattr(source, "readable"):
+        binary = source
+    else:
+        binary = io.BytesIO(source.read())
     text = io.TextIOWrapper(binary, encoding="utf-8-sig", newline="")
 
     dataset = repo.save_dataset(db, filename=filename, row_count=0, error_count=0, warning_count=0)
@@ -152,6 +158,7 @@ def create_scenario(db: Session, params: SimulationParametersInput) -> ScenarioR
         multiplo_limite=params.multiplo_limite,
         limite_minimo=params.limite_minimo,
         limite_maximo=params.limite_maximo,
+        volume_max=params.volume_max,
         piso_operacionalizacao=params.piso_operacionalizacao,
         tolerancia_risco_fisico=params.tolerancia_risco_fisico,
         tolerancia_risco_financeiro=params.tolerancia_risco_financeiro,

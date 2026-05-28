@@ -5,6 +5,7 @@ export interface ParametersForm {
   lgd: string
   taxaUso: string
   multiplos: string
+  volumeMax: string
   piso: string
   tetoMin: string
   tetoMax: string
@@ -32,6 +33,7 @@ export function buildScenarioInput(
     multiplo_limite: Math.round(moneyBrToFloat(form.multiplos)),
     limite_minimo: moneyBrToFloat(form.tetoMin),
     limite_maximo: moneyBrToFloat(form.tetoMax),
+    volume_max: form.volumeMax.trim() ? moneyBrToFloat(form.volumeMax) : null,
     piso_operacionalizacao: form.piso ? moneyBrToFloat(form.piso) : null,
   }
 }

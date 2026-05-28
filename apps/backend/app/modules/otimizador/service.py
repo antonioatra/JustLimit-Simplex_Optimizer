@@ -142,6 +142,7 @@ class OptimizationService:
                 "multiplo_limite": scenario.multiplo_limite,
                 "limite_minimo": scenario.limite_minimo,
                 "limite_maximo": scenario.limite_maximo,
+                "volume_max": scenario.volume_max,
                 "piso_operacionalizacao": scenario.piso_operacionalizacao,
                 "tolerancia_risco_fisico": scenario.tolerancia_risco_fisico,
                 "tolerancia_risco_financeiro": scenario.tolerancia_risco_financeiro,

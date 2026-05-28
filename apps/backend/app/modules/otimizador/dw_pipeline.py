@@ -156,7 +156,7 @@ def run_dw_solver(
     ----------
     dataset_rows : lista de dicts (uma linha por cliente, campos do CSV).
     parameters : dict do cenário (lgd, taxa_uso, taxa_interchange, tempo_medio_meses,
-        multiplo_limite, limite_minimo, limite_maximo).
+        multiplo_limite, limite_minimo, limite_maximo, volume_max).
 
     Retorno
     -------
@@ -199,12 +199,15 @@ def run_dw_solver(
     iters_dw = 0
     iters_controle = 0
     val_otimo = 0.0
+    volume_max = as_float(parameters.get("volume_max"))
+    volume_max_source = "scenario" if volume_max > 0 else "sum_upper_bounds"
     if idx.size > 0:
         pd_e = pd_arr[idx]
         c = calcular_c(pd_e, score_arr[idx], score_min, score_max,
                        receita_unitaria=receita_unitaria, lgd=lgd)
         u = calcular_limites_superiores(delta_cap[idx], pd_e, limite_maximo=limite_maximo)
-        volume_max = float(u.sum())  # não-vinculante: R3 + tetos + laço físico governam
+        if volume_max <= 0:
+            volume_max = float(u.sum())  # não-vinculante: R3 + tetos + laço físico governam
         if volume_max > 0:
             l_e, val_otimo, iters_dw, iters_controle = executar_dw_com_controle_fisico(
                 c=c, u=u, pd_elegiveis=pd_e, volume_max=volume_max,
@@ -270,6 +273,8 @@ def run_dw_solver(
             "n_iteracoes_dw": int(iters_dw),
             "iteracoes_controle": int(iters_controle),
             "valor_otimo_lp": round(float(val_otimo), 2),
+            "volume_max": float(volume_max),
+            "volume_max_source": volume_max_source,
         },
         client_results=client_results,
     )

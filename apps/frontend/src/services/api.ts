@@ -23,7 +23,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       const body = await res.json()
       if (body?.detail) detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)
-    } catch {}
+    } catch {
+      detail = `Erro ${res.status}`
+    }
     throw new ApiError(res.status, detail)
   }
   return res.json() as Promise<T>

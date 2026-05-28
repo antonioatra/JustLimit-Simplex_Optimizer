@@ -45,6 +45,11 @@ export function ResultsTable() {
       setError(undefined)
       try {
         const res = await api.getClientes(runId, { search, page: currentPage, page_size: itemsPerPage })
+        const nextTotalPages = Math.ceil(res.pagination.total / itemsPerPage) || 0
+        if (currentPage > nextTotalPages && nextTotalPages > 0) {
+          setCurrentPage(1)
+          return
+        }
         setRows(res.items)
         setTotal(res.pagination.total)
       } catch (err) {
@@ -65,23 +70,20 @@ export function ResultsTable() {
     if (currentPage < totalPages) setCurrentPage(p => p + 1)
   }
 
-  useEffect(() => {
-    if (currentPage > totalPages && totalPages > 0) {
-      setCurrentPage(1)
-    }
-  }, [totalPages, currentPage])
-
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col overflow-hidden">
-      <div className="p-4 flex gap-3 items-center border-b border-gray-100 bg-gray-50/30 overflow-x-auto">
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
+      <div className="flex items-center gap-3 overflow-x-auto border-b border-gray-100 bg-gray-50/30 p-4 max-[640px]:items-stretch">
+        <div className="relative min-w-[200px] max-w-sm flex-1 max-[640px]:max-w-none">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           <input
             type="text"
             placeholder="Buscar por Token/Cliente..."
             className="w-full pl-9 pr-4 py-2 bg-gray-100/50 border border-gray-200 rounded text-[13px] outline-none focus:border-blue-500 transition-colors"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setCurrentPage(1)
+            }}
           />
         </div>
       </div>
@@ -93,7 +95,7 @@ export function ResultsTable() {
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-[13px] text-left">
+        <table className="w-full min-w-[880px] text-left text-[13px]">
           <thead className="bg-[#3b4754] text-white">
             <tr>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Token/Cliente</th>
@@ -163,12 +165,12 @@ export function ResultsTable() {
         </table>
       </div>
 
-      <div className="p-4 border-t border-gray-100 flex items-center justify-between text-[13px] text-gray-500 bg-white flex-wrap gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-gray-100 bg-white p-4 text-[13px] text-gray-500">
         <div>
           Mostrando {total > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} a {Math.min(currentPage * itemsPerPage, total)} de <span className="font-bold text-gray-700">{total}</span> propostas
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1">
           <button
             disabled={currentPage === 1}
             onClick={handlePrevPage}
