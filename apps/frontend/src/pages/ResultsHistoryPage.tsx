@@ -2,9 +2,10 @@ import { Link } from 'react-router-dom'
 import { ResultsTable } from '../components/history/ResultsTable'
 import { ExportControls } from '../components/export/ExportControls'
 import { PageShell } from '../components/layout/PageShell'
+import { getCurrentRunId } from '../services/session'
 
 export function ResultsHistoryPage() {
-  const hasRun = !!localStorage.getItem('current_run_id')
+  const hasRun = !!getCurrentRunId()
 
   if (!hasRun) {
     return (
@@ -30,9 +31,12 @@ export function ResultsHistoryPage() {
   return (
     <PageShell eyebrow="" title="Resultados Individuais">
       <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
-        <p className="text-gray-500 text-sm max-w-3xl">
-          Validação de amostras e limites calculados para a safra atual
-        </p>
+        <div>
+          <p className="text-gray-500 text-sm max-w-3xl">
+            Validação de amostras e limites calculados para a safra atual
+          </p>
+          <p className="text-xs text-gray-500 mt-1">Delta Cap. Pag. negativo indica cliente travado na capacidade de pagamento.</p>
+        </div>
         <ExportControls />
       </div>
       <ResultsTable />

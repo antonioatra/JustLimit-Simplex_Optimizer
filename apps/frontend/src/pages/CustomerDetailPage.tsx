@@ -6,6 +6,22 @@ import { getCurrentRunId } from '../services/session'
 import type { ClientDetailResponse } from '../services/types'
 import { brl, pctFromFraction, decimal } from '../services/format'
 
+function buildAuditTrail(data: ClientDetailResponse): string[] {
+  const trail: string[] = []
+  if (typeof data.delta_capacidade_pagamento === 'number' && data.delta_capacidade_pagamento < 0) {
+    trail.push('Travado na Capacidade de Pagamento')
+  }
+  if (typeof data.novo_limite === 'number' && data.novo_limite === 0) {
+    trail.push('Cliente inelegivel para concessao')
+  }
+  if (typeof data.variacao_percentual === 'number' && data.variacao_percentual < 0) {
+    trail.push('Reducao de limite vs. politica atual')
+  } else if (typeof data.variacao_percentual === 'number' && data.variacao_percentual > 0) {
+    trail.push('Aumento de limite aprovado')
+  }
+  return trail
+}
+
 export function CustomerDetailPage() {
   const { customerToken = 'cliente' } = useParams()
   const [data, setData] = useState<ClientDetailResponse | null>(null)
@@ -92,6 +108,18 @@ export function CustomerDetailPage() {
             <div className="text-[#00a8ff] font-bold text-[13px] mb-1">Novo Limite Sugerido</div>
             <div className="font-bold text-2xl text-[#00a8ff]">{brl(data.novo_limite)}</div>
           </div>
+          <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col justify-center">
+            <div className="text-gray-500 text-[13px] font-medium mb-1">Score Interno</div>
+            <div className="font-bold text-2xl text-gray-800">
+              {typeof data.score_interno === 'number' ? decimal(data.score_interno, 0) : '-'}
+            </div>
+          </div>
+          <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col justify-center">
+            <div className="text-gray-500 text-[13px] font-medium mb-1">Delta Cap. Pagamento</div>
+            <div className={`font-bold text-2xl ${typeof data.delta_capacidade_pagamento === 'number' && data.delta_capacidade_pagamento < 0 ? 'text-red-600' : 'text-gray-800'}`}>
+              {brl(data.delta_capacidade_pagamento)}
+            </div>
+          </div>
         </div>
 
         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
@@ -102,29 +130,34 @@ export function CustomerDetailPage() {
               ? 'Novo limite concedido (sem limite anterior para comparação)'
               : pctFromFraction(data.variacao_percentual)}
           </p>
-          <p className="text-[13px] text-gray-600 mt-1">
-            <strong className="text-gray-800">Decisão:</strong>{' '}
-            {data.decisao}
-          </p>
         </div>
 
-        {data.raw_data && Object.keys(data.raw_data).length > 0 && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="p-6 border-b border-gray-100">
-              <h3 className="font-bold text-gray-800 text-[15px]">Dados Originais (raw_data)</h3>
-            </div>
-            <div className="p-6 bg-gray-50/50 text-[13px] text-gray-600 leading-relaxed">
-              <dl className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                {Object.entries(data.raw_data).map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="font-bold text-gray-700">{k}</dt>
-                    <dd className="text-gray-500">{String(v)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </div>
-        )}
+        <section aria-labelledby="auditoria-title" className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <h2 id="auditoria-title" className="text-lg font-semibold mb-2 text-gray-800">Auditoria e Justificativa do Modelo</h2>
+          {data.decisao && (
+            <p className="text-sm text-gray-700 mb-3">Decisao: <strong>{data.decisao}</strong></p>
+          )}
+          <ul className="list-disc pl-5 space-y-1 text-sm text-gray-700">
+            {buildAuditTrail(data).map((linha, i) => (
+              <li key={`${linha}-${i}`}>{linha}</li>
+            ))}
+          </ul>
+          {data.raw_data && Object.keys(data.raw_data).length > 0 && (
+            <details className="mt-4">
+              <summary className="cursor-pointer text-xs text-gray-500">Dados brutos</summary>
+              <div className="mt-3 bg-gray-50/50 text-[13px] text-gray-600 leading-relaxed">
+                <dl className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {Object.entries(data.raw_data).map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="font-bold text-gray-700">{k}</dt>
+                      <dd className="text-gray-500">{String(v)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </details>
+          )}
+        </section>
 
         <div className="mt-2">
           <Link to="/historico" className="text-[#00a8ff] font-bold hover:underline text-sm flex items-center gap-2 inline-flex">
