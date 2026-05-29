@@ -8,15 +8,15 @@ export const mainNavigation: NavigationItem[] = [
   {
     label: 'Simulador',
     path: '/simulador',
-    summary: 'Configuracao, importacao CSV e execucao da otimizacao.',
+    summary: 'Configuração, importação CSV e execução da otimização.',
   },
   {
-    label: 'Comparacao',
+    label: 'Comparação',
     path: '/comparacao',
-    summary: 'Analise de impacto entre estrategia atual e otimizada.',
+    summary: 'Análise de impacto entre estratégia atual e otimizada.',
   },
   {
-    label: 'Historico',
+    label: 'Resultados Individuais',
     path: '/historico',
     summary: 'Resultados individuais e auditoria por cliente.',
   },
