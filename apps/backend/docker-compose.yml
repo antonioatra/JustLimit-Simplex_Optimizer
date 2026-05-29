@@ -1,0 +1,96 @@
+name: banco-pan
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: banco-pan-backend
+    environment:
+      APP_NAME: Banco Pan Optimization Backend
+      DATABASE_URL: postgresql+psycopg://banco_pan:banco_pan@postgres:5432/banco_pan
+      STORAGE_DIR: /app/storage
+      EVENT_RETRY_LIMIT: "3"
+      MAX_OPTIMIZATION_CLIENTS: "250"
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      CELERY_TIMEZONE: America/Sao_Paulo
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: banco-pan-celery-worker
+    command:
+      [
+        "celery",
+        "-A",
+        "app.core.celery_app:celery_app",
+        "worker",
+        "--loglevel=INFO",
+        "-Q",
+        "optimization,results,exports,default",
+      ]
+    environment:
+      APP_NAME: Banco Pan Optimization Backend
+      DATABASE_URL: postgresql+psycopg://banco_pan:banco_pan@postgres:5432/banco_pan
+      STORAGE_DIR: /app/storage
+      EVENT_RETRY_LIMIT: "3"
+      MAX_OPTIMIZATION_CLIENTS: "250"
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      CELERY_TIMEZONE: America/Sao_Paulo
+    volumes:
+      - backend_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: banco-pan-postgres
+    environment:
+      POSTGRES_DB: banco_pan
+      POSTGRES_USER: banco_pan
+      POSTGRES_PASSWORD: banco_pan
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U banco_pan -d banco_pan"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: banco-pan-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  backend_storage:
+  postgres_data:

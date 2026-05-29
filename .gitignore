@@ -71,12 +71,16 @@ demo-d3/
 # Environment variables
 .env
 
-package-lock.json
 /scripts
 
-*.html
 
 *.parquet
 
 # Output do algoritmo_simplex (reproduzivel)
 resultado_*.csv
+
+# Artefatos de runtime do storage do backend (exports/datasets gerados)
+apps/backend/storage/exports/*
+!apps/backend/storage/exports/.gitkeep
+apps/backend/storage/datasets/*
+!apps/backend/storage/datasets/.gitkeep
