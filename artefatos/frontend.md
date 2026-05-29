@@ -4,7 +4,7 @@
 
 Esta documentação descreve, de forma abrangente e detalhada, o desenvolvimento do front‑end da aplicação de **otimização de limites de crédito** para o Banco PAN. O objetivo do sistema é permitir que gestores configurem parâmetros de risco, importem bases de clientes via CSV e executem uma otimização linear que ajusta limites individuais de forma automática e baseada em regras de negócio definidas. Todo o fluxo está implementado em **React** (com Vite) utilizando **TailwindCSS** para estilização, garantindo alta responsividade, identidade visual alinhada à marca PAN e interatividade fluida. Abaixo detalhamos como as **User Stories** foram atendidas, quais decisões de design divergiram do protótipo inicial, a integração completa com o back‑end RESTful, e a qualidade da visualização de dados por meio de componentes gráficos reativos e animações funcionais.
 
-## 2. Implementação das Ações Identificadas nas User Stories
+## 2. Implementação das Ações Identificadas nas User Stories Priorizadas
 
 A interface desenvolvida cobre três fluxos principais, diretamente ligados às User Stories (US) levantadas para o produto:
 
@@ -61,7 +61,7 @@ No entanto, durante a tradução do protótipo para o código interativo e diant
 ![Simulador Frontend](../assets/frontend/upload-arquivo.png)
 ---
 
-## 4. Qualidade da Visualização de Dados e Interações
+## 4. Qualidade da Visualização de Dados e Interações (Canvas interativo)
 
 O painel foi construído utilizando um *stack* moderno (*React* + *Vite* + *TailwindCSS*) que garante transições suaves, carregamento progressivo e suporte a temas escuros. Cada componente foi pensado para maximizar a compreensão de dados críticos e facilitar a tomada de decisão.
 
