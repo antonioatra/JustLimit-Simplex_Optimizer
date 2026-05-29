@@ -23,6 +23,8 @@ function getPageItems(current: number, total: number): (number | 'ellipsis')[] {
 export function ResultsTable() {
   const [search, setSearch] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
+  const [filtroDecil, setFiltroDecil] = useState<string>('')
+  const [filtroVariacao, setFiltroVariacao] = useState<string>('')
   const itemsPerPage = 15
 
   const [rows, setRows] = useState<ClientResultResponse[]>([])
@@ -33,6 +35,9 @@ export function ResultsTable() {
   const totalPages = Math.ceil(total / itemsPerPage) || 0
 
   useEffect(() => {
+    const ctrl = new AbortController()
+    let mounted = true
+
     const fetchData = async () => {
       const runId = getCurrentRunId()
       if (!runId) {
@@ -44,7 +49,13 @@ export function ResultsTable() {
       setLoading(true)
       setError(undefined)
       try {
-        const res = await api.getClientes(runId, { search, page: currentPage, page_size: itemsPerPage })
+        // filtros decil_risco e variacao sao server-side: o backend aceita ambos em /{run_id}/clientes
+        const res = await api.getClientes(
+          runId,
+          { search, page: currentPage, page_size: itemsPerPage, decil_risco: filtroDecil || undefined, variacao: filtroVariacao || undefined },
+          ctrl.signal,
+        )
+        if (!mounted) return
         const nextTotalPages = Math.ceil(res.pagination.total / itemsPerPage) || 0
         if (currentPage > nextTotalPages && nextTotalPages > 0) {
           setCurrentPage(1)
@@ -53,14 +64,18 @@ export function ResultsTable() {
         setRows(res.items)
         setTotal(res.pagination.total)
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Erro ao carregar resultados.')
-        setRows([])
+        if ((err as { name?: string })?.name === 'AbortError') return
+        if (mounted) {
+          setError(err instanceof ApiError ? err.message : 'Erro ao carregar resultados.')
+          setRows([])
+        }
       } finally {
-        setLoading(false)
+        if (mounted) setLoading(false)
       }
     }
     fetchData()
-  }, [search, currentPage])
+    return () => { mounted = false; ctrl.abort() }
+  }, [search, currentPage, filtroDecil, filtroVariacao])
 
   const handlePrevPage = () => {
     if (currentPage > 1) setCurrentPage(p => p - 1)
@@ -86,6 +101,25 @@ export function ResultsTable() {
             }}
           />
         </div>
+        <select
+          value={filtroDecil}
+          onChange={(e) => { setFiltroDecil(e.target.value); setCurrentPage(1) }}
+          aria-label="Filtrar por decil de risco"
+          className="py-2 px-3 bg-gray-100/50 border border-gray-200 rounded text-[13px] outline-none focus:border-blue-500 transition-colors text-gray-600 whitespace-nowrap"
+        >
+          <option value="">Todos os decis</option>
+          {['1-2', '3-4', '5-6', '7-8', '9-10'].map(d => <option key={d} value={d}>{d}</option>)}
+        </select>
+        <select
+          value={filtroVariacao}
+          onChange={(e) => { setFiltroVariacao(e.target.value); setCurrentPage(1) }}
+          aria-label="Filtrar por sinal da variacao"
+          className="py-2 px-3 bg-gray-100/50 border border-gray-200 rounded text-[13px] outline-none focus:border-blue-500 transition-colors text-gray-600 whitespace-nowrap"
+        >
+          <option value="">Todas as variacoes</option>
+          <option value="reducao">Apenas reducoes</option>
+          <option value="aumento">Apenas aumentos</option>
+        </select>
       </div>
 
       {error && (
@@ -103,6 +137,7 @@ export function ResultsTable() {
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Decil de Risco</th>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Limite Atual</th>
               <th className="py-3 px-4 font-semibold text-xs text-[#00a8ff] whitespace-nowrap">Novo Limite</th>
+              <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Delta Cap. Pag.</th>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Variação (%)</th>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Decisão</th>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Ação</th>
@@ -111,7 +146,7 @@ export function ResultsTable() {
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-gray-400">
+                <td colSpan={9} className="py-8 text-center text-gray-400">
                   Carregando...
                 </td>
               </tr>
@@ -139,6 +174,9 @@ export function ResultsTable() {
                   <td className="py-3 px-4">{row.decil_risco ?? '-'}</td>
                   <td className="py-3 px-4">{brl(row.limite_atual)}</td>
                   <td className="py-3 px-4 font-bold text-[#00a8ff]">{brl(row.novo_limite)}</td>
+                  <td className={`py-3 px-4 ${row.delta_capacidade_pagamento != null && row.delta_capacidade_pagamento < 0 ? 'text-red-600 font-medium' : ''}`}>
+                    {row.delta_capacidade_pagamento != null ? brl(row.delta_capacidade_pagamento) : '-'}
+                  </td>
                   <td className="py-3 px-4">
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold ${badgeStyle}`}>
                       <span>{arrow}</span>
@@ -156,7 +194,7 @@ export function ResultsTable() {
             })}
             {!loading && rows.length === 0 && !error && (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-gray-400">
+                <td colSpan={9} className="py-8 text-center text-gray-400">
                   {getCurrentRunId() ? 'Nenhum cliente encontrado com estes filtros.' : 'Nenhum run ativo. Execute uma simulação primeiro.'}
                 </td>
               </tr>

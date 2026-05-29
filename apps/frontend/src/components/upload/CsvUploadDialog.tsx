@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../../services/api'
 import type { ValidationIssue } from '../../services/types'
+import { validateCsvFile } from '../../services/csvValidation'
 
 type CsvUploadDialogProps = {
   isOpen: boolean
@@ -16,15 +17,40 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
   const [issues, setIssues] = useState<ValidationIssue[]>([])
   const [uploadValid, setUploadValid] = useState<boolean | undefined>()
   const [error, setError] = useState<string | undefined>()
+  const [validationError, setValidationError] = useState<string | undefined>()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+    dialogRef.current?.focus()
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, onClose])
 
   if (!isOpen) return null
+
+  const handleFileSelect = (selected: File | null) => {
+    if (!selected) return
+    resetValidationState()
+    const result = validateCsvFile(selected)
+    if (!result.ok) {
+      setValidationError(result.error)
+      setFile(null)
+      return
+    }
+    setValidationError(undefined)
+    setFile(selected)
+  }
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setFile(e.dataTransfer.files[0])
-      resetValidationState()
+      handleFileSelect(e.dataTransfer.files[0])
     }
   }
 
@@ -59,14 +85,22 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-      <div className="bg-white rounded-xl w-full max-w-2xl p-10 flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" aria-hidden="true" onClick={onClose}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="csv-upload-title"
+        tabIndex={-1}
+        className="bg-white rounded-xl w-full max-w-2xl p-10 flex flex-col items-center outline-none"
+        onClick={(e) => e.stopPropagation()}
+      >
         <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#00a8ff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mb-4">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="17 8 12 3 7 8"></polyline>
           <line x1="12" y1="3" x2="12" y2="15"></line>
         </svg>
-        <h2 className="text-3xl font-bold text-[#00a8ff] mb-8">Upload CSV</h2>
+        <h2 id="csv-upload-title" className="text-3xl font-bold text-[#00a8ff] mb-8">Upload CSV</h2>
 
         <div
           className="w-full border-2 border-dashed border-gray-400 rounded-lg py-16 flex flex-col items-center justify-center mb-8"
@@ -86,8 +120,11 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
             accept=".csv"
             className="hidden"
             ref={fileInputRef}
-            onChange={e => { setFile(e.target.files?.[0] || null); resetValidationState() }}
+            onChange={e => handleFileSelect(e.target.files?.[0] || null)}
           />
+          {validationError && (
+            <p role="alert" className="mt-2 text-sm text-red-600">{validationError}</p>
+          )}
         </div>
 
         {uploadValid === true && (

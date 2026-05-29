@@ -4,7 +4,7 @@ import { OptimizationParametersForm } from '../components/simulator/Optimization
 import { OptimizationSummaryCards } from '../components/simulator/OptimizationSummaryCards'
 import { CsvUploadDialog } from '../components/upload/CsvUploadDialog'
 import { api, ApiError } from '../services/api'
-import { buildScenarioInput, type ParametersForm } from '../services/params'
+import { buildScenarioInput, ParamsError, type ParametersForm } from '../services/params'
 import { getCurrentRunId, setCurrentRunId } from '../services/session'
 import { usePersistedState } from '../hooks/usePersistedState'
 import type { OptimizationStatus } from '../services/types'
@@ -22,7 +22,7 @@ export function SimulatorPage() {
   const timerRef = useRef<number | undefined>(undefined)
 
   const stopPolling = () => {
-    if (timerRef.current) window.clearInterval(timerRef.current)
+    if (timerRef.current) window.clearTimeout(timerRef.current)
     timerRef.current = undefined
   }
 
@@ -34,7 +34,8 @@ export function SimulatorPage() {
   const pollStatus = (newRunId: string) => {
     stopPolling()
     const startedAt = Date.now()
-    timerRef.current = window.setInterval(async () => {
+
+    const tick = async () => {
       try {
         const s = await api.getOptimizationStatus(newRunId)
         setStatus(s.status)
@@ -42,27 +43,48 @@ export function SimulatorPage() {
           stopPolling()
           setCurrentRunId(newRunId)
           setRunId(newRunId)
-        } else if (s.status === 'FAILED' || s.status === 'CANCELED') {
+          return
+        }
+        if (s.status === 'FAILED' || s.status === 'CANCELED') {
           stopPolling()
           setError(s.error_message || 'A otimização falhou.')
-        } else if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
+          return
+        }
+        if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
           stopPolling()
           setError('Tempo limite excedido aguardando a otimização.')
+          return
         }
+        timerRef.current = window.setTimeout(tick, POLL_INTERVAL_MS)
       } catch (err) {
         stopPolling()
         setError(err instanceof ApiError ? err.message : 'Erro ao consultar status.')
       }
-    }, POLL_INTERVAL_MS)
+    }
+
+    timerRef.current = window.setTimeout(tick, POLL_INTERVAL_MS)
   }
 
   const handleExecuteOptimization = async (form: ParametersForm) => {
     if (!datasetId || !datasetValid) return
     setError(undefined)
     setRunId(undefined)
+
+    let payload
+    try {
+      payload = buildScenarioInput(datasetId, form)
+    } catch (err) {
+      if (err instanceof ParamsError) {
+        setError(err.message)
+        return
+      }
+      setError('Falha ao validar os parametros.')
+      return
+    }
+
     setStatus('PENDING')
     try {
-      const scenario = await api.createScenario(buildScenarioInput(datasetId, form))
+      const scenario = await api.createScenario(payload)
       const run = await api.startOptimization(scenario.id)
       setStatus(run.status)
       pollStatus(run.run_id)
