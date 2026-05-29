@@ -16,6 +16,7 @@ export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizin
   const [piso, setPiso] = usePersistedState('sim_piso', '15.000,00')
   const [tetoMin, setTetoMin] = usePersistedState('sim_tetoMin', '15.000,00')
   const [tetoMax, setTetoMax] = usePersistedState('sim_tetoMax', '25.000,00')
+
   const handleExecute = () => {
     onExecute({ lgd, taxaUso, multiplos, volumeMax, piso, tetoMin, tetoMax })
   }
@@ -32,52 +33,52 @@ export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizin
 
       <div className="mb-6 grid grid-cols-2 gap-5 max-[760px]:grid-cols-1 max-[640px]:gap-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-gray-500">LGD (Loss Given Default)</label>
+          <label htmlFor="form-lgd" className="text-[13px] text-gray-500">LGD (Loss Given Default)</label>
           <div className="relative">
-            <input type="text" value={lgd} onChange={e => setLgd(e.target.value)} className="w-full h-11 px-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+            <input id="form-lgd" type="text" value={lgd} onChange={e => setLgd(e.target.value)} className="w-full h-11 px-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500">%</span>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-gray-500">Taxa de Uso</label>
+          <label htmlFor="form-taxa-uso" className="text-[13px] text-gray-500">Taxa de Uso</label>
           <div className="relative">
-            <input type="text" value={taxaUso} onChange={e => setTaxaUso(e.target.value)} className="w-full h-11 px-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+            <input id="form-taxa-uso" type="text" value={taxaUso} onChange={e => setTaxaUso(e.target.value)} className="w-full h-11 px-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500">%</span>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-gray-500">Ajustar limites para múltiplos de:</label>
+          <label htmlFor="form-multiplos" className="text-[13px] text-gray-500">Ajustar limites para múltiplos de:</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
-            <input type="text" value={multiplos} onChange={e => setMultiplos(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+            <input id="form-multiplos" type="text" value={multiplos} onChange={e => setMultiplos(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-gray-500">Piso de Operacionalização</label>
+          <label htmlFor="form-piso" className="text-[13px] text-gray-500">Piso de Operacionalização</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
-            <input type="text" value={piso} onChange={e => setPiso(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+            <input id="form-piso" type="text" value={piso} onChange={e => setPiso(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-gray-500">Volume Máximo Total</label>
+          <label htmlFor="form-volume-max" className="text-[13px] text-gray-500">Volume Máximo Total</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
-            <input type="text" value={volumeMax} onChange={e => setVolumeMax(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+            <input id="form-volume-max" type="text" value={volumeMax} onChange={e => setVolumeMax(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-gray-500">Teto Mínimo Concedido</label>
+          <label htmlFor="form-teto-min" className="text-[13px] text-gray-500">Teto Mínimo Concedido</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
-            <input type="text" value={tetoMin} onChange={e => setTetoMin(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+            <input id="form-teto-min" type="text" value={tetoMin} onChange={e => setTetoMin(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-gray-500">Teto Máximo Concedido</label>
+          <label htmlFor="form-teto-max" className="text-[13px] text-gray-500">Teto Máximo Concedido</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
-            <input type="text" value={tetoMax} onChange={e => setTetoMax(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
+            <input id="form-teto-max" type="text" value={tetoMax} onChange={e => setTetoMax(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-pan-blue focus:ring-1 focus:ring-pan-blue outline-none text-gray-700" />
           </div>
         </div>
       </div>

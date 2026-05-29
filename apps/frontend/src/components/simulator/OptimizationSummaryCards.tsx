@@ -82,6 +82,13 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
     return int(c.value) + (c.unit ? ` ${c.unit}` : '')
   }
 
+  function formatDelta(c: SummaryCard): string {
+    if (c.delta == null) return ''
+    if (c.unit === 'R$') return brl(c.delta)
+    if (c.unit === '%') return pct(c.delta)
+    return decimal(c.delta)
+  }
+
   return (
     <div className="mb-5 grid grid-cols-2 gap-4 max-[860px]:grid-cols-1">
       {summary.cards.map((c) => (
@@ -91,7 +98,7 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
           {c.delta != null && c.delta !== 0 && (
             <div className="text-xs text-[#00a8ff] flex items-center gap-1">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
-              {decimal(c.delta)}
+              {formatDelta(c)}
             </div>
           )}
         </div>
