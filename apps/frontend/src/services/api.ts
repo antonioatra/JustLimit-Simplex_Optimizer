@@ -5,7 +5,19 @@ import type {
   RetryResponse, RiskReturnCurveResponse, ScenarioResponse, SimulationParametersInput, SimulationSummaryResponse,
 } from './types'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+const ENV_BASE_URL = import.meta.env.VITE_API_BASE_URL
+
+const API_BASE_URL: string = ENV_BASE_URL
+  ? ENV_BASE_URL
+  : import.meta.env.DEV
+    ? 'http://localhost:8000'
+    : ''
+
+if (!API_BASE_URL) {
+  throw new Error(
+    'VITE_API_BASE_URL nao definido. Copie .env.example para .env antes de buildar para producao.'
+  )
+}
 
 export class ApiError extends Error {
   status: number
@@ -82,12 +94,18 @@ export const api = {
   getClusterImpact: (runId: string) =>
     request<ClusterImpactResponse>(`/simulacoes/${runId}/cluster-impact`),
 
-  getClientes: (runId: string, params: { search?: string; page: number; page_size: number }) => {
+  getClientes: (
+    runId: string,
+    params: { search?: string; page: number; page_size: number; decil_risco?: string; variacao?: string },
+    signal?: AbortSignal,
+  ) => {
     const q = new URLSearchParams()
     if (params.search) q.set('search', params.search)
+    if (params.decil_risco) q.set('decil_risco', params.decil_risco)
+    if (params.variacao) q.set('variacao', params.variacao)
     q.set('page', String(params.page))
     q.set('page_size', String(params.page_size))
-    return request<ClientResultsPage>(`/resultados/${runId}/clientes?${q.toString()}`)
+    return request<ClientResultsPage>(`/resultados/${runId}/clientes?${q.toString()}`, { signal })
   },
 
   getClienteDetalhe: (runId: string, token: string) =>

@@ -4,7 +4,7 @@ export interface DatasetUploadResponse {
   dataset_id: number
   filename: string
   row_count: number
-  status: 'VALID' | 'INVALID' | string
+  status: 'VALID' | 'INVALID'
   error_count: number
   warning_count: number
   created_at: string
@@ -14,7 +14,7 @@ export interface ValidationIssue {
   row: number
   field: string
   message: string
-  issue_type: 'error' | 'warning' | string
+  issue_type: 'error' | 'warning'
 }
 
 export interface DatasetValidationResponse {
@@ -209,8 +209,8 @@ export interface ExportResponse {
   export_id: string
   run_id: string
   job_id: string
-  export_type: 'csv' | 'excel' | string
-  status: 'PENDING' | 'QUEUED' | 'COMPLETED' | 'FAILED' | string
+  export_type: 'csv' | 'excel'
+  status: 'PENDING' | 'QUEUED' | 'COMPLETED' | 'FAILED'
   storage_path?: string | null
   download_url?: string | null
   error_message?: string | null
