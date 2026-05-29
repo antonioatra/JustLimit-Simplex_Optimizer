@@ -3,9 +3,10 @@ import { RiskReturnChart } from '../components/comparison/RiskReturnChart'
 import { StrategyComparisonCards } from '../components/comparison/StrategyComparisonCards'
 import { PageShell } from '../components/layout/PageShell'
 import { ClusterImpactTable } from '../components/comparison/ClusterImpactTable'
+import { getCurrentRunId } from '../services/session'
 
 export function ImpactAnalysisPage() {
-  const hasRun = !!localStorage.getItem('current_run_id')
+  const hasRun = !!getCurrentRunId()
 
   if (!hasRun) {
     return (
