@@ -1,6 +1,255 @@
-## 1. Resumo
-## 2. Introdução
-## 3. Materiais e Métodos
+# Aplicação de Programação Linear para Recomendação de Limites Pré-aprovados de Cartão de Crédito
+
+**Autores:** Antônio Augusto Tavares Ribeiro André, Caroline Moraes Paz, João Vitor Furtado de Freitas, Leunam Sousa de Jesus, Marco Ruas Sales Peixoto, Nicole Riedla Paiva Neves e Rafael Ryu Tati Nakahara.
+
+##  1. Resumo
+##  2. Introdução
+
+&emsp; A definição de limites pré-aprovados de cartão de crédito representa uma decisão estratégica para instituições financeiras, pois envolve o equilíbrio entre dois objetivos frequentemente conflitantes: ampliar o potencial de retorno da carteira e controlar a exposição à inadimplência. Em operações de crédito massificado, essa decisão precisa ser tomada para grandes bases de clientes, considerando perfis distintos de renda, comportamento financeiro, propensão de contratação e capacidade de pagamento. No contexto brasileiro, a relevância desse problema é reforçada pela expansão do mercado de cartões: segundo o Banco Central do Brasil, em junho de 2022 havia 84,7 milhões de clientes com saldo devedor em cartões de crédito, número 30,9% superior ao observado em junho de 2019 (AGÊNCIA BRASIL, 2023). Esse crescimento do mercado, combinado ao aumento da inadimplência no crédito livre destinado às famílias, evidencia a necessidade de decisões de concessão e ajuste de limites mais precisas e orientadas por dados.
+
+&emsp; Apesar dessa relevância, a definição de limites em larga escala ainda tende a ser conduzida, em muitos casos, por regras fixas de política ou por critérios empíricos apoiados na experiência das equipes de crédito. Segundo Thomas, Crook e Edelman (2017), em obra de referência consolidada sobre credit scoring e ainda amplamente citada na literatura de risco de crédito, decisões de concessão em instituições financeiras frequentemente combinam modelos estatísticos com políticas internas e regras de negócio definidas pelas áreas de risco e crédito, especialmente em operações massificadas. Embora tais práticas sejam operacionalmente simples, elas podem não explicitar uma função objetivo capaz de integrar, de forma sistemática, as variáveis que afetam simultaneamente risco e retorno. Em uma mesma carteira, clientes com bom potencial de contratação podem receber limites inferiores ao ideal, reduzindo a receita transacional esperada, enquanto clientes com maior exposição ao risco podem receber limites excessivos, ampliando perdas potenciais.
+
+&emsp; Nesse cenário, a Pesquisa Operacional oferece um caminho adequado para estruturar o problema como uma decisão de alocação ótima sob restrições. A Programação Linear permite representar o limite concedido a cada cliente como variável de decisão, associando-o a uma função objetivo voltada à maximização do retorno líquido esperado da carteira e a restrições relacionadas à capacidade de pagamento, elegibilidade, exposição ao risco e regras operacionais de negócio. Essa abordagem é adequada porque transforma critérios de política de crédito em restrições explícitas, permitindo otimizar simultaneamente risco e retorno.
+
+&emsp; A lacuna aplicada que motiva este trabalho está na formulação de um modelo interpretável e reproduzível para apoiar a definição de limites pré-aprovados, conectando explicitamente risco, retorno e restrições de política em uma única estrutura matemática. Diferentemente de abordagens preditivas voltadas à construção de scores de crédito, este estudo assume que variáveis como probabilidade de inadimplência, propensão de contratação e capacidade de pagamento já estão disponíveis como parâmetros de entrada. Assim, o foco não está em prever o comportamento do cliente, mas em utilizar essas informações para recomendar limites individualizados de forma otimizada.
+
+&emsp; Com base nesse contexto, este trabalho propõe um modelo de otimização linear, resolvido pelo método Simplex, para apoiar a definição de limites pré-aprovados de cartão de crédito em uma base de clientes elegíveis. O modelo busca maximizar o retorno líquido esperado da carteira, considerando a receita transacional potencial, a propensão de contratação e a perda esperada por inadimplência, sem violar restrições de capacidade de pagamento, elegibilidade e controle de risco. Dessa forma, a proposta transforma uma decisão tradicionalmente apoiada em regras fixas em um procedimento algorítmico, estruturado e auditável, capaz de apoiar a análise de cenários e a calibração de políticas de crédito.
+
+##  3. Materiais e Métodos
+
+Esta seção descreve os procedimentos adotados para o desenvolvimento e validação de um modelo de Programação Linear aplicado à recomendação de limites pré-aprovados de cartão de crédito. A metodologia foi organizada em oito etapas: (1) caracterização dos dados de entrada (Seção 3.1); (2) pré-processamento e definição da população elegível (Seção 3.2); (3) formulação matemática do problema (Seção 3.3); (4) implementação dos algoritmos de otimização, incluindo o método Simplex manual e a decomposição de Dantzig-Wolfe para escalabilidade (Seção 3.4); (5) pós-processamento das recomendações (Seção 3.5); (6) segmentação dos clientes para análise dos resultados (Seção 3.6); (7) arquitetura de implementação e infraestrutura de execução (Seção 3.7); e (8) validação algorítmica por testes unitários, cenários controlados e comparação com solver de referência (Seção 3.8).
+
+&emsp; O sistema foi desenvolvido em duas versões incrementais, ambas concluídas e descritas em conjunto nas subseções a seguir. A Tabela 3 resume os escopos correspondentes.
+
+**Tabela 3: Versões implementadas do sistema**
+
+| Versão | Escopo principal | Algoritmo de otimização | Volume de dados |
+|:---|:---|:---|:---|
+| v1 — Prova de conceito | Validação da formulação matemática, da implementação manual do Simplex e da integração entre as camadas de aplicação, persistência e infraestrutura assíncrona. | Simplex manual em Python, com comparação contra solver de referência. | 10 clientes em cenários CSV controlados. |
+| v2 — Execução produtiva | Calibração dos parâmetros do solver, execução sobre a base massificada e análise consolidada dos ganhos de carteira por segmento. | Decomposição de Dantzig-Wolfe descrita na Seção 3.4.2. | Safra histórica completa (ordem de $10^6$ clientes). |
+
+<div align="center"> <sup>Versões incrementais implementadas no projeto.</sup> </div>
+
+&emsp; As duas versões compartilham a mesma formulação matemática (Seção 3.3), o pós-processamento (Seção 3.5), a segmentação (Seção 3.6) e a arquitetura de implementação (Seção 3.7), diferenciando-se apenas pelo motor de otimização adotado e pela escala da base utilizada. A versão v1 foi voltada à validação algorítmica em cenários controlados, enquanto a versão v2 entrega o motor de produção aplicado à carteira completa.
+
+### 3.1. Contextualização e Origem dos Dados
+
+O estudo foi desenvolvido no contexto de um banco de varejo brasileiro com atuação em crédito massificado para pessoas físicas. A decisão modelada consiste em determinar o limite de crédito pré-aprovado a ser ofertado a clientes elegíveis ao produto cartão, considerando simultaneamente retorno esperado, risco de inadimplência, capacidade de pagamento e regras operacionais de concessão. A base de dados contém informações de diferentes safras de clientes correntistas elegíveis ao cartão de crédito, assumindo-se ausência de correlação entre clientes de safras distintas para fins de modelagem. Na análise exploratória, uma safra de referência apresentou 13.808.309 registros totais antes da seleção da amostra experimental, entretanto, o período calendário correspondente à safra não foi disponibilizado.
+
+**Tabela 1: Variáveis utilizadas na modelagem**
+
+| Variável | Tipo | Descrição | Uso no modelo |
+|:---|:---|:---|:---|
+| `pd_produto` | Numérica contínua | Probabilidade de inadimplência do cliente no produto cartão, derivada do score interno da instituição parceira. | Parâmetro de risco na função objetivo e nas restrições de inadimplência. |
+| `score_propensao_contrato` | Numérica ordinal | Score que representa a propensão relativa de contratação do cartão. | Normalizado para compor $P_{contrato_i}$ na função objetivo. |
+| `delta_capacidade_pagamento` | Numérica monetária | Capacidade líquida de pagamento após compromissos financeiros observados em horizonte de 30 dias. | Parâmetro de teto individual de limite. |
+| `flag_filtros` | Binária | Indicador de restrição operacional ou de política para concessão. | Critério de elegibilidade. |
+| `limite_ofertado` | Numérica monetária | Limite historicamente ofertado ao cliente. | Usado no cálculo do baseline financeiro de inadimplência. |
+| `flag_contrato` | Binária | Indicador de contratação histórica do produto. | Define o recorte usado para cálculo dos baselines históricos. |
+| `over30mob3` | Binária | Indicador de atraso superior a 30 dias observado nos três primeiros meses após a contratação. | Base para inadimplência física e financeira observada. |
+| `token` | Categórica anonimizada | Identificador anonimizado do cliente. | Chave de rastreabilidade da saída. |
+
+<div align="center"> <sup>Variáveis utilizadas diretamente na modelagem e na validação do algoritmo.</sup> </div>
+
+&emsp; As variáveis preditivas de risco e propensão são tratadas como parâmetros de entrada. Assim, o trabalho não tem como objetivo construir um score de crédito ou estimar inadimplência, mas utilizar indicadores já disponíveis para resolver o problema de alocação de limites sob restrições explícitas.
+
+### 3.2. Pré-processamento e Elegibilidade
+
+O pipeline implementado lê arquivos em formato CSV e valida a presença das colunas esperadas. Campos numéricos vazios, ou representados por `null`, `none` e `nan`, são convertidos para zero antes da montagem do problema linear, padronizando a leitura e evitando falhas de execução. No caso de `delta_capacidade_pagamento`, essa decisão é conservadora: valores ausentes passam a ser tratados como ausência de margem líquida e, portanto, levam à exclusão pela regra de elegibilidade. Em seguida, aplica-se uma regra de elegibilidade: clientes com `flag_filtros = 1` ou `delta_capacidade_pagamento <= 0` são excluídos da concessão. Na matriz do modelo, essa exclusão é representada por limite superior igual a zero.
+
+&emsp; A implementação experimental seleciona 10 clientes por execução. Essa escolha não tem finalidade inferencial nem pretende representar estatisticamente uma carteira de crédito massificada. Trata-se de uma simplificação da primeira versão do algoritmo, cujo objetivo é validar a montagem do problema linear, o funcionamento do Simplex manual, o controle das restrições e a equivalência com um solver de referência. Para garantir diversidade de perfis de risco na amostra reduzida, os clientes elegíveis são ordenados por `pd_produto` e selecionados em dez pontos igualmente espaçados da distribuição ordenada, preservando diferentes faixas de risco dentro da instância de teste.
+
+&emsp; O `score_propensao_contrato` não é tratado como probabilidade absoluta de contratação, mas como medida relativa de propensão entre clientes. Por isso, ele é convertido para o intervalo $[0,1]$ por normalização min-max, calculada sobre a base inteira de clientes elegíveis, e não apenas sobre os 10 clientes selecionados. Essa transformação foi escolhida porque preserva a ordenação original do score, mantém a interpretação relativa entre clientes e produz um fator compatível com a função objetivo linear. Como limitação, a normalização min-max pode ser sensível a outliers, pois valores extremos de mínimo ou máximo deslocam a escala de todos os demais clientes. A transformação é dada por:
+
+$$
+P_{contrato_i} =
+\frac{score_{propensao_i} - \min(score_{propensao})}
+{\max(score_{propensao}) - \min(score_{propensao})}
+$$
+
+### 3.3. Formulação Matemática
+
+O problema foi formulado como um modelo de Programação Linear. Para cada cliente $i$, a variável de decisão $L_i$ representa o limite de crédito recomendado. O objetivo é maximizar o retorno líquido esperado da carteira, combinando receita de interchange, propensão relativa de contratação e perda esperada por inadimplência.
+
+&emsp; A função objetivo é:
+
+$$
+\max Z = \sum_i L_i \cdot P_{contrato_i} \cdot (T \cdot u \cdot r_{ic} - PD_i \cdot LGD)
+$$
+
+**Tabela 2: Parâmetros do modelo**
+
+| Parâmetro | Valor | Justificativa |
+|:---|:---:|:---|
+| $T$ | 22 meses | Tempo médio de permanência no produto informado pelo parceiro; compatibiliza a receita acumulada com a escala da PD ever-default. |
+| $u$ | 0,75 | Valor central da faixa operacional de utilização de limite de 70% a 80%, informada na reunião inicial do projeto. |
+| $r_{ic}$ | 0,0175 | Taxa de interchange informada na reunião inicial do projeto e compatível com referências de mercado do setor de cartões. |
+| $LGD$ | 0,80 | Parâmetro fixo fornecido pelo parceiro para perda dado o default. |
+| $\rho$ | 0,25 | Aproximação operacional fornecida pelo parceiro para compatibilizar a escala de `pd_produto` com a inadimplência observada em `over30mob3`. |
+| $L_{max}$ | R$ 25.000,00 | Limite máximo informado pelo parceiro. |
+| $L_{min}$ | R$ 200,00 | Piso operacional de concessão definido como política do projeto. |
+| Múltiplo operacional | R$ 50,00 | Regra operacional de arredondamento definida como política do projeto. |
+| $B$ | R$ 10.000,00 | Controle agregado utilizado nos cenários controlados da versão v1; na versão v2, é calibrado a partir do apetite de crédito da instituição parceira. |
+
+<div align="center"> <sup>Resumo dos principais parâmetros utilizados no modelo.</sup> </div>
+
+&emsp; O fator $\rho$ representa a razão operacional observada entre a inadimplência em `over30mob3` e a probabilidade de inadimplência do produto. Em termos práticos, ele permite comparar uma carteira otimizada em escala de $PD_i$ com baselines históricos calculados a partir de inadimplência observada.
+
+&emsp; Com os parâmetros de referência, a receita unitária acumulada é $T \cdot u \cdot r_{ic} = 0{,}28875$. O limiar de rentabilidade individual é:
+
+$$
+PD^* = \frac{T \cdot u \cdot r_{ic}}{LGD}
+= \frac{0{,}28875}{0{,}80}
+\approx 0{,}361
+$$
+
+&emsp; Dessa forma, clientes com $PD_i$ superior ao limiar tendem a apresentar coeficiente negativo na função objetivo, sendo naturalmente preteridos pelo solver quando há alternativas com retorno esperado positivo.
+
+&emsp; O modelo consolidado implementado pode ser descrito como:
+
+$$
+\max Z = \sum_i L_i \cdot P_{contrato_i} \cdot (T \cdot u \cdot r_{ic} - PD_i \cdot LGD)
+$$
+
+Sujeito a:
+
+
+$$
+L_i \leq \min(\alpha_i \cdot CP_i,\ L_{max}) \quad \forall i
+$$
+
+$$
+\sum_i L_i \leq B
+$$
+
+$$
+\sum_i (\rho \cdot PD_i - InadFin_{base}) \cdot L_i \leq 0
+$$
+
+$$
+L_i \geq 0 \quad \forall i
+$$
+
+&emsp; Nessa formulação, $CP_i$ corresponde ao `delta_capacidade_pagamento`, e $\alpha_i$ é um multiplicador de alavancagem por risco: 3,0 para clientes com $PD_i \leq 0{,}30$, 2,0 para clientes com $PD_i \leq 0{,}45$ e 1,0 para os demais. O parâmetro $B$ representa, na versão v1, um limite agregado de exposição utilizado para observar como o modelo distribui um volume restrito de crédito entre clientes com diferentes perfis de risco e retorno. Na versão v2, esse valor é calibrado a partir do apetite de crédito da instituição parceira ou do orçamento de carteira definido pela área responsável.
+
+&emsp; A formulação incorpora hipóteses simplificadoras necessárias para preservar o problema como Programação Linear: receita proporcional ao limite concedido, taxa média de utilização uniforme, LGD constante, receita restrita ao interchange e fator $\rho$ agregado para toda a carteira. Essas hipóteses delimitam o alcance do modelo e devem ser consideradas na interpretação dos resultados.
+
+### 3.4. Algoritmos de Otimização
+
+A resolução do problema formulado na Seção 3.3 foi implementada em duas variantes complementares: (i) uma implementação manual do método Simplex, utilizada para validar a corretude da formulação e da montagem do problema linear em instâncias reduzidas (Seção 3.4.1); e (ii) uma decomposição de Dantzig-Wolfe baseada em geração de colunas, adotada como motor de produção para suportar a escala da carteira massificada de cartões (Seção 3.4.2). As duas implementações partem da mesma formulação matemática e produzem soluções equivalentes nas instâncias em que ambas são aplicáveis, o que é explorado no procedimento de validação descrito na Seção 3.8.
+
+#### 3.4.1. Implementação Manual do Método Simplex
+
+O ponto de partida foi uma implementação manual do método Simplex em Python. Optou-se por não utilizar bibliotecas prontas de otimização na versão inicial para manter o modelo mais simples, transparente e controlável durante a etapa de validação algorítmica. Essa escolha favorece a rastreabilidade do procedimento, pois o funcionamento do tableau, das escolhas de pivô e das restrições pode ser acompanhado diretamente. Bibliotecas externas não são usadas para resolver o problema linear principal; `scipy.optimize.linprog` aparece apenas como solver de referência para validação, e NumPy é utilizado no fallback de enumeração de vértices do script de referência.
+
+&emsp; A implementação recebe o problema no formato $\max c^T x$ sujeito a $Ax \leq b$ e $x \geq 0$, constrói o tableau inicial com variáveis de folga e executa pivoteamentos sucessivos. A coluna pivô é escolhida segundo a regra de Dantzig, que seleciona o coeficiente mais negativo da linha objetivo, formulada na obra seminal que estabelece o método Simplex e ainda canônica na literatura de Programação Linear (DANTZIG, 1963). Já o pivoteamento é realizado por operações elementares de linha, equivalentes ao procedimento de eliminação de Gauss-Jordan, descrito de forma padrão na obra de referência em computação matricial (GOLUB; VAN LOAN, 2013).
+
+&emsp; Em caso de empate, adotou-se uma regra determinística baseada no primeiro índice encontrado, estratégia simples inspirada nas regras clássicas de desempate formalizadas para garantir terminação finita do Simplex e ainda referência usual nas implementações modernas do método (BLAND, 1977). O laço principal é limitado por `max_iteracoes = 1000`; se esse limite for atingido, a execução sinaliza não convergência. Para identificação de colunas básicas, utiliza-se tolerância absoluta de $10^{-9}$, reduzindo erros de classificação decorrentes de aritmética de ponto flutuante.
+
+&emsp; O procedimento implementado pode ser resumido no pseudocódigo a seguir.
+
+```text
+Entrada: matriz A, vetor b, vetor c, max_iteracoes
+Construir tableau inicial [A | I | b] e linha objetivo [-c | 0 | 0]
+Enquanto houver coeficiente negativo na linha objetivo:
+    selecionar coluna pivô pelo coeficiente mais negativo
+    selecionar linha pivô pelo teste da razão mínima
+    se não houver linha pivô válida:
+        sinalizar problema ilimitado
+    normalizar a linha pivô
+    zerar a coluna pivô nas demais linhas
+    incrementar contador de iterações
+    se contador atingir max_iteracoes:
+        sinalizar não convergência
+Extrair solução pelas colunas básicas
+Retornar solução, valor ótimo e número de iterações
+```
+
+&emsp; O critério de parada ocorre quando não há coeficientes negativos na linha objetivo, caracterizando otimalidade para o problema em forma padrão de maximização. Nos testes unitários, a tolerância de $10^{-9}$ é empregada nas comparações diretas de tableau, pivoteamento, solução e valor ótimo; a tolerância de $10^{-6}$ é usada em problemas sintéticos com mais variáveis, nos quais há maior acúmulo de erro numérico.
+
+#### 3.4.2. Decomposição de Dantzig-Wolfe para Escalabilidade
+
+A implementação descrita na Seção 3.4.1 é suficiente para validar a formulação em instâncias reduzidas, mas não escala para a base de clientes utilizada em produção. Em cenários de crédito massificado, uma única safra pode envolver milhões de registros, regime no qual a aplicação direta do Simplex tabular se torna inviável: a memória requerida pelo tableau cresce na ordem de $N \times N$, comprometendo a viabilidade computacional.
+
+&emsp; Para endereçar essa limitação sem alterar a formulação matemática da Seção 3.3, foi implementada uma variante baseada na Decomposição de Dantzig-Wolfe, cuja formulação original permanece a referência canônica da técnica e ainda é citada como base teórica das implementações modernas de geração de colunas (DANTZIG; WOLFE, 1960). A técnica explora uma característica estrutural do problema: a maior parte das restrições é separável por cliente — os limites superiores individuais $L_i \leq u_i$ — enquanto apenas duas restrições acoplam todos os clientes simultaneamente: o volume agregado $\sum_i L_i \leq B$ e a inadimplência financeira $\sum_i (\rho \cdot PD_i - InadFin_{base}) \cdot L_i \leq 0$. Essa decomposição em "muitas restrições simples + poucas restrições complicadas" é precisamente o cenário em que a geração de colunas se mostra eficiente, conforme sistematizado no survey de referência sobre o tema, que permanece o panorama consolidado das aplicações da técnica (LÜBBECKE; DESROSIERS, 2005).
+
+&emsp; A solução é reescrita como combinação convexa de propostas extremas de carteira $\lambda_p$, cada uma representando uma alocação viável em termos dos limites individuais. Em vez de operar sobre $N$ variáveis $L_i$, o problema mestre passa a operar sobre poucas variáveis $\lambda_p$ e apenas três restrições (volume, inadimplência financeira e simplex de convexidade), reduzindo drasticamente a dimensão do problema linear resolvido a cada iteração. As novas colunas $\lambda_p$ são geradas iterativamente por um subproblema de precificação que, dado o vetor de preços duais $(\pi_{vol}, \pi_{risco}, \sigma)$ extraído da solução atual do mestre, decide para cada cliente o limite que maximiza o custo reduzido:
+
+$$
+rc_i = c_i - \pi_{vol} - \pi_{risco} \cdot (\rho \cdot PD_i - InadFin_{base})
+$$
+
+$$
+L_i = u_i \text{ se } rc_i > 0,\ 0 \text{ caso contrário}
+$$
+
+&emsp; A iteração se encerra quando o custo reduzido máximo da nova coluna é não positivo dentro de uma tolerância $\varepsilon$, condição de otimalidade equivalente à do Simplex padrão (LÜBBECKE; DESROSIERS, 2005). A solução contínua final é então recuperada como $L_i = \sum_p \lambda_p^* \cdot u_i \cdot mask_{p,i}$, sobre a qual se aplicam o pós-processamento operacional (Seção 3.5) e o laço externo de controle de inadimplência física descrito a seguir.
+
+&emsp; O pseudocódigo do procedimento é apresentado a seguir.
+
+```text
+Entrada: coeficientes c, limites u, coeficientes de risco, volume B
+Inicializar mestre com 1 coluna trivial (lambda_0)
+Repetir:
+    resolver LP mestre -> obter lambda* e preços duais (pi_vol, pi_risco, sigma)
+    para cada cliente i (vetorizado):
+        rc_i = c_i - pi_vol - pi_risco * coef_risco_i
+        L_i = u_i se rc_i > 0, senão 0
+    calcular custo reduzido rc_col da nova coluna
+    se rc_col <= epsilon:
+        sinalizar otimalidade e parar
+    senão:
+        adicionar a nova coluna ao mestre
+Recuperar solução L_i = soma_p lambda_p* * u_i * mask_p_i
+Retornar L, valor ótimo, número de iterações
+```
+
+&emsp; Como a restrição de inadimplência física não é linear (depende da média condicional de $PD_i$ entre os aprovados) e, portanto, não pode ser incorporada diretamente ao problema linear, foi implementado um laço externo de controle. Após o pós-processamento, a métrica física é recalculada; caso ultrapasse o baseline histórico, o baseline financeiro $InadFin_{base}$ utilizado pela restrição linear é reduzido em $\min(0{,}01,\ InadFin_{base})$, e a decomposição é reexecutada. Em condições normais, observou-se convergência em zero a três iterações externas.
+
+&emsp; A vetorização do subproblema de precificação por meio de NumPy permite que cada iteração da decomposição seja processada em complexidade linear em $N$, mesmo para bases na ordem de $10^6$ clientes. Como o problema mestre opera apenas sobre o número de colunas geradas (tipicamente entre duas e dez), seu custo computacional é desprezível diante do subproblema. Essa propriedade tornou viável a execução da versão v2 sobre a base massificada em segundo plano, dentro da janela operacional definida para rotinas de calibração de política de crédito.
+
+### 3.5. Pós-processamento das Recomendações
+
+A solução do Simplex é contínua, enquanto a política operacional de crédito exige limites discretizados. Por isso, após a otimização, os limites são arredondados para baixo em múltiplos de R$ 50,00 e limites finais inferiores a R$ 200,00 são descartados. Esses valores foram definidos conforme parâmetros operacionais estabelecidos pela instituição parceira no início do projeto e formalizados no TAPI, documento de escopo em que o parceiro descreve o desafio, as restrições operacionais e os entregáveis esperados.
+
+&emsp; Após o arredondamento, o algoritmo calcula receita esperada, perda esperada, resultado líquido e status final de cada cliente. Em seguida, verifica a inadimplência física da carteira recomendada, calculada pela média de $PD_i$ dos clientes aprovados convertida pela razão $\rho$. Caso essa métrica ultrapasse o baseline histórico, o algoritmo reduz progressivamente o baseline financeiro usado na restrição de risco e reexecuta o modelo. O passo de redução é definido como $\min(0{,}01, InadFin_{base})$, e a iteração é interrompida quando o controle físico é aprovado, quando o passo é nulo ou quando o baseline financeiro atinge zero. Esse procedimento torna a solução mais conservadora sem introduzir variáveis binárias no problema linear.
+
+### 3.6. Segmentação dos Clientes para Análise de Resultados
+
+A solução do problema de otimização produz uma recomendação individual de limite por cliente, mas a interpretação operacional dessas recomendações exige agregação em grupos analíticos compreensíveis para as equipes de crédito. Para isso, foi implementado um módulo de segmentação que classifica os clientes em clusters discretos a partir de três dimensões já reconhecidas pela instituição parceira: faixa de score interno de risco, faixa de renda estimada e faixa etária.
+
+&emsp; A segmentação não interfere na decisão de otimização — ela é aplicada exclusivamente sobre a saída do solver e tem como finalidade apoiar a análise agregada dos limites recomendados, da perda esperada, da taxa de aprovação e da rentabilidade líquida por perfil de carteira. Cada cliente recebe um identificador composto no formato `S{n}|R{n}|{faixa}`, em que `S{n}` representa o decil de score, `R{n}` a faixa de renda e `{faixa}` a categoria etária. Esse identificador permite agrupar os resultados sem expor a identidade individual dos clientes e viabiliza comparações consistentes entre execuções com diferentes parâmetros do modelo.
+
+&emsp; Optou-se por uma segmentação determinística baseada em regras de negócio, em detrimento de métodos não supervisionados como $k$-means ou DBSCAN, por três razões principais. Em primeiro lugar, a interpretabilidade direta dos clusters facilita o diálogo com a equipe de crédito, que já opera com essas faixas em sua rotina analítica. Em segundo lugar, a estabilidade dos identificadores entre execuções é necessária para a auditoria e a comparação histórica de cenários, característica que métodos baseados em distância não garantem quando a base de entrada se altera. Em terceiro lugar, a ausência de hiperparâmetros a calibrar simplifica a manutenção em ambiente produtivo e elimina a necessidade de reavaliação periódica de modelos auxiliares.
+
+&emsp; O módulo de clusterização é implementado de forma vetorizada com NumPy e opera em complexidade $O(N)$ sobre a base de saída. Em uma base de $10^6$ clientes, o tempo típico de construção dos identificadores fica abaixo de um segundo, o que torna a segmentação compatível com o ciclo de execução assíncrona descrito na Seção 3.7.
+
+### 3.7. Arquitetura de Implementação
+
+A solução foi implementada como uma aplicação modular composta por três camadas principais: um motor de otimização em Python, uma camada de aplicação que orquestra requisições e persiste resultados, e uma infraestrutura assíncrona que executa cargas pesadas fora do ciclo de requisição HTTP. A decisão de separar essas camadas decorre de uma diferença operacional: a interação com o usuário precisa ser responsiva, enquanto a execução do solver sobre a base completa pode levar segundos a minutos. Manter ambos os fluxos no mesmo processo síncrono comprometeria a disponibilidade da aplicação durante execuções longas.
+
+&emsp; **Motor de otimização.** Foi desenvolvido em Python e organizado em módulos com responsabilidades bem delimitadas: a função objetivo, as restrições e funções de elegibilidade, a implementação manual do Simplex descrita na Seção 3.4.1 e a decomposição de Dantzig-Wolfe descrita na Seção 3.4.2. NumPy é utilizado para vetorização do subproblema de precificação e das operações sobre vetores de coeficientes, restrições e baselines, permitindo processar bases na ordem de $10^6$ clientes com tempo compatível com o ciclo de calibração de política. SciPy é utilizado apenas como solver de referência (`scipy.optimize.linprog` com método HiGHS) para validação cruzada da implementação manual em instâncias reduzidas, conforme detalhado na Seção 3.8.
+
+&emsp; **Camada de aplicação.** A interface HTTP foi implementada com FastAPI, framework Python ASGI escolhido pela validação automática de contratos de entrada e saída via Pydantic, pela geração nativa de documentação OpenAPI e pelo desempenho compatível com cargas concorrentes. A persistência utiliza PostgreSQL acessado por meio do ORM SQLAlchemy, opção adotada pela necessidade de transações consistentes em operações de gravação concorrente de resultados, exportações e logs de auditoria. A arquitetura interna segue um padrão em camadas (router → service → repository → models), separando explicitamente entrada HTTP, regras de aplicação, persistência e mapeamento de dados. Essa separação evita que regras de negócio se acumulem nos controladores HTTP e permite reutilizar a camada de serviço tanto a partir de requisições síncronas quanto a partir de tarefas assíncronas.
+
+&emsp; **Infraestrutura assíncrona.** Para desacoplar a chamada HTTP da execução matemática, foi adotado o padrão de fila de tarefas. Celery foi escolhido como framework de workers em segundo plano, com Redis atuando simultaneamente como broker de mensagens e backend de resultados. O fluxo segue o padrão *event-driven*: ao receber uma requisição de otimização, a API registra a execução com status `PENDING`, publica uma tarefa em uma fila dedicada e retorna imediatamente com o identificador da execução; um worker dedicado consome a tarefa, executa o solver, persiste os resultados em PostgreSQL e atualiza o status. O cliente acompanha a execução por polling em um endpoint de status, transitando por `PENDING → QUEUED → VALIDATING_DATASET → RUNNING_OPTIMIZATION → SAVING_RESULTS → COMPLETED` (ou `FAILED` em caso de erro). Filas separadas (`optimization`, `results` e `exports`) garantem isolamento entre cargas distintas: uma exportação demorada não bloqueia a execução de uma nova otimização nem o registro de novos cenários.
+
+&emsp; **Containerização e reprodutibilidade.** A aplicação é distribuída via Docker, com Docker Compose orquestrando quatro serviços: a API FastAPI, o banco PostgreSQL, o broker Redis e o worker Celery. Essa configuração permite reproduzir o ambiente de execução localmente e padronizar o deploy, ao isolar dependências em imagens versionadas. Variáveis de ambiente concentradas em arquivos `.env` controlam parâmetros como URL do banco, broker do Celery, política de CORS e diretórios de armazenamento, facilitando a transição entre ambientes de desenvolvimento, teste e produção.
+
+&emsp; **Qualidade de código.** A implementação é controlada por uma suíte automatizada com cobertura tanto unitária quanto de integração. No nível unitário, são testados os módulos individuais: montagem do tableau e operações do Simplex, cálculo dos coeficientes da função objetivo, funções de elegibilidade, geração de colunas da decomposição de Dantzig-Wolfe e regras de pós-processamento. No nível de integração, são executados fluxos *end-to-end* envolvendo a API, a persistência, a geração de exportações em CSV e Excel, e os consumidores das filas Celery. Os testes utilizam `pytest` e `unittest`, com banco SQLite temporário e broker em memória para garantir isolamento e reprodutibilidade.
+
+### 3.8. Validação Experimental
+
+A validação realizada nesta etapa deve ser interpretada como prova de conceito algorítmica, não como validação estatística de desempenho em crédito massificado. O uso de arquivos controlados com 10 clientes decorre da primeira versão do algoritmo e tem como finalidade verificar se a formulação é montada corretamente, se o Simplex manual converge para soluções coerentes, se as restrições são respeitadas e se o pós-processamento preserva as regras operacionais.
+
+&emsp; O protocolo de validação combinou três frentes. A primeira foi composta por testes unitários da função objetivo e das etapas internas do Simplex, incluindo montagem do tableau, escolha de pivôs, pivoteamento, extração da solução, identificação de problema ilimitado e resolução de problemas lineares sintéticos com ótimos analíticos conhecidos. A segunda consistiu na comparação da solução contínua e dos status finais com um solver de referência baseado em `scipy.optimize.linprog(method="highs")`, executado sobre a mesma matriz $A$, vetor $b$, vetor $c$ e regras de pós-processamento. Diferenças entre os solvers são avaliadas por tolerância numérica, e não por igualdade matemática exata de ponto flutuante; na comparação reportada, diferenças contínuas são analisadas com precisão de $10^{-6}$, enquanto o fallback por enumeração de vértices utiliza tolerância de viabilidade de $10^{-7}$.
+
+&emsp; A terceira frente utilizou três cenários CSV controlados, cada um com 10 clientes elegíveis: um cenário principal com baseline histórico positivo, um cenário com baseline de inadimplência igual a zero e um cenário de perfil alternativo, no qual valores de risco, propensão, limites superiores e histórico de inadimplência são modificados para alterar a composição ótima. Esses cenários foram construídos para exercitar comportamentos específicos do algoritmo: solução ótima positiva, solução nula por restrição de risco e redistribuição do volume entre clientes com perfis diferentes.
+
+&emsp; Para cada cenário, foram registrados o número de iterações do Simplex, o valor ótimo contínuo, o volume final aprovado, a quantidade de clientes aprovados, o status do controle de inadimplência física e as diferenças entre a solução manual e a solução do solver de referência.
+
+&emsp; Os procedimentos descritos acima cobrem a validação algorítmica da versão v1 indicada na Tabela 3, focada na corretude da implementação em cenários controlados. Para a versão v2, executada sobre a base massificada por meio da decomposição de Dantzig-Wolfe, foi adotado um protocolo complementar de validação cruzada: a equivalência numérica entre a solução produzida pelo motor de produção e a solução do Simplex manual foi verificada em subamostras controladas, garantindo que o algoritmo escalável converge para os mesmos ótimos do algoritmo de referência. As métricas de desempenho, estabilidade e ganho de carteira observadas na execução da v2 são reportadas nas seções subsequentes.
+
 ## 4. Trabalhos Relacionados
 
 ### 4.1. Trabalhos
@@ -202,15 +451,30 @@ ScienceDirect, SpringerLink, INFORMS PubsOnline e ResearchGate.
 ## 7. Conclusão 
 ## 8. Referências
 
+AGÊNCIA BRASIL. *Mercado de cartão de crédito cresce 30,9% entre 2019 e 2022*. Brasília, 28 maio 2023. Disponível em: https://agenciabrasil.ebc.com.br/economia/noticia/2023-05/mercado-de-cartao-de-credito-cresce-309-entre-2019-e-2022. Acesso em: 26 maio 2026.
+
 ALFONSO-SÁNCHEZ, S. et al. Optimizing credit limit adjustments under adversarial
 goals using reinforcement learning. *European Journal of Operational Research*,
 Amsterdam, v. 315, n. 2, p. 802–817, 2024.
 DOI: 10.1016/j.ejor.2023.12.025.
 
-SOHN, S. Y.; LIM, K. T.; JU, Y. Optimization strategy of credit line management
-for credit card business. *Computers and Operations Research*, Oxford, v. 48,
-p. 81–88, 2014. DOI: 10.1016/j.cor.2014.02.021.
+BLAND, Robert G. New finite pivoting rules for the simplex method. *Mathematics of Operations Research*, v. 2, n. 2, p. 103-107, 1977. DOI 10.1287/moor.2.2.103.
+
+DANTZIG, George B. *Linear Programming and Extensions*. Princeton: Princeton University Press, 1963. DOI 10.7249/R366.
+
+DANTZIG, George B.; WOLFE, Philip. Decomposition principle for linear programs. *Operations Research*, v. 8, n. 1, p. 101-111, 1960. DOI 10.1287/opre.8.1.101.
+
+GOLUB, Gene H.; VAN LOAN, Charles F. *Matrix Computations*. 4. ed. Baltimore: Johns Hopkins University Press, 2013. DOI 10.56021/9781421407944.
+
+LÜBBECKE, Marco E.; DESROSIERS, Jacques. Selected topics in column generation. *Operations Research*, v. 53, n. 6, p. 1007-1023, 2005. DOI 10.1287/opre.1050.0234.
+
+THOMAS, Lyn C.; CROOK, Jonathan; EDELMAN, David. *Credit Scoring and Its Applications*. 2. ed. Philadelphia: SIAM, 2017. DOI 10.1137/1.9781611974560.
 
 TRENCH, M. S. et al. Managing credit lines and prices for Bank One credit cards.
 *Interfaces*, Hanover, v. 33, n. 5, p. 4–21, 2003.
 DOI: 10.1287/inte.33.5.4.19245.
+
+SOHN, S. Y.; LIM, K. T.; JU, Y. Optimization strategy of credit line management
+for credit card business. *Computers and Operations Research*, Oxford, v. 48,
+p. 81–88, 2014. DOI: 10.1016/j.cor.2014.02.021.
+
