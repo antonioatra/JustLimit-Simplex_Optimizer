@@ -447,8 +447,24 @@ ScienceDirect, SpringerLink, INFORMS PubsOnline e ResearchGate.
 *"credit line management Markov decision process"*.
 
 ## 5. Resultados
+Dadas as duas safras M1 e M2, cada uma contendo 500 mil registros e os mesmos tokens de clientes, adotou-se uma estratégia de amostragem pareada. Foram sorteados aleatoriamente 150 mil tokens, preservando o mesmo conjunto de clientes nas duas safras. A partir desses tokens, construiu-se o **recorte A** com as observações da safra M1 e o **recorte B** com as observações da safra M2. Essa escolha permite comparar os resultados entre safras controlando a composição da amostra, uma vez que os clientes analisados são os mesmos em ambos os períodos.
+
+&emsp; Inicialmente, o modelo foi executado nos recortes A e B mantendo fixos os parâmetros globais de referência: LGD igual a 0,80, volume_max igual a R$10.000, taxa de uso igual a 0,75 e limite máximo individual igual a R$25.000. Em seguida, foram definidos cenários alternativos por meio da alteração de dois parâmetros globais selecionados, LGD e volume_max, de modo a avaliar a sensibilidade da solução ótima a mudanças nas premissas econômicas e operacionais. Assim, obteve-se A2 a partir do recorte A com LGD igual a 0,90 e volume_max igual a R$15.000, e B2 a partir do recorte B com os mesmos parâmetros alterados.
+
+&emsp; A escolha de alterar volume_max foi apoiada pela análise dos preços sombra dos cenários base. Nos dois recortes, a restrição de volume total permaneceu ativa após o pós-processamento, com preço sombra de 0,133 no recorte A e 0,160 no recorte B. Em contrapartida, a restrição de inadimplência financeira apresentou preço sombra igual a zero nos dois casos, indicando que, sob os parâmetros base, o principal gargalo da solução foi o orçamento global de crédito, e não a restrição financeira de risco. Por isso, o cenário alternativo aumentou volume_max em 50%, de R$10.000 para R$15.000, combinado a um estresse conservador de LGD, de 0,80 para 0,90.
+
+&emsp; No cenário base, o recorte A apresentou 34.382 clientes elegíveis, 2 clientes aprovados, volume final de R$9.950 e valor final da função objetivo linear de R$1.354,45. O recorte B apresentou 41.816 clientes elegíveis, 2 clientes aprovados, volume final de R$9.950 e valor final de R$1.633,97. Nos cenários alternativos, A2 manteve 2 clientes aprovados, com volume final de R$14.950 e valor final de R$1.938,18, enquanto B2 manteve 2 clientes aprovados, com volume final de R$14.950 e valor final de R$2.350,87. A manutenção do número de aprovados, mesmo com aumento de volume_max, sugere que o orçamento global adotado ainda é bastante restritivo para amostras de 150 mil clientes.
+
+&emsp; Assim, as comparações principais são:
+- A vs B: efeito temporal, realçando a diferença entre safras com os mesmos clientes e os mesmos parâmetros;
+- A vs A2: sensibilidade dos parâmetros na safra M1;
+- B vs B2: sensibilidade dos parâmetros na safra M2;
+- (A2 - A) vs (B2 - B): consistência do efeito dos parâmetros entre safras.
+
+É válido ressaltar que M1 e M2 foram executadas separadamente, sem empilhamento no mesmo run REST, para evitar o problema dos tokens repetidos nas métricas agregadas. O uso do mesmo conjunto de 150 mil tokens em todas as execuções reduz o ruído amostral e torna as comparações pareadas mais defensáveis.
+
 ## 6. Análise e discussão
-## 7. Conclusão 
+## 7. Conclusão
 ## 8. Referências
 
 AGÊNCIA BRASIL. *Mercado de cartão de crédito cresce 30,9% entre 2019 e 2022*. Brasília, 28 maio 2023. Disponível em: https://agenciabrasil.ebc.com.br/economia/noticia/2023-05/mercado-de-cartao-de-credito-cresce-309-entre-2019-e-2022. Acesso em: 26 maio 2026.
