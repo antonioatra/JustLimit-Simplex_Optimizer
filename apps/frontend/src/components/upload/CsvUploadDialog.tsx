@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../../services/api'
 import type { ValidationIssue } from '../../services/types'
-import { validateCsvFile } from '../../services/csvValidation'
+import { validateDatasetFile } from '../../services/csvValidation'
 
 type CsvUploadDialogProps = {
   isOpen: boolean
@@ -37,7 +37,7 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
   const handleFileSelect = (selected: File | null) => {
     if (!selected) return
     resetValidationState()
-    const result = validateCsvFile(selected)
+    const result = validateDatasetFile(selected)
     if (!result.ok) {
       setValidationError(result.error)
       setFile(null)
@@ -100,7 +100,7 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
           <polyline points="17 8 12 3 7 8"></polyline>
           <line x1="12" y1="3" x2="12" y2="15"></line>
         </svg>
-        <h2 id="csv-upload-title" className="text-3xl font-bold text-[#00a8ff] mb-8">Upload CSV</h2>
+        <h2 id="csv-upload-title" className="text-3xl font-bold text-[#00a8ff] mb-8">Upload de base (CSV ou Parquet)</h2>
 
         <div
           className="w-full border-2 border-dashed border-gray-400 rounded-lg py-16 flex flex-col items-center justify-center mb-8"
@@ -117,7 +117,7 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
           </button>
           <input
             type="file"
-            accept=".csv"
+            accept=".csv,.parquet"
             className="hidden"
             ref={fileInputRef}
             onChange={e => handleFileSelect(e.target.files?.[0] || null)}
@@ -129,13 +129,13 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
 
         {uploadValid === true && (
           <div className="w-full mb-4 px-4 py-3 rounded-md bg-green-50 border border-green-200 text-green-800 text-sm font-medium">
-            CSV válido — {warningCount ?? 0} aviso(s)
+            Arquivo válido — {warningCount ?? 0} aviso(s)
           </div>
         )}
         {uploadValid === false && (
           <div className="w-full mb-4">
             <div className="px-4 py-3 rounded-md bg-red-50 border border-red-200 text-red-800 text-sm font-medium mb-2">
-              CSV inválido — {errorCount ?? 0} erro(s), {warningCount ?? 0} aviso(s)
+              Arquivo inválido — {errorCount ?? 0} erro(s), {warningCount ?? 0} aviso(s)
             </div>
             {issues.length > 0 && (
               <ul className="text-sm text-red-700 pl-4 list-disc flex flex-col gap-1 max-h-40 overflow-y-auto">
