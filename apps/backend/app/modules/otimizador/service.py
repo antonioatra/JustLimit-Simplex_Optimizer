@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any, Dict
 
 from sqlalchemy.orm import Session
@@ -13,6 +14,32 @@ from app.modules.simulacao.metrics import (
     calculate_risk_return_points,
 )
 from app.modules.simulacao.repository import simulation_repository
+from app.shared.csv_parser import REQUIRED_COLUMNS
+from app.shared.dataset_reader import ler_dataset
+
+
+# Tipos fixos das 17 colunas obrigatórias do CSV. DOUBLE para numéricos contínuos,
+# INTEGER para flags e scores inteiros, VARCHAR para safra/faixa de idade/token.
+# Evita inferência errada em colunas potencialmente 100% em branco.
+_TIPOS_CSV_VALIDACAO = {
+    "safra_ref_uso": "VARCHAR",
+    "score_interno": "INTEGER",
+    "pd_produto": "DOUBLE",
+    "score_generico_1": "INTEGER",
+    "score_generico_2": "INTEGER",
+    "capacidade_pagamento": "DOUBLE",
+    "delta_capacidade_pagamento": "DOUBLE",
+    "flag_filtros": "INTEGER",
+    "score_propensao_contrato": "DOUBLE",
+    "score_credito_cross": "DOUBLE",
+    "renda_estimada": "DOUBLE",
+    "fx_idade": "VARCHAR",
+    "limite_ofertado": "DOUBLE",
+    "flag_contrato": "INTEGER",
+    "flag_ativacao": "INTEGER",
+    "over30mob3": "DOUBLE",
+    "token": "VARCHAR",
+}
 
 
 class OptimizationService:
@@ -130,10 +157,14 @@ class OptimizationService:
                 "Validating dataset before solver execution.",
             )
 
-            rows = [
-                simulation_repository.dataset_row_to_dict(row)
-                for row in simulation_repository.get_all_dataset_rows(db, scenario.dataset_id)
-            ]
+            dataset = simulation_repository.get_dataset(db, scenario.dataset_id)
+            if not dataset or not dataset.file_path or not Path(dataset.file_path).is_file():
+                raise ValueError("Dataset file not found for scenario.")
+            dataset_df = ler_dataset(
+                dataset.file_path,
+                REQUIRED_COLUMNS,
+                tipos_csv=_TIPOS_CSV_VALIDACAO,
+            )
             parameters = {
                 "lgd": scenario.lgd,
                 "taxa_uso": scenario.taxa_uso,
@@ -155,7 +186,7 @@ class OptimizationService:
                 "Running optimization solver.",
             )
 
-            output = run_dw_solver(dataset_rows=rows, parameters=parameters)
+            out = run_dw_solver(dataset_df=dataset_df, parameters=parameters)
 
             optimization_repository.set_status(
                 db,
@@ -164,18 +195,22 @@ class OptimizationService:
                 "Saving optimization results.",
             )
 
-            from app.modules.resultados.repository import results_repository
+            from app.modules.otimizador.dw_pipeline import construir_tabela_resultados
+            from app.shared.storage import (
+                caminho_resultados,
+                escrever_resultados,
+                remover_resultados,
+            )
             from app.workers.results_worker import materialize_simulation_completed
 
-            results_repository.replace_client_results(
-                db=db,
-                run_id=run.id,
-                results=output.client_results,
-            )
+            caminho = caminho_resultados(run.id)
+            remover_resultados(caminho)
+            escrever_resultados(caminho, construir_tabela_resultados(dataset_df, out))
+            run.results_prefix = caminho
 
             simulation_metrics = calculate_aggregate_metrics(
-                rows,
-                output.client_results,
+                dataset_df,
+                out.novo_limite,
                 lgd=scenario.lgd,
                 taxa_uso=scenario.taxa_uso,
                 tempo_medio_meses=22,
@@ -187,8 +222,8 @@ class OptimizationService:
                 **simulation_metrics,
             )
             for dimension, data in calculate_distributions(
-                rows,
-                output.client_results,
+                dataset_df,
+                out.novo_limite,
                 lgd=scenario.lgd,
                 taxa_uso=scenario.taxa_uso,
                 tempo_medio_meses=22,
@@ -206,8 +241,8 @@ class OptimizationService:
                 scenario_id=scenario.id,
                 dimension="risk_return",
                 data=calculate_risk_return_points(
-                    rows,
-                    output.client_results,
+                    dataset_df,
+                    out.novo_limite,
                     lgd=scenario.lgd,
                     taxa_uso=scenario.taxa_uso,
                     tempo_medio_meses=22,
@@ -217,15 +252,15 @@ class OptimizationService:
                 db,
                 run_id=run.id,
                 scenario_id=scenario.id,
-                clusters=calculate_cluster_impact(rows, output.client_results),
+                clusters=calculate_cluster_impact(dataset_df, out.novo_limite),
             )
 
             completed = optimization_repository.mark_completed(
                 db=db,
                 run=run,
-                solver_name=output.solver_name,
-                objective_value=output.objective_value,
-                metadata=output.metadata,
+                solver_name=out.solver_name,
+                objective_value=out.objective_value,
+                metadata=out.metadata,
             )
 
             materialize_simulation_completed.delay(

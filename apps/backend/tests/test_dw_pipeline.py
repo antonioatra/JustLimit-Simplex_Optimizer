@@ -13,6 +13,7 @@ O que é testado
 """
 
 import numpy as np
+import pandas as pd
 
 from app.modules.otimizador.constraints import (
     LIMITE_MAXIMO,
@@ -23,6 +24,7 @@ from app.modules.otimizador.constraints import (
 )
 from app.modules.otimizador.dw_pipeline import (
     executar_dw_com_controle_fisico,
+    iter_client_results,
     run_dw_solver,
 )
 from app.modules.otimizador.objective import calcular_c
@@ -37,6 +39,18 @@ _PARAMS = {
     "limite_minimo": 200.0,
     "limite_maximo": 25000.0,
 }
+
+
+def _solve(rows, params):
+    """Roda o solver convertendo a lista de dicts em DataFrame."""
+    return run_dw_solver(dataset_df=pd.DataFrame(rows), parameters=params)
+
+
+def _results(rows, params):
+    """Materializa os client_results (via gerador de streaming) para asserções."""
+    df = pd.DataFrame(rows)
+    out = run_dw_solver(dataset_df=df, parameters=params)
+    return [r for chunk in iter_client_results(df, out) for r in chunk]
 
 
 def make_row(token: str, **overrides):
@@ -79,83 +93,78 @@ class TestRunDwSolver:
 
     def test_um_resultado_por_cliente(self):
         rows = base_dataset()
-        output = run_dw_solver(rows, _PARAMS)
-        assert len(output.client_results) == len(rows)
+        results = _results(rows, _PARAMS)
+        assert len(results) == len(rows)
 
     def test_solver_name_indica_dantzig_wolfe(self):
-        output = run_dw_solver(base_dataset(), _PARAMS)
+        output = _solve(base_dataset(), _PARAMS)
         assert "dantzig" in output.solver_name.lower()
 
     def test_cliente_inelegivel_por_filtro_recebe_zero(self):
         rows = base_dataset() + [make_row("inelegivel", flag_filtros=1)]
-        output = run_dw_solver(rows, _PARAMS)
-        por_token = {r["token"]: r for r in output.client_results}
+        por_token = {r["token"]: r for r in _results(rows, _PARAMS)}
         assert por_token["inelegivel"]["novo_limite"] == 0.0
 
     def test_cliente_capacidade_zero_recebe_zero(self):
         rows = base_dataset() + [make_row("sem_cap", delta_capacidade_pagamento=0.0)]
-        output = run_dw_solver(rows, _PARAMS)
-        por_token = {r["token"]: r for r in output.client_results}
+        por_token = {r["token"]: r for r in _results(rows, _PARAMS)}
         assert por_token["sem_cap"]["novo_limite"] == 0.0
 
     def test_novo_limite_e_zero_ou_multiplo_50_acima_do_piso(self):
-        output = run_dw_solver(base_dataset(), _PARAMS)
-        for r in output.client_results:
+        for r in _results(base_dataset(), _PARAMS):
             limite = r["novo_limite"]
             assert limite == 0.0 or (limite >= LIMITE_MINIMO and limite % MULTIPLO_LIMITE == 0)
 
     def test_novo_limite_respeita_teto_individual(self):
         rows = base_dataset()
-        output = run_dw_solver(rows, _PARAMS)
-        por_token = {r["token"]: r for r in output.client_results}
+        por_token = {r["token"]: r for r in _results(rows, _PARAMS)}
         for row in rows:
             mult = 3.0 if row["pd_produto"] <= 0.30 else (2.0 if row["pd_produto"] <= 0.45 else 1.0)
             teto = min(row["delta_capacidade_pagamento"] * mult, _PARAMS["limite_maximo"])
             assert por_token[row["token"]]["novo_limite"] <= teto + 1e-9
 
     def test_objective_value_soma_rentabilidades(self):
-        output = run_dw_solver(base_dataset(), _PARAMS)
-        soma = round(sum(r["rentabilidade_esperada"] for r in output.client_results), 2)
+        output = _solve(base_dataset(), _PARAMS)
+        results = _results(base_dataset(), _PARAMS)
+        soma = round(sum(r["rentabilidade_esperada"] for r in results), 2)
         assert output.objective_value == soma
 
     def test_lgd_maior_nao_aumenta_volume_concedido(self):
         rows = base_dataset()
-        volume_baixo_lgd = sum(r["novo_limite"] for r in run_dw_solver(rows, {**_PARAMS, "lgd": 0.30}).client_results)
-        volume_alto_lgd = sum(r["novo_limite"] for r in run_dw_solver(rows, {**_PARAMS, "lgd": 0.80}).client_results)
+        volume_baixo_lgd = sum(r["novo_limite"] for r in _results(rows, {**_PARAMS, "lgd": 0.30}))
+        volume_alto_lgd = sum(r["novo_limite"] for r in _results(rows, {**_PARAMS, "lgd": 0.80}))
         assert volume_alto_lgd <= volume_baixo_lgd + 1e-9
 
     def test_dataset_vazio_retorna_vazio(self):
-        output = run_dw_solver([], _PARAMS)
-        assert output.client_results == []
+        output = _solve([], _PARAMS)
+        assert _results([], _PARAMS) == []
         assert output.objective_value == 0.0
 
     def test_sem_contratos_nao_quebra(self):
         rows = [make_row(f"c{i}", flag_contrato=0) for i in range(3)]
-        output = run_dw_solver(rows, _PARAMS)
-        assert len(output.client_results) == 3
+        assert len(_results(rows, _PARAMS)) == 3
 
     def test_baseline_zero_libera_credito_aos_lucrativos(self):
         # Contratos sem default histórico (over30=0) → base financeira = 0.
         # R3 não-vinculante: clientes lucrativos devem receber limite (não carteira zerada).
         rows = [make_row(f"c{i}", pd_produto=0.10, over30mob3=0.0, flag_contrato=1) for i in range(4)]
-        output = run_dw_solver(rows, _PARAMS)
-        aprovados = [r for r in output.client_results if r["novo_limite"] > 0]
+        aprovados = [r for r in _results(rows, _PARAMS) if r["novo_limite"] > 0]
         assert len(aprovados) > 0
 
     def test_resultado_deterministico(self):
         rows = base_dataset()
-        a = [r["novo_limite"] for r in run_dw_solver(rows, _PARAMS).client_results]
-        b = [r["novo_limite"] for r in run_dw_solver(rows, _PARAMS).client_results]
+        a = [r["novo_limite"] for r in _results(rows, _PARAMS)]
+        b = [r["novo_limite"] for r in _results(rows, _PARAMS)]
         assert a == b
 
     def test_client_results_tem_campos_do_contrato(self):
-        output = run_dw_solver(base_dataset(), _PARAMS)
+        results = _results(base_dataset(), _PARAMS)
         esperados = {
             "token", "novo_limite", "limite_atual", "variacao_absoluta",
             "variacao_percentual", "decisao", "decil_risco", "perfil_risco",
             "receita_esperada", "perda_esperada", "rentabilidade_esperada", "raw_data",
         }
-        assert esperados.issubset(set(output.client_results[0].keys()))
+        assert esperados.issubset(set(results[0].keys()))
 
 
 class TestExecutarDwComControleFisico:
@@ -221,3 +230,22 @@ class TestParametrizacaoEconomica:
         delta = np.array([100000.0])
         pd = np.array([0.10])
         assert calcular_limites_superiores(delta, pd)[0] == LIMITE_MAXIMO
+
+
+class TestRawDataSemNaN:
+    """raw_data deve usar None (não NaN) — JSON estrito do Postgres rejeita NaN."""
+
+    def test_celula_em_branco_vira_none_no_raw_data(self):
+        import json
+
+        rows = base_dataset()
+        df = pd.DataFrame(rows)
+        df.loc[0, "limite_ofertado"] = np.nan  # célula em branco lida do arquivo
+        output = run_dw_solver(dataset_df=df, parameters=_PARAMS)
+        results = [r for chunk in iter_client_results(df, output) for r in chunk]
+
+        raw = results[0]["raw_data"]
+        assert raw["limite_ofertado"] is None
+        # serializável em JSON estrito (sem token NaN)
+        texto = json.dumps(results[0]["raw_data"], allow_nan=False)
+        assert "NaN" not in texto

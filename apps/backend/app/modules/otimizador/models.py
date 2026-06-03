@@ -25,6 +25,7 @@ class OptimizationRun(Base):
     status = Column(String, nullable=False)
     solver_name = Column(String, nullable=True)
     objective_value = Column(Float, nullable=True)
+    results_prefix = Column(String(500), nullable=True)
     error_message = Column(Text, nullable=True)
     solver_metadata = Column(JSON, nullable=False, default=dict)
     created_at = Column(DateTime, nullable=False, default=_now)

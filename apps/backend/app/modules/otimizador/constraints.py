@@ -261,17 +261,25 @@ def calcular_inadimplencia_fisica(
 # Obs.: o fluxo REST usa as funções vetorizadas da Seção 1 via dw_pipeline.run_dw_solver.
 
 def as_float(value: Any) -> float:
-    """Converte um valor arbitrário para float, retornando 0.0 se nulo ou vazio."""
+    """Converte um valor arbitrário para float, retornando 0.0 se nulo/vazio/NaN."""
     if value is None or str(value).strip() == "":
         return 0.0
-    return float(value)
+    try:
+        resultado = float(value)
+    except TypeError:
+        return 0.0
+    return 0.0 if math.isnan(resultado) else resultado
 
 
 def as_int(value: Any) -> int:
-    """Converte um valor arbitrário para int, retornando 0 se nulo ou vazio."""
+    """Converte um valor arbitrário para int, retornando 0 se nulo/vazio/NaN."""
     if value is None or str(value).strip() == "":
         return 0
-    return int(float(value))
+    try:
+        convertido = float(value)
+    except TypeError:
+        return 0
+    return 0 if math.isnan(convertido) else int(convertido)
 
 
 def is_client_eligible(client: Dict[str, Any]) -> bool:
