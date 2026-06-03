@@ -67,8 +67,9 @@ from app.modules.otimizador.constraints import (
 )
 from app.modules.otimizador.dw_pipeline import executar_dw_com_controle_fisico
 from app.modules.otimizador.objective import calcular_c
+from app.shared.dataset_reader import ler_dataset
 
-# Apenas as colunas que o DW precisa — Parquet lê só essas, economizando memória
+# Apenas as colunas que o DW precisa — lê só essas, economizando memória
 _COLUNAS_NECESSARIAS = [
     "pd_produto",
     "score_propensao_contrato",
@@ -82,24 +83,34 @@ _COLUNAS_NECESSARIAS = [
     "limite_ofertado",
 ]
 
+# Tipos fixos das colunas do CSV — evita inferência errada em colunas 100% em branco.
+_TIPOS_CSV = {
+    "pd_produto": "DOUBLE",
+    "score_propensao_contrato": "DOUBLE",
+    "score_interno": "DOUBLE",
+    "delta_capacidade_pagamento": "DOUBLE",
+    "flag_filtros": "INTEGER",
+    "renda_estimada": "DOUBLE",
+    "fx_idade": "VARCHAR",
+    "flag_contrato": "INTEGER",
+    "over30mob3": "DOUBLE",
+    "limite_ofertado": "DOUBLE",
+}
+
 
 def _carregar_dados(caminho_arquivo: str) -> pd.DataFrame:
-    """Lê o dataset .parquet e preenche valores ausentes (NaN) com defaults seguros.
-
-    Por que Parquet e não CSV?
-    - Parquet é um formato columnar: lê apenas as colunas pedidas, ignorando o resto.
-    - Para N=1M clientes com 20 colunas, ler só 10 colunas economiza ~50% de I/O.
-    - Parquet também preserva os tipos das colunas (float64, int32, etc.), sem
-      necessidade de conversão manual como acontece em CSV.
+    """Lê o dataset (.csv ou .parquet) e preenche valores ausentes (NaN) com defaults seguros.
 
     Os NaNs em delta_capacidade_pagamento são tratados como 0 (não elegível).
     Os NaNs em over30mob3 são tratados como 0 (não inadimpliu).
     """
-    df = pd.read_parquet(caminho_arquivo, columns=_COLUNAS_NECESSARIAS)
+    df = ler_dataset(caminho_arquivo, _COLUNAS_NECESSARIAS, tipos_csv=_TIPOS_CSV)
     df["delta_capacidade_pagamento"] = df["delta_capacidade_pagamento"].fillna(0.0)
     df["renda_estimada"] = df["renda_estimada"].fillna(0.0)
     df["over30mob3"] = df["over30mob3"].fillna(0.0)
     df["limite_ofertado"] = df["limite_ofertado"].fillna(0.0)
+    df["flag_filtros"] = df["flag_filtros"].fillna(0)
+    df["flag_contrato"] = df["flag_contrato"].fillna(0)
     df["fx_idade"] = df["fx_idade"].fillna("desconhecido")
     return df
 
