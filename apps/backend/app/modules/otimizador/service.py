@@ -14,7 +14,6 @@ from app.modules.simulacao.metrics import (
     calculate_risk_return_points,
 )
 from app.modules.simulacao.repository import simulation_repository
-from app.shared.csv_parser import REQUIRED_COLUMNS
 from app.shared.dataset_reader import ler_dataset
 
 
@@ -40,6 +39,24 @@ _TIPOS_CSV_VALIDACAO = {
     "over30mob3": "DOUBLE",
     "token": "VARCHAR",
 }
+
+# Subconjunto que o caminho REST realmente consome (solver + métricas + tabela de
+# resultados). Ler só estas colunas do arquivo evita carregar as demais (~6 colunas)
+# sem efeito no resultado — a validação completa das 17 já ocorreu no upload.
+_COLUNAS_OTIMIZACAO = [
+    "safra_ref_uso",
+    "score_interno",
+    "pd_produto",
+    "delta_capacidade_pagamento",
+    "flag_filtros",
+    "score_propensao_contrato",
+    "renda_estimada",
+    "limite_ofertado",
+    "flag_contrato",
+    "over30mob3",
+    "token",
+]
+_TIPOS_CSV_OTIMIZACAO = {c: _TIPOS_CSV_VALIDACAO[c] for c in _COLUNAS_OTIMIZACAO}
 
 
 class OptimizationService:
@@ -162,8 +179,8 @@ class OptimizationService:
                 raise ValueError("Dataset file not found for scenario.")
             dataset_df = ler_dataset(
                 dataset.file_path,
-                REQUIRED_COLUMNS,
-                tipos_csv=_TIPOS_CSV_VALIDACAO,
+                _COLUNAS_OTIMIZACAO,
+                tipos_csv=_TIPOS_CSV_OTIMIZACAO,
             )
             parameters = {
                 "lgd": scenario.lgd,
@@ -195,6 +212,8 @@ class OptimizationService:
                 "Saving optimization results.",
             )
 
+            import threading
+
             from app.modules.otimizador.dw_pipeline import construir_tabela_resultados
             from app.shared.storage import (
                 caminho_resultados,
@@ -203,10 +222,21 @@ class OptimizationService:
             )
             from app.workers.results_worker import materialize_simulation_completed
 
+            # A escrita do parquet de resultados é independente do cálculo das métricas
+            # (ambos só leem dataset_df + out). Roda em paralelo: a escrita (pyarrow,
+            # libera o GIL) cobre o tempo de I/O enquanto as métricas são calculadas.
             caminho = caminho_resultados(run.id)
-            remover_resultados(caminho)
-            escrever_resultados(caminho, construir_tabela_resultados(dataset_df, out))
-            run.results_prefix = caminho
+            erro_escrita: list = []
+
+            def _escrever_resultados() -> None:
+                try:
+                    remover_resultados(caminho)
+                    escrever_resultados(caminho, construir_tabela_resultados(dataset_df, out))
+                except Exception as exc_escrita:  # propagado após o join
+                    erro_escrita.append(exc_escrita)
+
+            thread_escrita = threading.Thread(target=_escrever_resultados)
+            thread_escrita.start()
 
             simulation_metrics = calculate_aggregate_metrics(
                 dataset_df,
@@ -246,14 +276,20 @@ class OptimizationService:
                     lgd=scenario.lgd,
                     taxa_uso=scenario.taxa_uso,
                     tempo_medio_meses=22,
+                    ordem=out.ordem,
                 ),
             )
             simulation_repository.save_cluster_metrics(
                 db,
                 run_id=run.id,
                 scenario_id=scenario.id,
-                clusters=calculate_cluster_impact(dataset_df, out.novo_limite),
+                clusters=calculate_cluster_impact(dataset_df, out.novo_limite, ordem=out.ordem),
             )
+
+            thread_escrita.join()
+            if erro_escrita:
+                raise erro_escrita[0]
+            run.results_prefix = caminho
 
             completed = optimization_repository.mark_completed(
                 db=db,

@@ -9,30 +9,30 @@
     "client_count": 20,
     "decil": "2",
     "pd_medio": 0.125,
-    "rentabilidade": 2455.3125000000005
+    "rentabilidade": 2455.312500000001
   },
   {
     "client_count": 20,
     "decil": "3",
     "pd_medio": 0.225,
-    "rentabilidade": 817.5625000000002
+    "rentabilidade": 817.5625000000005
   },
   {
     "client_count": 20,
     "decil": "4",
-    "pd_medio": 0.325,
+    "pd_medio": 0.3249999999999999,
     "rentabilidade": 313.31250000000045
   },
   {
     "client_count": 20,
     "decil": "5",
-    "pd_medio": 0.425,
+    "pd_medio": 0.4250000000000001,
     "rentabilidade": 0.0
   },
   {
     "client_count": 20,
     "decil": "6",
-    "pd_medio": 0.525,
+    "pd_medio": 0.5250000000000001,
     "rentabilidade": 0.0
   },
   {
@@ -50,13 +50,13 @@
   {
     "client_count": 20,
     "decil": "9",
-    "pd_medio": 0.825,
+    "pd_medio": 0.8249999999999998,
     "rentabilidade": 0.0
   },
   {
     "client_count": 20,
     "decil": "10",
-    "pd_medio": 0.925,
+    "pd_medio": 0.9249999999999998,
     "rentabilidade": 0.0
   }
 ]

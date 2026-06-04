@@ -26,7 +26,7 @@
   {
     "client_count": 20,
     "decil": "D4",
-    "inadimplencia_media": 0.08125,
+    "inadimplencia_media": 0.08124999999999998,
     "limite_medio_atual": 1175.0,
     "limite_medio_novo": 487.5,
     "variacao_percentual": -0.5851063829787234
@@ -34,7 +34,7 @@
   {
     "client_count": 20,
     "decil": "D5",
-    "inadimplencia_media": 0.10625,
+    "inadimplencia_media": 0.10625000000000002,
     "limite_medio_atual": 1475.0,
     "limite_medio_novo": 0.0,
     "variacao_percentual": -1.0
@@ -42,7 +42,7 @@
   {
     "client_count": 20,
     "decil": "D6",
-    "inadimplencia_media": 0.13125,
+    "inadimplencia_media": 0.13125000000000003,
     "limite_medio_atual": 275.0,
     "limite_medio_novo": 0.0,
     "variacao_percentual": -1.0
@@ -66,7 +66,7 @@
   {
     "client_count": 20,
     "decil": "D9",
-    "inadimplencia_media": 0.20625,
+    "inadimplencia_media": 0.20624999999999996,
     "limite_medio_atual": 1175.0,
     "limite_medio_novo": 0.0,
     "variacao_percentual": -1.0
@@ -74,7 +74,7 @@
   {
     "client_count": 20,
     "decil": "D10",
-    "inadimplencia_media": 0.23125,
+    "inadimplencia_media": 0.23124999999999996,
     "limite_medio_atual": 1475.0,
     "limite_medio_novo": 0.0,
     "variacao_percentual": -1.0

@@ -29,10 +29,19 @@ def _safe_div(numerator: float, denominator: float, default: float = 0.0) -> flo
 
 
 def _coluna_float(df: pd.DataFrame, coluna: str) -> np.ndarray:
-    """Coluna como float64 com semântica de float(x or 0) (branco/NaN→0)."""
+    """Coluna como float64 com semântica de float(x or 0) (branco/NaN→0).
+
+    Coluna já numérica (caso do .parquet e do CSV via DuckDB) dispensa pd.to_numeric:
+    materializa em float64 (NA→NaN) e zera os NaN, mantendo ``inf`` intacto como
+    fillna(0.0). Object/string caem no caminho coercivo original.
+    """
     if coluna not in df.columns:
         return np.zeros(len(df), dtype=np.float64)
-    return pd.to_numeric(df[coluna], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+    serie = df[coluna]
+    if pd.api.types.is_numeric_dtype(serie.dtype) and not pd.api.types.is_bool_dtype(serie.dtype):
+        arr = serie.to_numpy(dtype=np.float64, na_value=np.nan)
+        return np.where(np.isnan(arr), 0.0, arr)
+    return pd.to_numeric(serie, errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
 
 
 def _novo_limite_arr(dataset_df: pd.DataFrame, novo_limite) -> np.ndarray:
@@ -137,44 +146,54 @@ def calculate_distributions(
     limite_atual = _coluna_float(dataset_df, "limite_ofertado")
     novo_limite = _novo_limite_arr(dataset_df, novo_limite)
 
+    def _build(codigos: np.ndarray, rotulos: List[str]) -> List[Dict[str, Any]]:
+        """Agrega por código inteiro com np.bincount (O(N), sem groupby de strings).
+
+        ``np.bincount`` acumula os pesos na ordem crescente das linhas — idêntico ao
+        ``groupby(...).sum()`` —, então as somas float batem bit a bit. Só entram os
+        grupos não-vazios e a ordem final é por rótulo (igual a ``sort=True``).
+        """
+        k = len(rotulos)
+        counts = np.bincount(codigos, minlength=k)
+        somas = np.bincount(codigos, weights=novo_limite, minlength=k)
+        buckets = []
+        for code in range(k):
+            count = int(counts[code])
+            if count == 0:
+                continue
+            limite_sum = float(somas[code])
+            buckets.append({
+                "label": rotulos[code],
+                "count": count,
+                "limite_medio": _safe_div(limite_sum, count),
+                "receita": limite_sum * taxa_uso * INTERCHANGE * tempo_medio_meses,
+            })
+        buckets.sort(key=lambda b: b["label"])
+        return buckets
+
+    renda_cod = np.where(
+        renda < 2000, 0, np.where(renda < 5000, 1, np.where(renda < 10000, 2, 3))
+    ).astype(np.intp)
+    risco_cod = np.where(pd_arr < 0.05, 0, np.where(pd_arr < 0.15, 1, 2)).astype(np.intp)
+    decisao_cod = np.where(
+        novo_limite > limite_atual, 0, np.where(novo_limite < limite_atual, 1, 2)
+    ).astype(np.intp)
+
     if "safra_ref_uso" in dataset_df.columns:
         serie = dataset_df["safra_ref_uso"]
         em_branco = serie.isna() | (serie.astype(str) == "")
         safra = serie.astype(str).mask(em_branco, "Desconhecida").to_numpy()
     else:
         safra = np.full(len(dataset_df), "Desconhecida", dtype=object)
-
-    decisao = _decisao_arr(limite_atual, novo_limite)
-
-    renda_key = np.where(
-        renda < 2000, "< 2k",
-        np.where(renda < 5000, "2k–5k", np.where(renda < 10000, "5k–10k", "> 10k")),
-    )
-    risco_key = np.where(pd_arr < 0.05, "Baixo", np.where(pd_arr < 0.15, "Médio", "Alto"))
-
-    def _build(chaves) -> List[Dict[str, Any]]:
-        agg = (
-            pd.DataFrame({"chave": chaves, "novo_limite": novo_limite})
-            .groupby("chave", sort=True)["novo_limite"]
-            .agg(["size", "sum"])
-        )
-        buckets = []
-        for chave, linha in agg.iterrows():
-            count = int(linha["size"])
-            limite_sum = float(linha["sum"])
-            buckets.append({
-                "label": chave,
-                "count": count,
-                "limite_medio": _safe_div(limite_sum, count),
-                "receita": limite_sum * taxa_uso * INTERCHANGE * tempo_medio_meses,
-            })
-        return buckets
+    safra_cod, safra_rotulos = pd.factorize(safra)
 
     return {
-        "renda": _build(renda_key),
-        "risco": _build(risco_key),
-        "safra": _build(safra),
-        "decisao": _build(decisao),
+        "renda": _build(renda_cod, ["< 2k", "2k–5k", "5k–10k", "> 10k"]),
+        "risco": _build(risco_cod, ["Baixo", "Médio", "Alto"]),
+        "safra": _build(safra_cod.astype(np.intp), list(safra_rotulos)),
+        "decisao": _build(
+            decisao_cod, ["AUMENTAR_LIMITE", "REDUZIR_LIMITE", "MANTER_LIMITE"]
+        ),
     }
 
 
@@ -184,8 +203,13 @@ def calculate_risk_return_points(
     lgd: float,
     taxa_uso: float,
     tempo_medio_meses: int = 1,
+    ordem=None,
 ) -> List[Dict[str, Any]]:
-    """Group clients into decils by pd_produto and return risk-return pairs."""
+    """Group clients into decils by pd_produto and return risk-return pairs.
+
+    ``ordem`` (argsort estável de pd_produto) pode ser passado pronto pelo chamador
+    para evitar reordenar 14,5M linhas de novo; se None, é calculado aqui.
+    """
     n = len(dataset_df)
     if n == 0:
         return []
@@ -193,34 +217,42 @@ def calculate_risk_return_points(
     pd_arr = _coluna_float(dataset_df, "pd_produto")
     novo_limite = _novo_limite_arr(dataset_df, novo_limite)
 
-    ordem = np.argsort(pd_arr, kind="stable")
+    if ordem is None:
+        ordem = np.argsort(pd_arr, kind="stable")
     pd_ord = pd_arr[ordem]
     nl_ord = novo_limite[ordem]
 
     decil_size = max(1, n // 10)
-    points = []
-    for i in range(0, n, decil_size):
-        sl = slice(i, i + decil_size)
-        pd_values = pd_ord[sl].tolist()
-        nl_values = nl_ord[sl].tolist()
-        decil_num = i // decil_size + 1
-        receita = sum(l * taxa_uso * INTERCHANGE * tempo_medio_meses for l in nl_values)
-        perda = sum(nl_values[j] * pd_values[j] * lgd for j in range(len(pd_values)))
-        points.append({
-            "pd_medio": sum(pd_values) / len(pd_values),
-            "rentabilidade": receita - perda,
-            "decil": str(decil_num),
-            "client_count": len(pd_values),
-        })
+    inicios = np.arange(0, n, decil_size)
+    counts = np.diff(np.append(inicios, n))
 
-    return points
+    receita_elem = nl_ord * taxa_uso * INTERCHANGE * tempo_medio_meses
+    perda_elem = nl_ord * pd_ord * lgd
+    receita_seg = np.add.reduceat(receita_elem, inicios)
+    perda_seg = np.add.reduceat(perda_elem, inicios)
+    pd_seg = np.add.reduceat(pd_ord, inicios)
+
+    return [
+        {
+            "pd_medio": float(pd_seg[k]) / int(counts[k]),
+            "rentabilidade": float(receita_seg[k]) - float(perda_seg[k]),
+            "decil": str(k + 1),
+            "client_count": int(counts[k]),
+        }
+        for k in range(len(inicios))
+    ]
 
 
 def calculate_cluster_impact(
     dataset_df: pd.DataFrame,
     novo_limite,
+    ordem=None,
 ) -> List[Dict[str, Any]]:
-    """Return per-decil impact metrics comparing baseline vs optimized limits."""
+    """Return per-decil impact metrics comparing baseline vs optimized limits.
+
+    ``ordem`` (argsort estável de pd_produto) pode ser passado pronto pelo chamador
+    para evitar reordenar 14,5M linhas de novo; se None, é calculado aqui.
+    """
     n = len(dataset_df)
     if n == 0:
         return []
@@ -229,29 +261,31 @@ def calculate_cluster_impact(
     limite_atual = _coluna_float(dataset_df, "limite_ofertado")
     novo_limite = _novo_limite_arr(dataset_df, novo_limite)
 
-    ordem = np.argsort(pd_arr, kind="stable")
+    if ordem is None:
+        ordem = np.argsort(pd_arr, kind="stable")
     pd_ord = pd_arr[ordem]
     atual_ord = limite_atual[ordem]
     nl_ord = novo_limite[ordem]
 
     decil_size = max(1, n // 10)
-    clusters = []
-    for i in range(0, n, decil_size):
-        sl = slice(i, i + decil_size)
-        limite_atuais = atual_ord[sl].tolist()
-        novo_limites = nl_ord[sl].tolist()
-        pd_values = pd_ord[sl].tolist()
-        decil_num = i // decil_size + 1
+    inicios = np.arange(0, n, decil_size)
+    counts = np.diff(np.append(inicios, n))
 
-        count = len(pd_values)
-        media_atual = sum(limite_atuais) / count
-        media_novo = sum(novo_limites) / count
+    soma_atual = np.add.reduceat(atual_ord, inicios)
+    soma_novo = np.add.reduceat(nl_ord, inicios)
+    soma_pd = np.add.reduceat(pd_ord, inicios)
+
+    clusters = []
+    for k in range(len(inicios)):
+        count = int(counts[k])
+        media_atual = float(soma_atual[k]) / count
+        media_novo = float(soma_novo[k]) / count
         variacao = _safe_div(media_novo - media_atual, media_atual)
         # Inadimplência física do decil: ρ·média(PD), mesma escala dos cards e do modelo.
-        inadimplencia = RHO_INADIMPLENCIA * (sum(pd_values) / count)
+        inadimplencia = RHO_INADIMPLENCIA * (float(soma_pd[k]) / count)
 
         clusters.append({
-            "decil": f"D{decil_num}",
+            "decil": f"D{k + 1}",
             "client_count": count,
             "limite_medio_atual": media_atual,
             "limite_medio_novo": media_novo,

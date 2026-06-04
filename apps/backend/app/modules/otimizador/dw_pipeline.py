@@ -19,6 +19,7 @@ Restrições modeladas (ver constraints.py):
   R4 inadimplência física (laço externo) · R5 piso/múltiplo (pós-processamento).
 """
 
+import threading
 from dataclasses import dataclass
 from typing import Any, Dict, Iterator, List, Tuple
 
@@ -72,6 +73,10 @@ class SolverOutput:
     receita_esperada: np.ndarray
     perda_esperada: np.ndarray
     rentabilidade_esperada: np.ndarray
+    # argsort estável de pd_produto, calculado uma vez aqui e reaproveitado pelos
+    # cálculos de decil das métricas (risco-retorno e impacto por cluster), evitando
+    # reordenar 14,5M linhas três vezes.
+    ordem: np.ndarray
 
 
 def executar_dw_com_controle_fisico(
@@ -173,20 +178,32 @@ def _baselines(
     return base_inad_fisica, base_inad_financeira
 
 
+def _para_float64_nan_zero(serie: pd.Series) -> np.ndarray:
+    """Coluna numérica → float64 com NaN/NA→0, sem o custo de pd.to_numeric.
+
+    Colunas vindas do .parquet (e do CSV via DuckDB) já são numéricas (float64 ou
+    inteiro anulável). Nesses casos pd.to_numeric só refaz trabalho: basta materializar
+    em float64 (NA→NaN) e zerar os NaN. Mantém ``inf`` intacto, igual a fillna(0.0).
+    Colunas não-numéricas (object/string) caem no caminho coercivo original.
+    """
+    if pd.api.types.is_numeric_dtype(serie.dtype) and not pd.api.types.is_bool_dtype(serie.dtype):
+        arr = serie.to_numpy(dtype=np.float64, na_value=np.nan)
+        return np.where(np.isnan(arr), 0.0, arr)
+    return pd.to_numeric(serie, errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+
+
 def _coluna_float(df: pd.DataFrame, coluna: str) -> np.ndarray:
     """Extrai uma coluna como float64 com semântica de as_float (branco/NaN→0)."""
     if coluna not in df.columns:
         return np.zeros(len(df), dtype=np.float64)
-    serie = pd.to_numeric(df[coluna], errors="coerce").fillna(0.0)
-    return serie.to_numpy(dtype=np.float64)
+    return _para_float64_nan_zero(df[coluna])
 
 
 def _coluna_int(df: pd.DataFrame, coluna: str) -> np.ndarray:
     """Extrai uma coluna como int64 com semântica de as_int (branco/NaN→0, trunca)."""
     if coluna not in df.columns:
         return np.zeros(len(df), dtype=np.int64)
-    serie = pd.to_numeric(df[coluna], errors="coerce").fillna(0.0)
-    return serie.to_numpy(dtype=np.float64).astype(np.int64)
+    return _para_float64_nan_zero(df[coluna]).astype(np.int64)
 
 
 def run_dw_solver(
@@ -236,9 +253,22 @@ def run_dw_solver(
             receita_esperada=vazio_f,
             perda_esperada=vazio_f,
             rentabilidade_esperada=vazio_f,
+            ordem=np.zeros(0, dtype=np.intp),
         )
 
     pd_arr = _coluna_float(dataset_df, "pd_produto")
+
+    # O argsort estável de pd_produto (~3s em 14,5M) só depende de pd_arr e é
+    # independente do LP. Roda em paralelo com a resolução do DW e o pós-processamento
+    # (o argsort do numpy libera o GIL), em vez de ficar serializado no caminho crítico.
+    _ordem_caixa: List[np.ndarray] = []
+
+    def _calcular_ordem() -> None:
+        _ordem_caixa.append(np.argsort(pd_arr, kind="stable"))
+
+    _thread_ordem = threading.Thread(target=_calcular_ordem)
+    _thread_ordem.start()
+
     score_arr = _coluna_float(dataset_df, "score_propensao_contrato")
     delta_cap = _coluna_float(dataset_df, "delta_capacidade_pagamento")
     flag_filtros = _coluna_int(dataset_df, "flag_filtros")
@@ -276,7 +306,9 @@ def run_dw_solver(
             )
             l_all[idx] = l_e
 
-    decil_arr, perfil_arr = _decis_e_perfis(pd_arr)
+    _thread_ordem.join()
+    ordem = _ordem_caixa[0]
+    decil_arr, perfil_arr = _decis_e_perfis(pd_arr, ordem)
 
     current_limit = limite_ofertado
     novo_limite = np.round(l_all, 2)
@@ -321,36 +353,42 @@ def run_dw_solver(
         receita_esperada=receita_esperada,
         perda_esperada=perda_esperada,
         rentabilidade_esperada=rentabilidade_esperada,
+        ordem=ordem,
     )
 
 
-def _decis_e_perfis(pd_arr: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+def _decis_e_perfis(pd_arr: np.ndarray, ordem: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """Decis de risco (1-10) e perfis por linha, vetorizando normalize_risk_buckets.
 
     Reproduz a ordenação estável por ``pd_produto`` ascendente e o índice 1-based:
     decil = min(10, int(((pos-1)/total)*10)+1) para a posição ordenada ``pos``.
     Empates ficam na ordem original das linhas (``np.argsort(kind="stable")``).
+    ``ordem`` é o argsort estável já calculado pelo chamador (reaproveitado).
     """
     n = pd_arr.shape[0]
     total = n or 1
-    order = np.argsort(pd_arr, kind="stable")
-    pos = np.arange(1, n + 1)  # 1-based na ordem ordenada
-    decis_ord = np.minimum(10, ((pos - 1) * 10 // total) + 1)
+    order = ordem
 
-    start = ((decis_ord - 1) // 2) * 2 + 1
-    end = np.minimum(start + 1, 10)
-    faixa_ord = np.array(
-        [f"{s}-{e}" for s, e in zip(start.tolist(), end.tolist())], dtype=object
+    # Em vez de calcular na ordem ordenada e espalhar de volta dois arrays de objetos
+    # (scatter caro em 14,5M), inverte a permutação com um scatter de inteiros (rápido)
+    # para obter o decil de cada linha na ordem original e indexa direto.
+    ranks = np.empty(n, dtype=np.intp)
+    ranks[order] = np.arange(n)  # posição 0-based de cada linha na ordenação por PD
+    decis = np.minimum(10, (ranks * 10 // total) + 1)
+
+    # Só existem 10 decis → 10 rótulos de faixa possíveis. Monta a LUT uma vez e
+    # indexa, em vez de construir uma f-string por linha (milhões de objetos Python).
+    decis_lut = np.arange(1, 11)
+    start_lut = ((decis_lut - 1) // 2) * 2 + 1
+    end_lut = np.minimum(start_lut + 1, 10)
+    faixa_lut = np.array(
+        [f"{s}-{e}" for s, e in zip(start_lut.tolist(), end_lut.tolist())], dtype=object
     )
-    perfil_ord = np.where(
-        decis_ord <= 2, "Baixo Risco",
-        np.where(decis_ord <= 6, "Medio Risco", "Alto Risco"),
+    faixa = faixa_lut[decis - 1]
+    perfil = np.where(
+        decis <= 2, "Baixo Risco",
+        np.where(decis <= 6, "Medio Risco", "Alto Risco"),
     ).astype(object)
-
-    faixa = np.empty(n, dtype=object)
-    perfil = np.empty(n, dtype=object)
-    faixa[order] = faixa_ord
-    perfil[order] = perfil_ord
     return faixa, perfil
 
 
@@ -419,9 +457,11 @@ def construir_tabela_resultados(dataset_df: pd.DataFrame, out: SolverOutput) -> 
     # Sem .astype(str): pyarrow converte as colunas de string (já object/str) em C,
     # bem mais rápido que materializar strings Python em 14,5M linhas.
     limite_atual = np.round(_coluna_float(dataset_df, "limite_ofertado"), 2)
+    # safra_ref_uso já é string (arrow-backed no .parquet): converte direto pra arrow
+    # com type explícito, evitando o round-trip caro string→object(numpy)→arrow.
     return pa.table({
         "token": dataset_df["token"].to_numpy(),
-        "safra_ref_uso": dataset_df["safra_ref_uso"].to_numpy(),
+        "safra_ref_uso": pa.array(dataset_df["safra_ref_uso"], type=pa.string()),
         "score_interno": _coluna_int(dataset_df, "score_interno"),
         "pd_produto": _coluna_float(dataset_df, "pd_produto"),
         "renda_estimada": _coluna_float(dataset_df, "renda_estimada"),
