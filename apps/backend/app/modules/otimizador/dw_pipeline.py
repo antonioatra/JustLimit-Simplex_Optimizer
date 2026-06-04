@@ -42,6 +42,15 @@ from app.modules.otimizador.objective import calcular_c
 
 _SOLVER_NAME = "dantzig_wolfe_simplex"
 
+# Rótulos categóricos guardados como códigos inteiros no SolverOutput (em vez de
+# materializar 14,5M strings Python por coluna). Viram dictionary<string> no parquet
+# de resultados e strings em iter_client_results. FAIXA_LABELS[d] = faixa do decil d+1.
+FAIXA_LABELS = [
+    f"{((d - 1) // 2) * 2 + 1}-{min(((d - 1) // 2) * 2 + 2, 10)}" for d in range(1, 11)
+]
+PERFIL_LABELS = ["Baixo Risco", "Medio Risco", "Alto Risco"]
+DECISAO_LABELS = ["AUMENTAR_LIMITE", "REDUZIR_LIMITE", "MANTER_LIMITE"]
+
 
 @dataclass
 class SolverOutput:
@@ -65,9 +74,9 @@ class SolverOutput:
     objective_value: float
     metadata: Dict[str, Any]
     novo_limite: np.ndarray
-    decil_risco: np.ndarray
-    perfil_risco: np.ndarray
-    decisao: np.ndarray
+    decil_cod: np.ndarray
+    perfil_cod: np.ndarray
+    decisao_cod: np.ndarray
     variacao_absoluta: np.ndarray
     variacao_percentual: np.ndarray
     receita_esperada: np.ndarray
@@ -238,16 +247,15 @@ def run_dw_solver(
     n_total = len(dataset_df)
     if n_total == 0:
         vazio_f = np.zeros(0, dtype=np.float64)
-        vazio_o = np.array([], dtype=object)
         return SolverOutput(
             solver_name=_SOLVER_NAME,
             objective_value=0.0,
             metadata={"source_rows": 0, "n_elegiveis": 0, "n_aprovados": 0,
                       "n_iteracoes_dw": 0, "iteracoes_controle": 0},
             novo_limite=vazio_f,
-            decil_risco=vazio_o,
-            perfil_risco=vazio_o,
-            decisao=vazio_o,
+            decil_cod=np.zeros(0, dtype=np.int32),
+            perfil_cod=np.zeros(0, dtype=np.int32),
+            decisao_cod=np.zeros(0, dtype=np.int32),
             variacao_absoluta=vazio_f,
             variacao_percentual=vazio_f,
             receita_esperada=vazio_f,
@@ -308,7 +316,7 @@ def run_dw_solver(
 
     _thread_ordem.join()
     ordem = _ordem_caixa[0]
-    decil_arr, perfil_arr = _decis_e_perfis(pd_arr, ordem)
+    decil_cod, perfil_cod = _decis_e_perfis(pd_arr, ordem)
 
     current_limit = limite_ofertado
     novo_limite = np.round(l_all, 2)
@@ -324,10 +332,10 @@ def run_dw_solver(
     perda_esperada = np.round(perda_raw, 2)
     rentabilidade_esperada = np.round(receita_raw - perda_raw, 2)
 
-    decisao = np.where(
-        l_all > current_limit, "AUMENTAR_LIMITE",
-        np.where(l_all < current_limit, "REDUZIR_LIMITE", "MANTER_LIMITE"),
-    ).astype(object)
+    # Código 0/1/2 → DECISAO_LABELS (sem materializar 14,5M strings aqui).
+    decisao_cod = np.where(
+        l_all > current_limit, 0, np.where(l_all < current_limit, 1, 2)
+    ).astype(np.int32)
 
     objective_value = round(float(rentabilidade_esperada.sum()), 2)
 
@@ -345,9 +353,9 @@ def run_dw_solver(
             "volume_max_source": volume_max_source,
         },
         novo_limite=novo_limite,
-        decil_risco=decil_arr,
-        perfil_risco=perfil_arr,
-        decisao=decisao,
+        decil_cod=decil_cod,
+        perfil_cod=perfil_cod,
+        decisao_cod=decisao_cod,
         variacao_absoluta=variacao_absoluta,
         variacao_percentual=variacao_percentual,
         receita_esperada=receita_esperada,
@@ -358,38 +366,24 @@ def run_dw_solver(
 
 
 def _decis_e_perfis(pd_arr: np.ndarray, ordem: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-    """Decis de risco (1-10) e perfis por linha, vetorizando normalize_risk_buckets.
+    """Códigos de decil e perfil por linha (não strings).
 
-    Reproduz a ordenação estável por ``pd_produto`` ascendente e o índice 1-based:
-    decil = min(10, int(((pos-1)/total)*10)+1) para a posição ordenada ``pos``.
-    Empates ficam na ordem original das linhas (``np.argsort(kind="stable")``).
-    ``ordem`` é o argsort estável já calculado pelo chamador (reaproveitado).
+    Devolve ``(decil_cod, perfil_cod)`` como inteiros: ``decil_cod`` indexa
+    ``FAIXA_LABELS`` (0–9, decil 1–10) e ``perfil_cod`` indexa ``PERFIL_LABELS`` (0–2).
+    Reproduz a ordenação estável por ``pd_produto`` ascendente (decil = posição no
+    rank); empates na ordem original. ``ordem`` é o argsort já calculado pelo chamador.
+    Trabalha só com inteiros — sem materializar 14,5M strings (isso vira dictionary no
+    parquet e string em iter_client_results, a partir dos códigos).
     """
     n = pd_arr.shape[0]
     total = n or 1
-    order = ordem
-
-    # Em vez de calcular na ordem ordenada e espalhar de volta dois arrays de objetos
-    # (scatter caro em 14,5M), inverte a permutação com um scatter de inteiros (rápido)
-    # para obter o decil de cada linha na ordem original e indexa direto.
     ranks = np.empty(n, dtype=np.intp)
-    ranks[order] = np.arange(n)  # posição 0-based de cada linha na ordenação por PD
+    ranks[ordem] = np.arange(n)  # posição 0-based de cada linha na ordenação por PD
     decis = np.minimum(10, (ranks * 10 // total) + 1)
 
-    # Só existem 10 decis → 10 rótulos de faixa possíveis. Monta a LUT uma vez e
-    # indexa, em vez de construir uma f-string por linha (milhões de objetos Python).
-    decis_lut = np.arange(1, 11)
-    start_lut = ((decis_lut - 1) // 2) * 2 + 1
-    end_lut = np.minimum(start_lut + 1, 10)
-    faixa_lut = np.array(
-        [f"{s}-{e}" for s, e in zip(start_lut.tolist(), end_lut.tolist())], dtype=object
-    )
-    faixa = faixa_lut[decis - 1]
-    perfil = np.where(
-        decis <= 2, "Baixo Risco",
-        np.where(decis <= 6, "Medio Risco", "Alto Risco"),
-    ).astype(object)
-    return faixa, perfil
+    decil_cod = (decis - 1).astype(np.int32)  # 0–9 → FAIXA_LABELS
+    perfil_cod = np.where(decis <= 2, 0, np.where(decis <= 6, 1, 2)).astype(np.int32)
+    return decil_cod, perfil_cod
 
 
 def iter_client_results(
@@ -436,9 +430,9 @@ def iter_client_results(
                     "novo_limite": float(out.novo_limite[i]),
                     "variacao_absoluta": float(out.variacao_absoluta[i]),
                     "variacao_percentual": float(out.variacao_percentual[i]),
-                    "decil_risco": out.decil_risco[i],
-                    "perfil_risco": out.perfil_risco[i],
-                    "decisao": out.decisao[i],
+                    "decil_risco": FAIXA_LABELS[out.decil_cod[i]],
+                    "perfil_risco": PERFIL_LABELS[out.perfil_cod[i]],
+                    "decisao": DECISAO_LABELS[out.decisao_cod[i]],
                     "receita_esperada": float(out.receita_esperada[i]),
                     "perda_esperada": float(out.perda_esperada[i]),
                     "rentabilidade_esperada": float(out.rentabilidade_esperada[i]),
@@ -446,6 +440,19 @@ def iter_client_results(
                 }
             )
         yield lote
+
+
+def _coluna_dict(codigos: np.ndarray, rotulos: List[str]) -> pa.Array:
+    """Coluna categórica como dictionary<string> a partir de códigos inteiros.
+
+    Evita converter 14,5M strings Python→arrow: os códigos viram os índices e os
+    poucos rótulos viram o dicionário. No parquet sai dictionary-encoded (menor) e,
+    na leitura via ``to_pylist``/pandas, volta como string normal.
+    """
+    return pa.DictionaryArray.from_arrays(
+        pa.array(codigos, type=pa.int32()),
+        pa.array(rotulos, type=pa.string()),
+    )
 
 
 def construir_tabela_resultados(dataset_df: pd.DataFrame, out: SolverOutput) -> pa.Table:
@@ -470,9 +477,9 @@ def construir_tabela_resultados(dataset_df: pd.DataFrame, out: SolverOutput) -> 
         "novo_limite": out.novo_limite,
         "variacao_absoluta": out.variacao_absoluta,
         "variacao_percentual": out.variacao_percentual,
-        "decil_risco": out.decil_risco,
-        "perfil_risco": out.perfil_risco,
-        "decisao": out.decisao,
+        "decil_risco": _coluna_dict(out.decil_cod, FAIXA_LABELS),
+        "perfil_risco": _coluna_dict(out.perfil_cod, PERFIL_LABELS),
+        "decisao": _coluna_dict(out.decisao_cod, DECISAO_LABELS),
         "receita_esperada": out.receita_esperada,
         "perda_esperada": out.perda_esperada,
         "rentabilidade_esperada": out.rentabilidade_esperada,
