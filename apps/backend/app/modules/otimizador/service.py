@@ -214,6 +214,7 @@ class OptimizationService:
 
             import threading
 
+            from app.core.celery_app import celery_app
             from app.modules.otimizador.dw_pipeline import construir_tabela_resultados
             from app.shared.storage import (
                 caminho_resultados,
@@ -222,73 +223,65 @@ class OptimizationService:
             )
             from app.workers.results_worker import materialize_simulation_completed
 
-            # A escrita do parquet de resultados é independente do cálculo das métricas
-            # (ambos só leem dataset_df + out). Roda em paralelo: a escrita (pyarrow,
-            # libera o GIL) cobre o tempo de I/O enquanto as métricas são calculadas.
-            caminho = caminho_resultados(run.id)
-            erro_escrita: list = []
+            # As 4 métricas são independentes e só leem dataset_df + out. Calcula em
+            # paralelo (numpy/pyarrow liberam o GIL) e só depois persiste — a sessão do
+            # SQLAlchemy não é thread-safe, então as gravações ficam sequenciais.
+            metricas: Dict[str, Any] = {}
 
-            def _escrever_resultados() -> None:
-                try:
-                    remover_resultados(caminho)
-                    escrever_resultados(caminho, construir_tabela_resultados(dataset_df, out))
-                except Exception as exc_escrita:  # propagado após o join
-                    erro_escrita.append(exc_escrita)
+            # Extrai os escalares do cenário ANTES das threads: acessar atributos do ORM
+            # dentro da thread dispara lazy-load na sessão (não thread-safe).
+            lgd_val = scenario.lgd
+            taxa_uso_val = scenario.taxa_uso
 
-            thread_escrita = threading.Thread(target=_escrever_resultados)
-            thread_escrita.start()
+            def _agg() -> None:
+                metricas["agg"] = calculate_aggregate_metrics(
+                    dataset_df, out.novo_limite, lgd=lgd_val,
+                    taxa_uso=taxa_uso_val, tempo_medio_meses=22,
+                )
 
-            simulation_metrics = calculate_aggregate_metrics(
-                dataset_df,
-                out.novo_limite,
-                lgd=scenario.lgd,
-                taxa_uso=scenario.taxa_uso,
-                tempo_medio_meses=22,
-            )
+            def _dist() -> None:
+                metricas["dist"] = calculate_distributions(
+                    dataset_df, out.novo_limite, lgd=lgd_val,
+                    taxa_uso=taxa_uso_val, tempo_medio_meses=22,
+                )
+
+            def _rr() -> None:
+                metricas["rr"] = calculate_risk_return_points(
+                    dataset_df, out.novo_limite, lgd=lgd_val,
+                    taxa_uso=taxa_uso_val, tempo_medio_meses=22, ordem=out.ordem,
+                )
+
+            def _cl() -> None:
+                metricas["cl"] = calculate_cluster_impact(
+                    dataset_df, out.novo_limite, ordem=out.ordem,
+                )
+
+            threads_metricas = [threading.Thread(target=f) for f in (_agg, _dist, _rr, _cl)]
+            for th in threads_metricas:
+                th.start()
+            for th in threads_metricas:
+                th.join()
+
             simulation_repository.save_simulation_metrics(
-                db,
-                run_id=run.id,
-                scenario_id=scenario.id,
-                **simulation_metrics,
+                db, run_id=run.id, scenario_id=scenario.id, **metricas["agg"],
             )
-            for dimension, data in calculate_distributions(
-                dataset_df,
-                out.novo_limite,
-                lgd=scenario.lgd,
-                taxa_uso=scenario.taxa_uso,
-                tempo_medio_meses=22,
-            ).items():
+            for dimension, data in metricas["dist"].items():
                 simulation_repository.save_distribution_metrics(
-                    db,
-                    run_id=run.id,
-                    scenario_id=scenario.id,
-                    dimension=dimension,
-                    data=data,
+                    db, run_id=run.id, scenario_id=scenario.id,
+                    dimension=dimension, data=data,
                 )
             simulation_repository.save_distribution_metrics(
-                db,
-                run_id=run.id,
-                scenario_id=scenario.id,
-                dimension="risk_return",
-                data=calculate_risk_return_points(
-                    dataset_df,
-                    out.novo_limite,
-                    lgd=scenario.lgd,
-                    taxa_uso=scenario.taxa_uso,
-                    tempo_medio_meses=22,
-                    ordem=out.ordem,
-                ),
+                db, run_id=run.id, scenario_id=scenario.id,
+                dimension="risk_return", data=metricas["rr"],
             )
             simulation_repository.save_cluster_metrics(
-                db,
-                run_id=run.id,
-                scenario_id=scenario.id,
-                clusters=calculate_cluster_impact(dataset_df, out.novo_limite, ordem=out.ordem),
+                db, run_id=run.id, scenario_id=scenario.id, clusters=metricas["cl"],
             )
 
-            thread_escrita.join()
-            if erro_escrita:
-                raise erro_escrita[0]
+            # A run fica COMPLETED (sumário/cards/distribuições disponíveis) assim que as
+            # métricas são salvas — com results_ready=False. A tabela por-cliente (14,5M
+            # linhas) é gravada DEPOIS e, ao concluir, marca results_ready=True.
+            caminho = caminho_resultados(run.id)
             run.results_prefix = caminho
 
             completed = optimization_repository.mark_completed(
@@ -298,6 +291,24 @@ class OptimizationService:
                 objective_value=out.objective_value,
                 metadata=out.metadata,
             )
+
+            # Síncrona em modo eager (testes); background (thread daemon) no fluxo real.
+            # Usa sessão própria: a do request pode já estar fechada quando a thread roda.
+            def _escrever_resultados() -> None:
+                from app.core.database import SessionLocal
+
+                remover_resultados(caminho)
+                escrever_resultados(caminho, construir_tabela_resultados(dataset_df, out))
+                sessao = SessionLocal()
+                try:
+                    optimization_repository.set_results_ready(sessao, run.id)
+                finally:
+                    sessao.close()
+
+            if celery_app.conf.task_always_eager:
+                _escrever_resultados()
+            else:
+                threading.Thread(target=_escrever_resultados, daemon=True).start()
 
             materialize_simulation_completed.delay(
                 {

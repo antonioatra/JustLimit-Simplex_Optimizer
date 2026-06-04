@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text
 
 from app.core.database import Base
 
@@ -26,6 +26,10 @@ class OptimizationRun(Base):
     solver_name = Column(String, nullable=True)
     objective_value = Column(Float, nullable=True)
     results_prefix = Column(String(500), nullable=True)
+    # True quando a tabela de resultados por-cliente terminou de ser gravada. A run
+    # fica COMPLETED assim que as métricas/sumário ficam prontos; o detalhe por-cliente
+    # (14,5M linhas) é gravado em background e marca esta flag ao concluir.
+    results_ready = Column(Boolean, nullable=False, default=False)
     error_message = Column(Text, nullable=True)
     solver_metadata = Column(JSON, nullable=False, default=dict)
     created_at = Column(DateTime, nullable=False, default=_now)

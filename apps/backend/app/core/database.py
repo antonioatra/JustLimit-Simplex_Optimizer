@@ -41,6 +41,13 @@ def _ensure_schema_updates() -> None:
     if "volume_max" not in scenario_columns:
         statements.append("ALTER TABLE scenarios ADD COLUMN volume_max FLOAT")
 
+    if "optimization_runs" in inspector.get_table_names():
+        run_columns = {c["name"] for c in inspector.get_columns("optimization_runs")}
+        if "results_ready" not in run_columns:
+            statements.append(
+                "ALTER TABLE optimization_runs ADD COLUMN results_ready BOOLEAN NOT NULL DEFAULT false"
+            )
+
     if not statements:
         return
 

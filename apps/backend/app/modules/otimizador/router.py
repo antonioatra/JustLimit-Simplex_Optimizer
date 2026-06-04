@@ -31,6 +31,7 @@ def serialize_run(run: Any) -> Dict[str, Any]:
         "solver_name": run.solver_name,
         "objective_value": run.objective_value,
         "error_message": run.error_message,
+        "results_ready": bool(run.results_ready),
         "metadata": run.solver_metadata or {},
     }
 
@@ -98,6 +99,7 @@ def get_status(
         "job_id": run.job_id,
         "status": run.status,
         "error_message": run.error_message,
+        "results_ready": bool(run.results_ready),
     }
 
 

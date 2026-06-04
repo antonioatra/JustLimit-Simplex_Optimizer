@@ -57,6 +57,9 @@ class OptimizationRunResponse(BaseModel):
     solver_name: Optional[str] = None
     objective_value: Optional[float] = None
     error_message: Optional[str] = None
+    # False enquanto a tabela de resultados por-cliente ainda está sendo gravada
+    # (a run já pode estar COMPLETED com sumário/métricas disponíveis).
+    results_ready: bool = False
     metadata: Dict[str, Any]
 
 
@@ -70,6 +73,7 @@ class OptimizationStatusResponse(BaseModel):
     job_id: str
     status: str
     error_message: Optional[str] = None
+    results_ready: bool = False
 
 
 class RetryResponse(BaseModel):
