@@ -26,6 +26,7 @@ from app.modules.simulacao.schemas import (
     OptimizedMetrics,
 )
 import io
+import shutil
 from pathlib import Path
 from typing import BinaryIO, Union
 
@@ -65,15 +66,21 @@ def upload_dataset(
 
     dataset = repo.save_dataset(db, filename=filename, row_count=0, error_count=0, warning_count=0)
 
-    if isinstance(source, (bytes, bytearray)):
-        conteudo = bytes(source)
-    else:
-        conteudo = source.read()
-
     diretorio = get_settings().storage_dir / "datasets"
     diretorio.mkdir(parents=True, exist_ok=True)
     caminho = diretorio / f"{dataset.id}{ext}"
-    caminho.write_bytes(conteudo)
+
+    if isinstance(source, (bytes, bytearray)):
+        caminho.write_bytes(bytes(source))
+    else:
+        # Escreve em streaming (blocos de 1 MB) direto no disco, sem carregar o
+        # arquivo inteiro na RAM — evita o pico de memória (e swap) em uploads grandes.
+        try:
+            source.seek(0)
+        except (AttributeError, OSError):
+            pass
+        with caminho.open("wb") as destino:
+            shutil.copyfileobj(source, destino, length=1024 * 1024)
     dataset.file_path = str(caminho)
 
     result = validar_dataset(str(caminho))
