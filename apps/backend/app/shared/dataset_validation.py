@@ -21,6 +21,16 @@ from app.shared.dataset_reader import _validar_identificador
 
 _BRANCOS = ("", "null", "none", "nan")
 
+# Colunas realmente referenciadas pelas condições de validação (_validar). As demais
+# colunas obrigatórias só precisam existir — isso já é checado por ``ausentes`` antes
+# da varredura. Projetar/castar só estas (9 de 17) evita ler e converter colunas que
+# nenhuma regra usa — ganho grande no parquet columnar, com resultado idêntico.
+_COLUNAS_VALIDADAS = [
+    c
+    for c in REQUIRED_COLUMNS
+    if c in ({"safra_ref_uso", "token", "pd_produto"} | set(NON_NEGATIVE_COLUMNS) | set(BINARY_COLUMNS))
+]
+
 
 def _expr_branco(coluna: str) -> str:
     """SQL: verdadeiro quando a coluna é branco (NULL ou texto-strip-lower vazio/nulo)."""
@@ -72,13 +82,14 @@ def validar_dataset(caminho: str) -> ParseResult:
                 resultado.add_error(0, coluna, "Required column is missing.")
             return resultado
 
-        projecao = ", ".join(f'CAST("{c}" AS VARCHAR) AS {c}' for c in REQUIRED_COLUMNS)
-        base = (
-            f"SELECT row_number() OVER () AS row_idx, {projecao} "
-            f"FROM {relacao}"
-        )
+        projecao = ", ".join(f'CAST("{c}" AS VARCHAR) AS {c}' for c in _COLUNAS_VALIDADAS)
+        # ``fonte`` (sem row_idx) serve à contagem — sem window functions, que eram o
+        # gargalo em 14,5M linhas. ``base`` (com row_idx) só é usado nas amostras de
+        # erro, executadas sob demanda quando há falhas.
+        fonte = f"SELECT {projecao} FROM {relacao}"
+        base = f"SELECT row_number() OVER () AS row_idx, {projecao} FROM {relacao}"
         try:
-            _validar(conexao, base, str(p), resultado)
+            _validar(conexao, fonte, base, str(p), resultado)
         except duckdb.Error:
             resultado.errors.clear()
             resultado.warnings.clear()
@@ -95,18 +106,17 @@ def validar_dataset(caminho: str) -> ParseResult:
 
 def _validar(
     conexao: duckdb.DuckDBPyConnection,
+    fonte: str,
     base: str,
     caminho: str,
     resultado: ParseResult,
 ) -> None:
-    pares_dup = (
-        f"row_number() OVER (PARTITION BY safra_ref_uso, token ORDER BY row_idx) > 1 "
-        f"AND NOT {_expr_branco('token')}"
-    )
-    enriquecido = (
-        f"SELECT *, ({pares_dup}) AS token_duplicado FROM ({base})"
-    )
+    """Conta violações numa única passada (sem window functions) e só monta as
+    amostras de ``row_idx`` para as condições que de fato falharam.
 
+    ``fonte`` projeta as colunas validadas como VARCHAR (sem row_idx); ``base`` é
+    igual mas inclui ``row_idx`` (row_number) e só entra nas amostras de erro.
+    """
     condicoes = {
         ("pd_produto", "Value must be numeric."): _expr_nao_numerico("pd_produto"),
         ("pd_produto", "Value must be between 0 and 1."): (
@@ -127,15 +137,25 @@ def _validar(
             f"OR CAST(trunc({_expr_float(coluna)}) AS BIGINT) NOT IN (0, 1)))"
         )
     condicoes[("token", "Token is required.")] = _expr_branco("token")
-    condicoes[("token", "Duplicated token in the same safra.")] = (
-        f"(NOT {_expr_branco('token')} AND token_duplicado)"
+
+    # Duplicidade de token contada sem window: nº de linhas que NÃO são a 1ª
+    # ocorrência de (safra, token) entre tokens não-brancos
+    #   = (linhas não-brancas) − (pares (safra, token) distintos não-brancos).
+    # Idêntico ao antigo row_number() OVER (PARTITION BY safra, token) > 1, porém
+    # com um hash-aggregate em vez de ordenar/particionar 14,5M linhas.
+    token_nao_branco = f"NOT {_expr_branco('token')}"
+    dup_sql = (
+        f"(COUNT(*) FILTER (WHERE {token_nao_branco})) "
+        f"- (COUNT(DISTINCT (safra_ref_uso, token)) FILTER (WHERE {token_nao_branco}))"
     )
 
-    selecoes = []
-    for indice, condicao in enumerate(condicoes.values()):
-        selecoes.append(f"COUNT(*) FILTER (WHERE {condicao}) AS c_{indice}")
+    selecoes = [
+        f"COUNT(*) FILTER (WHERE {condicao}) AS c_{indice}"
+        for indice, condicao in enumerate(condicoes.values())
+    ]
     contagem_sql = (
-        f"SELECT COUNT(*) AS total, {', '.join(selecoes)} FROM ({enriquecido})"
+        f"SELECT COUNT(*) AS total, {', '.join(selecoes)}, {dup_sql} AS c_dup "
+        f"FROM ({fonte})"
     )
     contagens = conexao.execute(contagem_sql, [caminho]).fetchone()
     resultado.row_count = contagens[0]
@@ -149,10 +169,25 @@ def _validar(
         if not quantidade:
             continue
         amostra_sql = (
-            f"SELECT row_idx FROM ({enriquecido}) WHERE {condicao} "
+            f"SELECT row_idx FROM ({base}) WHERE {condicao} "
             f"ORDER BY row_idx LIMIT {DEFAULT_MAX_STORED_ISSUES}"
         )
         linhas = conexao.execute(amostra_sql, [caminho]).fetchall()
         for ordem in range(quantidade):
             row_idx = linhas[ordem][0] if ordem < len(linhas) else 0
             resultado.add_error(int(row_idx), campo, mensagem)
+
+    quantidade_dup = contagens[-1]
+    if quantidade_dup:
+        pares_dup = (
+            f"(row_number() OVER (PARTITION BY safra_ref_uso, token ORDER BY row_idx) > 1 "
+            f"AND {token_nao_branco})"
+        )
+        amostra_sql = (
+            f"SELECT row_idx FROM (SELECT *, {pares_dup} AS token_duplicado FROM ({base})) "
+            f"WHERE token_duplicado ORDER BY row_idx LIMIT {DEFAULT_MAX_STORED_ISSUES}"
+        )
+        linhas = conexao.execute(amostra_sql, [caminho]).fetchall()
+        for ordem in range(quantidade_dup):
+            row_idx = linhas[ordem][0] if ordem < len(linhas) else 0
+            resultado.add_error(int(row_idx), "token", "Duplicated token in the same safra.")
