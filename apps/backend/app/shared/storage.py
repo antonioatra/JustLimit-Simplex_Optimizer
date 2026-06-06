@@ -54,7 +54,10 @@ def get_resultado_token(caminho: str, token: str) -> Optional[dict]:
     d = _dataset(caminho)
     if d is None:
         return None
-    tabela = d.to_table(filter=pc.field("token") == token)
+    # Compara como string: o token é string no contrato, mas parquets de resultados
+    # antigos podem ter a coluna como inteiro (datasets com token numérico). Sem o cast,
+    # o pyarrow levanta ArrowNotImplementedError ao comparar int64 com string.
+    tabela = d.to_table(filter=pc.field("token").cast(pa.string()) == token)
     if tabela.num_rows == 0:
         return None
     return tabela.slice(0, 1).to_pylist()[0]

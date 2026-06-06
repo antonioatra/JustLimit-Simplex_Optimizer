@@ -61,7 +61,12 @@ _SERIALIZE_FIELDS = (
 
 class ResultsService:
     def serialize_client(self, item: Dict[str, Any]) -> Dict[str, Any]:
-        return {campo: item.get(campo) for campo in _SERIALIZE_FIELDS}
+        dados = {campo: item.get(campo) for campo in _SERIALIZE_FIELDS}
+        # token é string no contrato; o parquet pode trazê-lo como inteiro (datasets
+        # com token numérico). Coage aqui para não quebrar a validação da resposta.
+        if dados.get("token") is not None:
+            dados["token"] = str(dados["token"])
+        return dados
 
     def list_clients(
         self,

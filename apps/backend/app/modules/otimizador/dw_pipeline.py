@@ -467,7 +467,8 @@ def construir_tabela_resultados(dataset_df: pd.DataFrame, out: SolverOutput) -> 
     # safra_ref_uso já é string (arrow-backed no .parquet): converte direto pra arrow
     # com type explícito, evitando o round-trip caro string→object(numpy)→arrow.
     return pa.table({
-        "token": dataset_df["token"].to_numpy(),
+        # token é string no contrato; datasets podem trazê-lo como inteiro (.parquet).
+        "token": pa.array(dataset_df["token"].astype(str), type=pa.string()),
         "safra_ref_uso": pa.array(dataset_df["safra_ref_uso"], type=pa.string()),
         "score_interno": _coluna_int(dataset_df, "score_interno"),
         "pd_produto": _coluna_float(dataset_df, "pd_produto"),
