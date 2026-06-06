@@ -31,6 +31,11 @@ export function ResultsTable() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | undefined>()
+  // A run fica COMPLETED assim que o sumário/métricas ficam prontos; o detalhe por-cliente
+  // pode levar alguns segundos para terminar de gravar. Enquanto results_ready === false e
+  // a lista vier vazia, mostramos "processando" e re-buscamos automaticamente.
+  const [processing, setProcessing] = useState(false)
+  const [tick, setTick] = useState(0)
 
   const totalPages = Math.ceil(total / itemsPerPage) || 0
 
@@ -63,6 +68,17 @@ export function ResultsTable() {
         }
         setRows(res.items)
         setTotal(res.pagination.total)
+        // Vazio pode significar "ainda gravando o detalhe por-cliente": confirma pelo status.
+        if (res.pagination.total === 0) {
+          try {
+            const status = await api.getOptimizationStatus(runId)
+            if (mounted) setProcessing(status.results_ready === false)
+          } catch {
+            if (mounted) setProcessing(false)
+          }
+        } else if (mounted) {
+          setProcessing(false)
+        }
       } catch (err) {
         if ((err as { name?: string })?.name === 'AbortError') return
         if (mounted) {
@@ -75,7 +91,14 @@ export function ResultsTable() {
     }
     fetchData()
     return () => { mounted = false; ctrl.abort() }
-  }, [search, currentPage, filtroDecil, filtroVariacao])
+  }, [search, currentPage, filtroDecil, filtroVariacao, tick])
+
+  // Enquanto o detalhe por-cliente está sendo gravado, re-busca a cada 4s.
+  useEffect(() => {
+    if (!processing) return
+    const id = setTimeout(() => setTick((t) => t + 1), 4000)
+    return () => clearTimeout(id)
+  }, [processing, tick])
 
   const handlePrevPage = () => {
     if (currentPage > 1) setCurrentPage(p => p - 1)
@@ -195,7 +218,9 @@ export function ResultsTable() {
             {!loading && rows.length === 0 && !error && (
               <tr>
                 <td colSpan={9} className="py-8 text-center text-gray-400">
-                  {getCurrentRunId() ? 'Nenhum cliente encontrado com estes filtros.' : 'Nenhum run ativo. Execute uma simulação primeiro.'}
+                  {processing
+                    ? 'Resultados individuais sendo processados… atualizando automaticamente.'
+                    : getCurrentRunId() ? 'Nenhum cliente encontrado com estes filtros.' : 'Nenhum run ativo. Execute uma simulação primeiro.'}
                 </td>
               </tr>
             )}

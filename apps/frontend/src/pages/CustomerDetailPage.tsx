@@ -42,7 +42,22 @@ export function CustomerDetailPage() {
         const res = await api.getClienteDetalhe(runId, customerToken)
         setData(res)
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Erro ao carregar dados do cliente.')
+        if (err instanceof ApiError && err.status === 404) {
+          // 404 logo após o run pode significar que o detalhe por-cliente ainda
+          // está sendo gravado em background; distingue isso de "não encontrado".
+          try {
+            const status = await api.getOptimizationStatus(runId)
+            setError(
+              status.results_ready === false
+                ? 'Resultados individuais ainda sendo processados. Tente novamente em instantes.'
+                : 'Cliente não encontrado para este run.',
+            )
+          } catch {
+            setError('Cliente não encontrado para este run.')
+          }
+        } else {
+          setError(err instanceof ApiError ? err.message : 'Erro ao carregar dados do cliente.')
+        }
       } finally {
         setLoading(false)
       }
