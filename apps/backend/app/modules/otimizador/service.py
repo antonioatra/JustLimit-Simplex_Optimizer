@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from typing import Any, Dict
 
@@ -305,10 +306,20 @@ class OptimizationService:
                 finally:
                     sessao.close()
 
+            def _escrever_em_background() -> None:
+                # Em background, exceções não podem subir (a request já retornou). Loga
+                # para não ficar com results_ready=False silenciosamente.
+                try:
+                    _escrever_resultados()
+                except Exception:
+                    logging.getLogger(__name__).exception(
+                        "Falha ao gravar resultados por-cliente da run %s", run.id
+                    )
+
             if celery_app.conf.task_always_eager:
-                _escrever_resultados()
+                _escrever_resultados()  # propaga em testes/eager
             else:
-                threading.Thread(target=_escrever_resultados, daemon=True).start()
+                threading.Thread(target=_escrever_em_background, daemon=True).start()
 
             materialize_simulation_completed.delay(
                 {
