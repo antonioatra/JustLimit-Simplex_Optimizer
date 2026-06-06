@@ -37,11 +37,13 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
   const [riscoDist, setRiscoDist] = useState<DistributionResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [aguardando, setAguardando] = useState(false)
+  const [erro, setErro] = useState(false)
 
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true)
       setAguardando(false)
+      setErro(false)
       try {
         const [sumData, rendaData, riscoData] = await Promise.all([
           api.getSummary(runId),
@@ -55,6 +57,7 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
         if (err instanceof ApiError && err.status === 404) {
           setAguardando(true)
         } else {
+          setErro(true)
           console.error(err)
         }
       } finally {
@@ -69,6 +72,10 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
 
   if (loading) {
     return <div className="animate-pulse py-3 text-center text-sm text-gray-500">Carregando resultados da otimização...</div>
+  }
+
+  if (erro) {
+    return <div className="py-3 text-center text-sm text-red-600">Erro ao carregar os resultados. Atualize a página.</div>
   }
 
   if (aguardando || !summary) {

@@ -8,6 +8,7 @@ export function StrategyComparisonCards() {
   const [comp, setComp] = useState<ComparisonResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [aguardando, setAguardando] = useState(false)
+  const [erro, setErro] = useState(false)
 
   useEffect(() => {
     const fetchData = async () => {
@@ -24,6 +25,7 @@ export function StrategyComparisonCards() {
         if (err instanceof ApiError && err.status === 404) {
           setAguardando(true)
         } else {
+          setErro(true)
           console.error(err)
         }
       } finally {
@@ -34,6 +36,7 @@ export function StrategyComparisonCards() {
   }, [])
 
   if (loading) return <div className="text-gray-500 py-10 text-center">Carregando dados...</div>
+  if (erro) return <div className="text-red-600 py-10 text-center text-sm">Erro ao carregar os dados. Atualize a página.</div>
   if (aguardando || !comp) return <div className="text-gray-400 py-10 text-center text-sm">Aguardando resultados</div>
 
   return (
