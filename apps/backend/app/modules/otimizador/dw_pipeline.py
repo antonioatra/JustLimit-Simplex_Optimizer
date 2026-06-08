@@ -28,16 +28,18 @@ from app.modules.otimizador.constraints import (
     RHO_INADIMPLENCIA,
     as_float,
     as_int,
-    calcular_bases,
     calcular_inadimplencia_fisica,
     calcular_limites_superiores,
     calcular_mascara_elegivel,
-    decision,
     pos_processar_limites,
 )
 from app.modules.otimizador.dantzig_wolfe import resolver as dw_resolver
-from app.modules.otimizador.objective import calcular_c, expected_profitability
-from app.modules.otimizador.solver import SolverOutput, normalize_risk_buckets
+from app.modules.otimizador.objective import calcular_c
+from app.modules.otimizador.solver import SolverOutput
+from app.modules.otimizador.solver_utils import (
+    build_client_results,
+    calculate_solver_baselines,
+)
 
 _SOLVER_NAME = "dantzig_wolfe_simplex"
 
@@ -114,31 +116,7 @@ def _baselines(
     limite_ofertado: np.ndarray,
     pd_arr: np.ndarray,
 ) -> Tuple[float, float]:
-    """Retorna (base_inad_fisica, base_inad_financeira).
-
-    Quando não há histórico utilizável de inadimplência financeira — seja porque o
-    dataset não tem contratos (calcular_bases levanta ValueError), seja porque o
-    baseline financeiro apurado é zero (ex.: pouquíssimos contratos, nenhum default) —
-    devolve baselines não-vinculantes: a física fica em 1.0 (a taxa física ρ·média(PD)
-    nunca passa de ρ ≤ 0.25) e a financeira fica acima de ρ·max(PD), tornando
-    coef_risco_i = ρ·PD_i − base < 0 para todos — ou seja, R3 não restringe.
-
-    Motivação: um baseline financeiro zero não significa "carteira sem risco", e sim
-    ausência de informação. Mantê-lo vinculante zeraria toda a concessão (R3 proíbe
-    qualquer inadimplência acima de zero). Quando há histórico real, R3 volta a valer.
-    """
-    try:
-        bases = calcular_bases(flag_contrato, over30, limite_ofertado)
-        base_inad_fisica = bases["base_inad_fisica"]
-        base_inad_financeira = bases["base_inad_financeira"]
-    except ValueError:
-        base_inad_fisica = 0.0
-        base_inad_financeira = 0.0
-
-    if base_inad_financeira <= 0.0:
-        pd_max = float(pd_arr.max()) if pd_arr.size else 0.0
-        return 1.0, RHO_INADIMPLENCIA * pd_max + 1.0
-    return base_inad_fisica, base_inad_financeira
+    return calculate_solver_baselines(flag_contrato, over30, limite_ofertado, pd_arr)
 
 
 def run_dw_solver(
@@ -217,55 +195,18 @@ def run_dw_solver(
             )
             l_all[idx] = l_e
 
-    risk_buckets = normalize_risk_buckets(dataset_rows)
-    client_results: List[Dict[str, Any]] = []
-    objective_value = 0.0
-
-    for i, client in enumerate(dataset_rows):
-        token = str(client.get("token", ""))
-        current_limit = as_float(client.get("limite_ofertado"))
-        pd_produto = as_float(client.get("pd_produto"))
-        new_limit = float(l_all[i])
-
-        profitability = expected_profitability(
-            limit_value=new_limit,
-            pd_produto=pd_produto,
-            lgd=lgd,
-            taxa_uso=taxa_uso,
-            taxa_interchange=taxa_interchange,
-            tempo_medio_meses=tempo_medio_meses,
-        )
-        objective_value += profitability["rentabilidade_esperada"]
-
-        bucket = risk_buckets.get(token, {"decil_risco": None, "perfil_risco": None})
-        variation_absolute = new_limit - current_limit
-        variation_percent = variation_absolute / current_limit if current_limit else 0.0
-
-        client_results.append(
-            {
-                "token": token,
-                "safra_ref_uso": client.get("safra_ref_uso"),
-                "score_interno": client.get("score_interno"),
-                "pd_produto": pd_produto,
-                "renda_estimada": as_float(client.get("renda_estimada")),
-                "delta_capacidade_pagamento": as_float(client.get("delta_capacidade_pagamento")),
-                "limite_atual": round(current_limit, 2),
-                "novo_limite": round(new_limit, 2),
-                "variacao_absoluta": round(variation_absolute, 2),
-                "variacao_percentual": round(variation_percent, 6),
-                "decil_risco": bucket["decil_risco"],
-                "perfil_risco": bucket["perfil_risco"],
-                "decisao": decision(current_limit, new_limit),
-                "receita_esperada": profitability["receita_esperada"],
-                "perda_esperada": profitability["perda_esperada"],
-                "rentabilidade_esperada": profitability["rentabilidade_esperada"],
-                "raw_data": client,
-            }
-        )
+    client_results, objective_value = build_client_results(
+        dataset_rows,
+        l_all,
+        lgd=lgd,
+        taxa_uso=taxa_uso,
+        taxa_interchange=taxa_interchange,
+        tempo_medio_meses=tempo_medio_meses,
+    )
 
     return SolverOutput(
         solver_name=_SOLVER_NAME,
-        objective_value=round(objective_value, 2),
+        objective_value=objective_value,
         metadata={
             "source_rows": n_total,
             "n_elegiveis": int(idx.size),
