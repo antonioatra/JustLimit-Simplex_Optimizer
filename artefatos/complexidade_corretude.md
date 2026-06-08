@@ -110,6 +110,97 @@ quantas vezes o laço principal executa.
 
 ---
 
+## 2. Melhor caso e pior caso
+
+A entrada não muda o custo de um pivô — muda **quantos pivôs** o laço faz até
+atingir a otimalidade. Logo, melhor e pior caso são definidos por $I$.
+
+### 2.1 Melhor caso — laço não itera ($I = 0$)
+
+O laço principal executa **zero pivôs** quando
+[`encontrar_coluna_pivo`](../apps/algoritmo_simplex/algoritmo_simplex.py#L398-L408)
+devolve `None` já na primeira verificação, isto é, quando **nenhum coeficiente da
+linha objetivo $-c$ é negativo**. Isso ocorre quando $c_i \le 0$ para todo $i$: o
+ponto inicial do Simplex (a origem $x = 0$, com as folgas na base) **já é ótimo**.
+
+No domínio do problema isso é exatamente o cenário em que **nenhum cliente é
+economicamente rentável**: todo coeficiente objetivo
+$P\_contrato_i\,(T\,u\,r_{ic} - PD_i\,LGD) \le 0$ (por exemplo, todos com
+$PD_i \ge PD^\* \approx 0{,}361$). A execução documentada `baseline_zero`, que
+converge com **1 iteração** e solução nula, é o vizinho prático desse caso.
+
+Com $I = 0$, sobram apenas a montagem e a extração:
+
+$$
+T_{\text{melhor}}(n) = \Theta\big(m(n+m)\big) = \Theta(n^2).
+$$
+
+Como o algoritmo **sempre** monta o tableau inteiro antes de qualquer teste, esse é
+também o piso de custo de **qualquer** entrada:
+
+$$
+\boxed{\,T(n) = \Omega(n^2)\, \text{ para toda entrada.}}
+$$
+
+### 2.2 Pior caso — número máximo de pivôs
+
+O pior caso é a entrada que **maximiza o número de pivôs** $I$. Para o método Simplex
+com a regra de Dantzig (a usada aqui), esse número pode ser **exponencial**: Klee e
+Minty (1972) construíram uma família de LPs com $n$ variáveis — os "cubos
+deformados" de Klee-Minty — em que a regra do coeficiente mais negativo visita
+**todos** os $2^n - 1$ vértices antes de chegar ao ótimo. Assim, no modelo teórico
+sem limite de iterações,
+
+$$
+I_{\text{pior}} = \Theta(2^n) \quad\Rightarrow\quad
+T_{\text{pior}}(n) = O\big(2^n \cdot m(n+m)\big) = O(2^n\, n^2).
+$$
+
+Casos **degenerados** (várias restrições ativas no mesmo vértice) podem ainda gerar
+*ciclagem*: a regra de Dantzig pura, sem desempate anti-ciclagem (Bland, por
+exemplo), pode em tese repetir bases indefinidamente. A implementação **não** usa
+regra anti-ciclagem; protege-se com o limite explícito
+`max_iteracoes = 1000` (linha [481](../apps/algoritmo_simplex/algoritmo_simplex.py#L481)).
+
+Esse limite $K = 1000$ é uma **constante de projeto** que muda a leitura do pior
+caso na implementação real:
+
+- O laço executa **no máximo $K$ vezes**, então o algoritmo **sempre termina**.
+  O tempo é limitado por $O(K \cdot m(n+m)) = O(m(n+m)) = O(n^2)$ com $K$ constante.
+- Em troca, instâncias que exigiriam mais de $K$ pivôs (Klee-Minty grande,
+  ciclagem) **não retornam solução**: levantam
+  `RuntimeError` (linha [502–503](../apps/algoritmo_simplex/algoritmo_simplex.py#L502-L503)).
+
+Ou seja, o `cap` converte "tempo exponencial" em "falha controlada após tempo
+polinomial".
+
+### 2.3 Caso típico (não-degenerado)
+
+Como **estimativa clássica**, em LPs não-degenerados o Simplex costuma executar um
+número de pivôs da **ordem do número de restrições** — Dantzig observou tipicamente
+de $2m$ a $3m$ pivôs —, ou seja $I = O(m)$. Nesse regime:
+
+$$
+T_{\text{típico}}(n) = O\big(m \cdot m(n+m)\big) = O\big(m^2(n+m)\big)
+\;\overset{m=n+2}{=}\; O(n^3).
+$$
+
+Isso vale como **teto típico**, não como o comportamento medido: na base real deste
+projeto (seção 4) o número de pivôs ficou **quase constante** ($\approx 3$–$5$ mesmo
+com $n$ até $800$), bem abaixo de $O(m)$ — deixando o tempo observado mais próximo de
+$\Theta(n^2)$.
+
+### Resumo
+
+| Caso | Nº de pivôs $I$ | Tempo total | Notação |
+|---|---|---|---|
+| **Melhor** | $0$ (já ótimo na origem, $c \le 0$) | montagem + extração | $\Theta(n^2)$ / $\Omega(n^2)$ |
+| **Típico** (não-degenerado) | $O(m)$ | $O(m^2(n+m))$ | $O(n^3)$ |
+| **Pior teórico** (Klee-Minty, Dantzig) | $\Theta(2^n)$ | $O(2^n\, m(n+m))$ | $O(2^n n^2)$ |
+| **Pior na implementação** (com `cap` $K$) | $\le K$ | $O(K\, m(n+m))$ ou `RuntimeError` | $O(n^2)$ |
+
+---
+
 ## 3. Análise matemática da complexidade ($O$, $\Omega$, $\Theta$)
 
 Reunindo os custos da seção 1 com a contagem de pivôs da seção 2.
