@@ -45,7 +45,7 @@ def assert_openapi_documented(client: TestClient) -> None:
         for operation in operations
         if not operation.get("summary") or not operation.get("description")
     ]
-    assert len(operations) == 25, len(operations)
+    assert len(operations) == 29, len(operations)
     assert missing_docs == [], missing_docs
 
 
@@ -105,6 +105,34 @@ def create_scenario(client: TestClient, dataset_id: int) -> Dict[str, Any]:
     return scenario
 
 
+def assert_benchmark_validation(client: TestClient) -> None:
+    validation = assert_ok(
+        client.post(
+            "/otimizacoes/benchmark/validar",
+            json={"scenario_ids": ["modelagem_csv_teste"]},
+        )
+    )
+    assert validation["status"] == "PASSED"
+    assert validation["total_scenarios"] == 1
+    assert validation["passed_scenarios"] == 1
+    assert validation["failed_scenarios"] == 0
+    assert validation["storage_path"]
+    assert Path(validation["storage_path"]).exists()
+    assert validation["scenarios"][0]["scenario_id"] == "modelagem_csv_teste"
+    assert validation["scenarios"][0]["comparison"]["all_constraints_satisfied"] is True
+    assert validation["scenarios"][0]["modeling_adjustments"] == [
+        "Nenhum ajuste de modelagem necessario."
+    ]
+
+    latest = assert_ok(client.get("/otimizacoes/benchmark/validacoes/latest"))
+    assert latest["validation_id"] == validation["validation_id"]
+
+    by_id = assert_ok(
+        client.get(f"/otimizacoes/benchmark/validacoes/{validation['validation_id']}")
+    )
+    assert by_id["validation_id"] == validation["validation_id"]
+
+
 def create_and_process_optimization(
     client: TestClient,
     scenario_id: int,
@@ -138,6 +166,48 @@ def create_and_process_optimization(
     status = assert_ok(client.get(f"/otimizacoes/{response['run_id']}/status"))
     assert status["status"] == "COMPLETED", status
     return assert_ok(client.get(f"/otimizacoes/{response['run_id']}"))
+
+
+def assert_solver_comparison(client: TestClient, scenario_id: int, dataset_id: int) -> None:
+    comparison = assert_ok(
+        client.post(
+            "/otimizacoes/comparar",
+            json={
+                "scenario_id": scenario_id,
+                "include_client_results": False,
+            },
+        )
+    )
+    assert comparison["scenario_id"] == scenario_id
+    assert comparison["dataset_id"] == dataset_id
+    assert set(comparison["solvers"]) == {"dantzig_wolfe", "highs"}
+    assert comparison["solvers"]["dantzig_wolfe"]["solver_name"] == "dantzig_wolfe_simplex"
+    assert comparison["solvers"]["highs"]["solver_name"] == "scipy_highs_reference"
+    assert comparison["solvers"]["dantzig_wolfe"]["feasible"] is True
+    assert comparison["solvers"]["highs"]["feasible"] is True
+    assert comparison["comparison"]["both_feasible"] is True
+    assert comparison["client_comparisons"] is None
+    assert comparison["comparison_id"]
+    assert comparison["storage_path"]
+    assert Path(comparison["storage_path"]).exists()
+
+    recovered = assert_ok(
+        client.get(
+            f"/otimizacoes/comparar/{scenario_id}"
+            "?include_client_results=false"
+        )
+    )
+    assert recovered["comparison_id"] == comparison["comparison_id"]
+    assert recovered["client_comparisons"] is None
+
+    recovered_by_id = assert_ok(
+        client.get(
+            f"/otimizacoes/comparar/{scenario_id}"
+            f"?comparison_id={comparison['comparison_id']}"
+            "&include_client_results=false"
+        )
+    )
+    assert recovered_by_id["comparison_id"] == comparison["comparison_id"]
 
 
 def assert_simulation_endpoints(client: TestClient, run_id: str) -> None:
@@ -219,9 +289,11 @@ def main() -> None:
     with TestClient(app) as client:
         assert_ok(client.get("/health"))
         assert_openapi_documented(client)
+        assert_benchmark_validation(client)
 
         dataset = create_dataset(client)
         scenario = create_scenario(client, dataset["dataset_id"])
+        assert_solver_comparison(client, scenario["id"], dataset["dataset_id"])
         run = create_and_process_optimization(
             client,
             scenario_id=scenario["id"],
@@ -230,9 +302,13 @@ def main() -> None:
 
         assert run["status"] == "COMPLETED"
         assert run["solver_name"] == "dantzig_wolfe_simplex"
+        assert run["requested_solver"] == "dantzig_wolfe"
+        assert run["execution_time_ms"] >= 0
+        assert run["feasible"] is True
         assert run["metadata"]["source_rows"] == 1000
         assert run["metadata"]["n_elegiveis"] == 340
         assert run["metadata"]["n_aprovados"] == 151
+        assert run["metadata"]["objective_function_value"] >= 0
         assert abs(run["objective_value"] - 97039.52) < 0.01
 
         run_id = run["run_id"]
