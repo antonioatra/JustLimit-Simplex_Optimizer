@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import { BarChartCanvas } from '../charts/BarChartCanvas'
 import { api, ApiError } from '../../services/api'
 import type { SimulationSummaryResponse, DistributionResponse, SummaryCard } from '../../services/types'
 import { brl, pct, int, decimal } from '../../services/format'
@@ -68,11 +68,11 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
   }, [runId])
 
   if (loading) {
-    return <div className="animate-pulse py-3 text-center text-sm text-gray-500">Carregando resultados da otimização...</div>
+    return <div className="py-10 text-center text-sm text-gray-500">Carregando…</div>
   }
 
   if (aguardando || !summary) {
-    return <div className="py-3 text-center text-sm text-gray-400">Aguardando resultados</div>
+    return <div className="py-10 text-center text-sm text-gray-400">Aguardando resultados</div>
   }
 
   function formatCard(c: SummaryCard): string {
@@ -89,15 +89,28 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
     return decimal(c.delta)
   }
 
+  /** Verde quando a variação é favorável, vermelho quando é desfavorável.
+   *  Em inadimplência e perda esperada, "menor é melhor"; nas demais, "maior é melhor". */
+  function deltaTone(c: SummaryCard): string {
+    if (c.delta == null || c.delta === 0) return ''
+    const lowerIsBetter = /inadimpl|perda/i.test(c.label)
+    const favorable = lowerIsBetter ? c.delta < 0 : c.delta > 0
+    return favorable ? 'text-success-soft' : 'text-danger-soft'
+  }
+
   return (
     <div className="mb-5 grid grid-cols-2 gap-4 max-[860px]:grid-cols-1">
       {summary.cards.map((c) => (
-        <div key={c.label} className="flex min-h-[112px] flex-col justify-center rounded-xl bg-[#3b4754] p-5 text-white shadow-md max-[640px]:p-4">
+        <div key={c.label} className="flex min-h-[112px] flex-col justify-center rounded-xl bg-ink p-5 text-white shadow-sm max-[640px]:p-4">
           <span className="text-[13px] font-medium mb-1 opacity-90">{c.label}</span>
           <div className="mb-1 break-words text-2xl font-bold max-[640px]:text-xl">{formatCard(c)}</div>
           {c.delta != null && c.delta !== 0 && (
-            <div className="text-xs text-[#00a8ff] flex items-center gap-1">
-              <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+            <div className={`text-xs flex items-center gap-1 font-medium ${deltaTone(c)}`}>
+              {c.delta > 0 ? (
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+              ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+              )}
               {formatDelta(c)}
             </div>
           )}
@@ -109,12 +122,7 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
           <h3 className="font-bold text-gray-800 text-[15px]">Distribuição de Clientes por Renda</h3>
         </div>
         {rendaDist && rendaDist.buckets.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={sortByRank(rendaDist.buckets, rendaRank)}>
-              <XAxis dataKey="label" /><YAxis /><Tooltip />
-              <Bar dataKey="count" fill="#00a8ff" />
-            </BarChart>
-          </ResponsiveContainer>
+          <BarChartCanvas buckets={sortByRank(rendaDist.buckets, rendaRank)} height={300} />
         ) : (
           <div className="h-[300px] flex items-center justify-center text-xs text-gray-400">Sem dados de distribuição para exibir.</div>
         )}
@@ -125,12 +133,7 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
           <h3 className="font-bold text-gray-800 text-[15px]">Distribuição de Clientes por Faixa de Risco</h3>
         </div>
         {riscoDist && riscoDist.buckets.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={sortByRank(riscoDist.buckets, riscoRank)}>
-              <XAxis dataKey="label" /><YAxis /><Tooltip />
-              <Bar dataKey="count" fill="#00a8ff" />
-            </BarChart>
-          </ResponsiveContainer>
+          <BarChartCanvas buckets={sortByRank(riscoDist.buckets, riscoRank)} height={300} />
         ) : (
           <div className="h-[300px] flex items-center justify-center text-xs text-gray-400">Sem dados de distribuição para exibir.</div>
         )}
