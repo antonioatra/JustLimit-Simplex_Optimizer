@@ -8,7 +8,6 @@
 > empírica. A análise de corretude (invariante do laço e demonstração por indução)
 > é tratada à parte.
 
----
 
 ## 1. Mapeamento do algoritmo e identificação do laço principal
 
@@ -108,7 +107,6 @@ Portanto, **toda a complexidade do algoritmo é governada por $I$ (número de pi
 o custo por pivô é fixo em $\Theta(m(n+m))$; o que distingue melhor e pior caso é
 quantas vezes o laço principal executa.
 
----
 
 ## 2. Melhor caso e pior caso
 
@@ -152,9 +150,16 @@ deformados" de Klee-Minty — em que a regra do coeficiente mais negativo visita
 sem limite de iterações,
 
 $$
-I_{\text{pior}} = \Theta(2^n) \quad\Rightarrow\quad
-T_{\text{pior}}(n) = O\big(2^n \cdot m(n+m)\big) = O(2^n\, n^2).
+I_{\text{pior}} \ge 2^n - 1 = \Theta(2^n) \quad\Rightarrow\quad
+T_{\text{pior}}(n) = \Omega\big(2^n \cdot m(n+m)\big) = \Omega(2^n\, n^2).
 $$
+
+Note que Klee-Minty é um resultado de **cota inferior** sobre o pior caso: prova que
+**existe** uma instância que força $2^n - 1$ pivôs sob a regra de Dantzig. Logo o pior
+caso é **pelo menos** exponencial — daí $\Omega$, e não $O$. Não há prova de que nenhuma
+outra instância exija mais pivôs; o único teto limpo sobre o número de pivôs (na ausência
+de ciclagem) é o número de bases distintas $\binom{n+m}{m}$, que para $m = n+2$ já supera
+$2^n$.
 
 Casos **degenerados** (várias restrições ativas no mesmo vértice) podem ainda gerar
 *ciclagem*: a regra de Dantzig pura, sem desempate anti-ciclagem (Bland, por
@@ -196,10 +201,9 @@ $\Theta(n^2)$.
 |---|---|---|---|
 | **Melhor** | $0$ (já ótimo na origem, $c \le 0$) | montagem + extração | $\Theta(n^2)$ / $\Omega(n^2)$ |
 | **Típico** (não-degenerado) | $O(m)$ | $O(m^2(n+m))$ | $O(n^3)$ |
-| **Pior teórico** (Klee-Minty, Dantzig) | $\Theta(2^n)$ | $O(2^n\, m(n+m))$ | $O(2^n n^2)$ |
+| **Pior teórico** (Klee-Minty, Dantzig) | $\ge 2^n-1$ (teto de pivôs $\binom{n+m}{m}$) | $\Omega(2^n\, m(n+m))$ | $\Omega(2^n n^2)$ |
 | **Pior na implementação** (com `cap` $K$) | $\le K$ | $O(K\, m(n+m))$ ou `RuntimeError` | $O(n^2)$ |
 
----
 
 ## 3. Análise matemática da complexidade ($O$, $\Omega$, $\Theta$)
 
@@ -224,11 +228,17 @@ $$
 T(n) = \Omega\big(m(n+m)\big) \overset{m=n+2}{=} \Omega(n^2).
 $$
 
-**Limite superior (pior caso teórico).** Com a regra de Dantzig, $I = O(2^n)$:
+**Cota inferior do pior caso (Klee-Minty).** A regra de Dantzig admite instâncias que
+forçam $2^n - 1$ pivôs (Klee-Minty), de modo que o pior caso é **pelo menos**
+exponencial:
 
 $$
-T(n) = O\big(2^{n}\, m(n+m)\big) \overset{m=n+2}{=} O(2^{n} n^2).
+T_{\text{pior}}(n) = \Omega\big(2^{n}\, m(n+m)\big) \overset{m=n+2}{=} \Omega(2^{n} n^2).
 $$
+
+Não há, porém, prova de uma cota superior $O(2^n)$ universal sobre o número de pivôs: o
+único teto limpo (na ausência de ciclagem) é o número de bases distintas
+$\binom{n+m}{m}$, que para $m = n+2$ supera $2^n$.
 
 **Cota justa ($\Theta$) por regime.** Não existe um $\Theta$ único válido para toda
 entrada (o intervalo entre $\Omega(n^2)$ e $O(2^n n^2)$ é grande). O $\Theta$ existe
@@ -250,7 +260,6 @@ $$
 > assintótica acima só tem significado quando se **relaxa** `QTD_CLIENTES`, tratando
 > $n$ como variável — é assim que ela deve ser lida.
 
----
 
 ## 4. Medição empírica (bases reais M1, M2, M3)
 
@@ -315,7 +324,6 @@ em $n$ e número de iterações pequeno e estável**, longe do pior caso teóric
 > Reprodução: [`_escala_real.py`](../apps/algoritmo_simplex/_escala_real.py) percorre
 > as 3 bases da raiz, reaproveita as funções do módulo e varia `QTD_CLIENTES`.
 
----
 
 ## 5. Invariante do Laço Principal
  
@@ -387,7 +395,6 @@ O laço encerra em uma de duas condições:
 - **Condição de segurança:** `iteracoes == max_iteracoes`.
 Em ambas as situações, o `tableau` retornado ainda satisfaz $b_j \ge 0$ para todo $j$, pois o invariante foi mantido ao longo de toda a execução, inclusive na última iteração antes da saída.
  
----
  
 ## 6. Prova de Corretude por Indução Matemática
  
@@ -450,7 +457,6 @@ Em instâncias sem degeneração (onde $b_r > 0$ para todo $r$ candidato), o val
 | `linha_pivo is None` | Problema ilimitado | A função objetivo cresce indefinidamente na direção $k$ |
 | `iteracoes == max_iteracoes` | Limite de segurança atingido | Solução intermediária viável, sem garantia de otimalidade |
  
----
  
 ## 7. Conclusão
  
