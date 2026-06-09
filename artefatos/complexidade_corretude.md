@@ -252,11 +252,76 @@ $$
 
 ---
 
-## 4. Invariante do Laço Principal
+## 4. Medição empírica (bases reais M1, M2, M3)
+
+A medição usa as **três bases reais** do parceiro, na raiz do repositório, uma por
+safra — `base_ref_M1_v2.parquet`, `base_ref_M2_v2.parquet`, `base_ref_M3_v2.parquet`
+—, todas com as 17 colunas esperadas pelo algoritmo. Cada base fornece perfis reais
+de `pd_produto`, `delta_capacidade_pagamento` e `score_propensao_contrato`, além dos
+contratos históricos usados para os baselines de inadimplência.
+
+### 4.1 Caso entregue ($n = 10$) nas três safras
+
+Selecionando 10 clientes reais por estratificação em quantis de `pd_produto`
+([`escolher_clientes`](../apps/algoritmo_simplex/algoritmo_simplex.py#L138-L156)) e
+resolvendo o LP com os baselines reais de cada safra:
+
+| Safra | Linhas | Elegíveis | Contratos | `InadFis_base` | `InadFin_base` | Pivôs ($I$) | Valor ótimo | Aprovados |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| M1 | 14.569.142 | 1.650.703 | 6.506 | 0,057947 | 0,044980 | 2 | 436,80 | 2/10 |
+| M2 | 13.808.309 | 1.615.703 | 6.684 | 0,055655 | 0,043733 | 4 | 130,32 | 3/10 |
+| M3 | 13.868.729 | 1.639.207 | 9.930 | 0,055992 | 0,048914 | 2 | 63,13 | 2/10 |
+
+**Mesma dimensão ($n=10$, $m=12$), instâncias diferentes → resultados diferentes.**
+O número de pivôs varia (2, 4, 2) e o valor ótimo muda de ordem de grandeza
+(436,80 vs 130,32 vs 63,13) só por trocar a safra. Isso evidencia, em dados reais, o
+ponto central da §2: **$I$ depende da instância, não do tamanho** — todas convergem em
+$\le 4$ pivôs, longe do limite $K = 1000$ e do pior caso $2^{10}-1 = 1023$.
+
+### 4.2 Escalabilidade com $n$ nas três bases
+
+Como o produto entregue é de tamanho fixo, variamos `QTD_CLIENTES` para escalar $n$,
+selecionando a cada execução $n$ **clientes reais** (estrutura $m = n+2$, baselines
+reais), e medimos pivôs e tempo de
+[`simplex`](../apps/algoritmo_simplex/algoritmo_simplex.py#L481-L507):
+
+| $n$ | $m$ | M1 pivôs | M1 ms | M2 pivôs | M2 ms | M3 pivôs | M3 ms |
+|----:|----:|----:|----:|----:|----:|----:|----:|
+| 10 | 12 | 2,9 | 0,070 | 2,5 | 0,062 | 2,9 | 0,071 |
+| 50 | 52 | 4,0 | 1,052 | 3,1 | 0,818 | 3,8 | 1,051 |
+| 100 | 102 | 5,2 | 5,180 | 4,7 | 4,612 | 3,0 | 3,018 |
+| 200 | 202 | 4,0 | 15,010 | 3,9 | 14,759 | 3,1 | 12,336 |
+| 400 | 402 | 3,2 | 52,402 | 3,0 | 50,021 | 4,4 | 66,208 |
+| 800 | 802 | 2,0 | 142,707 | 4,0 | 252,136 | 3,0 | 193,262 |
+
+(médias de 4–15 execuções por célula)
+
+**Leitura dos dados (consistente nas 3 safras):**
+
+- **Nº de pivôs não cresce com $n$:** fica na faixa de **2 a 5** em todas as bases,
+  mesmo com $n$ indo de 10 a 800 ($80\times$). Empiricamente $I = O(1)$ nas instâncias
+  reais — o regime exponencial do pior caso **não** aparece. As restrições agregadas
+  (volume e risco) saturam a solução em poucos vértices.
+- **Tempo dominado pelo custo por pivô $\Theta(n^2)$:** com $I$ praticamente constante,
+  o tempo segue o tamanho do tableau. Ex.: em M1, de $n=200$ para $n=400$ (dobro), o
+  tempo vai de 15,0 → 52,4 ms ($\approx \times 3{,}5$, perto do $\times 4$ teórico de
+  $n^2$); onde o fator foge de 4 é justamente onde os pivôs oscilam (ex.: M1 cai de
+  3,2 para 2,0 pivôs de 400→800, puxando o tempo para baixo). Tudo coerente com
+  $T = \Theta\big((I+1)\,n^2\big)$.
+
+As 3 bases reais independentes dão o mesmo veredito: **custo por iteração quadrático
+em $n$ e número de iterações pequeno e estável**, longe do pior caso teórico.
+
+> Reprodução: [`_escala_real.py`](../apps/algoritmo_simplex/_escala_real.py) percorre
+> as 3 bases da raiz, reaproveita as funções do módulo e varia `QTD_CLIENTES`.
+
+---
+
+## 5. Invariante do Laço Principal
  
 O laço principal do algoritmo realiza iterações de pivoteamento entre vértices adjacentes do poliedro de soluções viáveis, navegando pelas arestas da região factível até atingir a solução ótima. A correção de cada transição entre vértices é garantida por um invariante rigoroso, cuja validade pode ser provada formalmente por indução matemática.
  
-### 4.1 Definição do Laço
+### 5.1 Definição do Laço
  
 ```python
 while iteracoes < max_iteracoes:
@@ -268,15 +333,15 @@ while iteracoes < max_iteracoes:
     iteracoes += 1
 ```
  
-### 4.2 Enunciado do Invariante
+### 5.2 Enunciado do Invariante
  
 > **Invariante $\mathcal{I}$:** Ao início de cada iteração $i \ge 0$, a solução básica viável (SBV) representada pelo `tableau` corrente é **primal viável**. Formalmente, para todo índice de restrição $j$, o valor do termo independente satisfaz $b_j \ge 0$.
  
 Este invariante captura a propriedade geométrica essencial do Simplex: o algoritmo nunca abandona a região de factibilidade. Cada solução intermediária visitada corresponde a um vértice do poliedro de restrições $\mathcal{P} = \{x \mid Ax \le b,\ x \ge 0\}$.
  
-### 4.3 Justificativa Detalhada
+### 5.3 Justificativa Detalhada
  
-#### 4.3.1 Inicialização ($i = 0$)
+#### 5.3.1 Inicialização ($i = 0$)
  
 Antes da primeira execução do corpo do laço, o `tableau` é construído pela função `montar_tableau`. Nessa fase, as variáveis de decisão $x_j$ assumem valor zero e as **variáveis de folga** $s_i$ formam a base inicial, de modo que:
  
@@ -284,7 +349,7 @@ $$s_i = b_i \quad \forall\, i$$
  
 Como o modelo matemático impõe que os limites e capacidades sejam estritamente não-negativos (i.e., $b_i \ge 0$ para toda restrição $i$), a solução $x = 0$ com $s = b$ satisfaz trivialmente o invariante. O ponto de partida corresponde à **origem do espaço de variáveis de decisão**, que é sempre um vértice viável quando $b \ge 0$.
  
-#### 4.3.2 Manutenção
+#### 5.3.2 Manutenção
  
 Suponha que, ao início de uma iteração arbitrária, o invariante $\mathcal{I}$ seja válido. Precisamos mostrar que ele continua válido após a execução do corpo do laço.
  
@@ -314,7 +379,7 @@ $$\frac{b_r}{a_{rk}} \le \frac{b_j}{a_{jk}} \implies b_j \cdot a_{rk} \ge b_r \c
 
 Em ambos os casos, $b'_j \ge 0$. Portanto, **a não-negatividade do vetor $b$ é preservada** após o pivoteamento, e o invariante $\mathcal{I}$ continua válido.
  
-#### 4.3.3 Terminação
+#### 5.3.3 Terminação
  
 O laço encerra em uma de duas condições:
  
@@ -324,17 +389,17 @@ Em ambas as situações, o `tableau` retornado ainda satisfaz $b_j \ge 0$ para t
  
 ---
  
-## 5. Prova de Corretude por Indução Matemática
+## 6. Prova de Corretude por Indução Matemática
  
 Estabelecemos formalmente que o invariante $\mathcal{I}$ é uma propriedade permanente do algoritmo.
  
-### 5.1 Base da Indução ($i = 0$)
+### 6.1 Base da Indução ($i = 0$)
  
 **Afirmação:** $\mathcal{I}$ é verdadeiro antes da primeira iteração.
  
 Após a execução de `montar_tableau`, a base inicial é formada pelas variáveis de folga $\{s_1, s_2, \ldots, s_m\}$, com $b_i = $ RHS$_i$ para todo $i$. Por hipótese do modelo, todas as constantes do problema são não-negativas. Logo, $b_i \ge 0$ para todo $i$, e $\mathcal{I}(0)$ é verdadeiro. 
  
-### 5.2 Passo Indutivo ($i \to i+1$)
+### 6.2 Passo Indutivo ($i \to i+1$)
  
 **Hipótese de indução $\mathcal{H}(i)$:** Assumimos que, no início da iteração $i$, o `tableau` representa uma solução básica primal viável, com $b_j^{(i)} \ge 0$ para todo índice $j$.
  
@@ -343,7 +408,7 @@ Após a execução de `montar_tableau`, a base inicial é formada pelas variáve
 1. Identifica $k$ como a coluna pivô (custo reduzido $\bar{c}_k < 0$).
 2. Resolve $$r = \arg\min_{a_{jk} > 0} b_j^{(i)} / a_{jk}^{(i)}$$
 3. Aplica a transformação de Gauss-Jordan, produzindo $b^{(i+1)}$.
-**Prova de $\mathcal{I}(i+1)$:** A demonstração foi estabelecida na Seção 4.3.2 para cada linha do sistema:
+**Prova de $\mathcal{I}(i+1)$:** A demonstração foi estabelecida na Seção 5.3.2 para cada linha do sistema:
  
 $$b_j^{(i+1)} \ge 0 \quad \forall\, j$$
  
@@ -351,13 +416,13 @@ O argumento é completo: a escolha de $r$ pelo teste da razão mínima é a cond
  
 **Conclusão:** $\mathcal{I}(i+1)$ é verdadeiro. 
  
-### 5.3 Corretude Global
+### 6.3 Corretude Global
  
 Pelo princípio da indução matemática forte, $\mathcal{I}(i)$ é verdadeiro para todo $i \ge 0$. Isso implica:
  
 > **Toda solução básica visitada pelo algoritmo ao longo de sua execução é primal viável.**
  
-### 5.4 Otimalidade na Terminação
+### 6.4 Otimalidade na Terminação
  
 Quando o laço termina pela condição principal (`coluna_pivo is None`), a solução corrente satisfaz simultaneamente:
  
@@ -369,7 +434,7 @@ $$c^\top x^* = b^\top y^*$$
  
 e $x^*$ resolve $\max\{c^\top x \mid Ax \le b,\ x \ge 0\}$ com valor objetivo ótimo.
  
-### 5.5 Progressão Monótona do Objetivo
+### 6.5 Progressão Monótona do Objetivo
  
 Para garantir que o algoritmo avança efetivamente (sem ciclos em casos não-degenerados), observa-se que a cada iteração com `coluna_pivo` $\neq$ `None` e $b_r > 0$:
  
@@ -377,7 +442,7 @@ $$z^{(i+1)} = z^{(i)} + |\bar{c}_k| \cdot \frac{b_r}{a_{rk}} > z^{(i)}$$
  
 Em instâncias sem degeneração (onde $b_r > 0$ para todo $r$ candidato), o valor da função objetivo cresce estritamente a cada iteração. Como o número de bases distintas é finito ($\binom{m+n}{m}$), o algoritmo termina em tempo finito. Em casos degenerados ($b_r = 0$), regras de desempate como a **Regra de Bland** ou perturbação lexicográfica garantem a ausência de ciclagem.
  
-### 5.6 Casos Especiais
+### 6.6 Casos Especiais
  
 | Condição de Parada | Significado | Garantia |
 |---|---|---|
@@ -387,7 +452,7 @@ Em instâncias sem degeneração (onde $b_r > 0$ para todo $r$ candidato), o val
  
 ---
  
-## 6. Conclusão
+## 7. Conclusão
  
 A análise conduzida estabelece três propriedades fundamentais do algoritmo:
  
