@@ -334,3 +334,20 @@ Estabelecemos formalmente que o invariante $\mathcal{I}$ é uma propriedade perm
  
 Após a execução de `montar_tableau`, a base inicial é formada pelas variáveis de folga $\{s_1, s_2, \ldots, s_m\}$, com $b_i = $ RHS$_i$ para todo $i$. Por hipótese do modelo, todas as constantes do problema são não-negativas. Logo, $b_i \ge 0$ para todo $i$, e $\mathcal{I}(0)$ é verdadeiro. 
  
+### 5.2 Passo Indutivo ($i \to i+1$)
+ 
+**Hipótese de indução $\mathcal{H}(i)$:** Assumimos que, no início da iteração $i$, o `tableau` representa uma solução básica primal viável, com $b_j^{(i)} \ge 0$ para todo índice $j$.
+ 
+**Transição:** A iteração $i$ executa o seguinte:
+ 
+1. Identifica $k$ como a coluna pivô (custo reduzido $\bar{c}_k < 0$).
+2. Resolve $$r = \arg\min_{a_{jk} > 0} b_j^{(i)} / a_{jk}^{(i)}$$
+3. Aplica a transformação de Gauss-Jordan, produzindo $b^{(i+1)}$.
+**Prova de $\mathcal{I}(i+1)$:** A demonstração foi estabelecida na Seção 4.3.2 para cada linha do sistema:
+ 
+$$b_j^{(i+1)} \ge 0 \quad \forall\, j$$
+ 
+O argumento é completo: a escolha de $r$ pelo teste da razão mínima é a condição necessária e suficiente para garantir a não-negatividade de $b^{(i+1)}$. Não há linha para a qual a atualização possa produzir um valor negativo, dado que $\mathcal{H}(i)$ é satisfeita.
+ 
+**Conclusão:** $\mathcal{I}(i+1)$ é verdadeiro. 
+ 
