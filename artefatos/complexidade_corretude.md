@@ -387,3 +387,11 @@ Em instâncias sem degeneração (onde $b_r > 0$ para todo $r$ candidato), o val
  
 ---
  
+## 6. Conclusão
+ 
+A análise conduzida estabelece três propriedades fundamentais do algoritmo:
+ 
+1. **Factibilidade permanente:** O invariante $\mathcal{I}$, provado por indução, assegura que nenhuma iteração viola as restrições do problema. O algoritmo permanece dentro da região factível $\mathcal{P}$ em toda sua execução.
+2. **Progresso garantido:** A Regra de Dantzig seleciona a direção de maior melhoria marginal imediata, assegurando que cada pivoteamento (não-degenerado) melhora estritamente o valor da função objetivo.
+3. **Certificado de otimalidade:** A terminação pela condição `coluna_pivo is None` fornece um **certificado dual** de otimalidade. A coexistência de viabilidade primal e dual, pelo Teorema Forte da Dualidade, é condição necessária e suficiente para a otimalidade global, sem necessidade de enumerar todas as soluções básicas possíveis.
+Estas três propriedades em conjunto constituem a prova completa de corretude do algoritmo Simplex na implementação analisada.
