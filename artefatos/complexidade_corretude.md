@@ -31,6 +31,8 @@ def simplex(A, b, c, max_iteracoes=1000):
             raise ValueError("LP ilimitado")
         tableau = pivotear(tableau, linha_pivo, coluna_pivo)     # Gauss-Jordan
         iteracoes += 1
+    if iteracoes >= max_iteracoes:             # cap atingido -> NÃO retorna
+        raise RuntimeError("nao convergiu")    #     (falha controlada)
     solucao = extrair_solucao(tableau, len(c)) # (3) extração
     valor_otimo = tableau[-1][-1]
     return solucao, valor_otimo, iteracoes
@@ -398,11 +400,12 @@ Em ambos os casos, $b'_j \ge 0$. Portanto, **a não-negatividade do vetor $b$ é
  
 #### 5.3.3 Terminação
  
-O laço encerra em uma de duas condições:
+O laço encerra em uma de três condições:
  
-- **Condição de otimalidade:** `coluna_pivo is None`, indicando ausência de coeficientes negativos na linha da função objetivo (todos os custos reduzidos $\bar{c}_j \ge 0$).
-- **Condição de segurança:** `iteracoes == max_iteracoes`.
-Em ambas as situações, o `tableau` retornado ainda satisfaz $b_j \ge 0$ para todo $j$, pois o invariante foi mantido ao longo de toda a execução, inclusive na última iteração antes da saída.
+- **Condição de otimalidade:** `coluna_pivo is None`, indicando ausência de coeficientes negativos na linha da função objetivo (todos os custos reduzidos $\bar{c}_j \ge 0$). É a **única** saída que entrega uma solução (viável e ótima).
+- **Condição de ilimitado:** `linha_pivo is None` $\to$ `ValueError`. Não ocorre neste modelo, pois o poliedro é limitado (§6.4).
+- **Condição de segurança:** `iteracoes == max_iteracoes` $\to$ `RuntimeError` (linhas [502–503](../apps/algoritmo_simplex/algoritmo_simplex.py#L502-L503)). Atingido o cap, o código **levanta exceção e não retorna nenhuma solução**.
+O invariante $\mathcal{I}$ permanece válido sobre o `tableau` em todas as situações ($b_j \ge 0$ foi mantido em toda iteração), mas **apenas a saída por otimalidade entrega uma solução**; nas demais o algoritmo aborta por exceção.
  
  
 ## 6. Prova de Corretude por Indução Matemática
@@ -434,7 +437,7 @@ O argumento é completo: a escolha de $r$ pelo teste da razão mínima é a cond
  
 ### 6.3 Corretude Global
  
-Pelo princípio da indução matemática forte, $\mathcal{I}(i)$ é verdadeiro para todo $i \ge 0$. Isso implica:
+Pelo princípio da **indução matemática simples** (usamos apenas $\mathcal{H}(i)$ para provar $\mathcal{I}(i+1)$, não toda a história $\mathcal{H}(0),\dots,\mathcal{H}(i)$), $\mathcal{I}(i)$ é verdadeiro para todo $i \ge 0$. Isso implica:
  
 > **Toda solução básica visitada pelo algoritmo ao longo de sua execução é primal viável.**
  
@@ -483,7 +486,7 @@ A literatura resolve isso com **Regra de Bland** ou perturbação lexicográfica
 |---|---|---|
 | `coluna_pivo is None` | Ótimo global encontrado | Solução ótima certificada por folga complementar (corolário da dualidade fraca) |
 | `linha_pivo is None` | Problema ilimitado (não ocorre: $\mathcal{P}$ é limitado) | Ramo de código morto neste modelo; em geral indicaria objetivo crescendo sem cota na direção $k$ |
-| `iteracoes == max_iteracoes` | Limite de segurança atingido | Solução intermediária viável, sem garantia de otimalidade |
+| `iteracoes == max_iteracoes` | Limite de segurança atingido | Levanta `RuntimeError`: nenhuma solução é retornada (o invariante vale sobre o tableau, mas não há entrega) |
  
  
 ## 7. Conclusão
