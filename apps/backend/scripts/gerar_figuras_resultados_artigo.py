@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 ROOT = Path(__file__).resolve().parents[3]
 RESULTADOS_DIR = Path(__file__).resolve().parent / "resultados_otimizacao"
 SAIDA_FIGURA = ROOT / "assets" / "artigo" / "resultados_cenarios_otimizacao.png"
+SAIDA_FIGURA_INCREMENTOS = ROOT / "assets" / "artigo" / "incrementos_sensibilidade_otimizacao.png"
 SAIDA_TABELA_MD = RESULTADOS_DIR / "tabela_resultados_artigo.md"
 
 
@@ -154,11 +155,64 @@ def gerar_figura(linhas: list[dict[str, str]]) -> None:
     plt.close(fig)
 
 
+def gerar_figura_incrementos(linhas: list[dict[str, str]]) -> None:
+    por_nome = {linha["nome"]: linha for linha in linhas}
+    pares = [
+        ("M1: A2 - A", por_nome["A_base_M1"], por_nome["A2_sens_M1"]),
+        ("M2: B2 - B", por_nome["B_base_M2"], por_nome["B2_sens_M2"]),
+    ]
+    nomes = [par[0] for par in pares]
+    delta_valor = [
+        float(sens["valor_lp_final"]) - float(base["valor_lp_final"])
+        for _, base, sens in pares
+    ]
+    delta_volume = [
+        float(sens["volume_final"]) - float(base["volume_final"])
+        for _, base, sens in pares
+    ]
+
+    fig, ax = plt.subplots(figsize=(8, 4.8), dpi=180)
+    cores = ["#0B5CAD", "#2A9D8F"]
+    barras = ax.bar(nomes, delta_valor, color=cores)
+    ax.set_title("Incremento de valor final nos cenários de sensibilidade", fontweight="bold")
+    ax.set_ylabel("Ganho no valor final (R$)")
+    ax.set_ylim(0, max(delta_valor) * 1.25)
+    ax.grid(axis="y", alpha=0.25)
+    adicionar_rotulos_barras(ax, barras, lambda valor: moeda(valor))
+
+    for indice, volume in enumerate(delta_volume):
+        ax.annotate(
+            f"+{moeda(volume).replace(',00', '')} em volume",
+            xy=(indice, delta_valor[indice] * 0.5),
+            ha="center",
+            va="center",
+            fontsize=9,
+            color="white",
+            fontweight="bold",
+        )
+
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    fig.text(
+        0.5,
+        0.01,
+        "Fonte: elaborado pelos autores a partir dos resultados agregados dos cenários A, B, A2 e B2.",
+        ha="center",
+        fontsize=8.5,
+    )
+    fig.tight_layout(rect=[0, 0.05, 1, 1])
+    SAIDA_FIGURA_INCREMENTOS.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(SAIDA_FIGURA_INCREMENTOS, bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> None:
     linhas = carregar_resultados()
     gerar_tabela_markdown(linhas)
     gerar_figura(linhas)
+    gerar_figura_incrementos(linhas)
     print(f"Figura salva em: {SAIDA_FIGURA}")
+    print(f"Figura de incrementos salva em: {SAIDA_FIGURA_INCREMENTOS}")
     print(f"Tabela Markdown salva em: {SAIDA_TABELA_MD}")
 
 
