@@ -124,8 +124,17 @@ ponto inicial do Simplex (a origem $x = 0$, com as folgas na base) **já é óti
 No domínio do problema isso é exatamente o cenário em que **nenhum cliente é
 economicamente rentável**: todo coeficiente objetivo
 $P\_contrato_i\,(T\,u\,r_{ic} - PD_i\,LGD) \le 0$ (por exemplo, todos com
-$PD_i \ge PD^\* \approx 0{,}361$). A execução documentada `baseline_zero`, que
-converge com **1 iteração** e solução nula, é o vizinho prático desse caso.
+$PD_i \ge PD^\* \approx 0{,}361$). Nesse caso `encontrar_coluna_pivo` devolve `None` já
+na primeira verificação e o laço executa $I = 0$ pivôs.
+
+> **Atenção — `baseline_zero` não é este caso.** A execução documentada `baseline_zero`
+> ([`algoritmo_simplex.md`](algoritmo_simplex.md), Execução 2) mantém coeficientes
+> objetivos **positivos** ($c_i > 0$) e converge com **1 iteração**, não 0. Com
+> `InadFin_base = 0`, a restrição de risco fica $\rho\,PD_i - 0 > 0$ e qualquer $L_i > 0$
+> a violaria; o ótimo é a origem **por causa da restrição de risco**, não porque
+> $c \le 0$. O Simplex executa um **pivô degenerado** (pivota na linha de risco, que tem
+> $b = 0$, com valor objetivo $0 \to 0$) e só então detecta a otimalidade. Logo
+> `baseline_zero` ilustra **degenerescência** ($I = 1$), e não o melhor caso $I = 0$.
 
 Com $I = 0$, sobram apenas a montagem e a extração:
 
@@ -355,7 +364,7 @@ Antes da primeira execução do corpo do laço, o `tableau` é construído pela 
  
 $$s_i = b_i \quad \forall\, i$$
  
-Como o modelo matemático impõe que os limites e capacidades sejam estritamente não-negativos (i.e., $b_i \ge 0$ para toda restrição $i$), a solução $x = 0$ com $s = b$ satisfaz trivialmente o invariante. O ponto de partida corresponde à **origem do espaço de variáveis de decisão**, que é sempre um vértice viável quando $b \ge 0$.
+Como o modelo matemático impõe que os limites e capacidades sejam **não-negativos** ($b_i \ge 0$ para toda restrição $i$ — com vários $b_i = 0$, a saber, a restrição de risco e os tetos dos clientes inelegíveis), a solução $x = 0$ com $s = b$ satisfaz trivialmente o invariante. O ponto de partida corresponde à **origem do espaço de variáveis de decisão**, que é sempre um vértice viável quando $b \ge 0$ — vértice **degenerado** sempre que há $b_i = 0$.
  
 #### 5.3.2 Manutenção
  
@@ -363,7 +372,7 @@ Suponha que, ao início de uma iteração arbitrária, o invariante $\mathcal{I}
  
 A iteração realiza três operações encadeadas:
  
-1. **Seleção da coluna pivô** $k$: identificada pelo menor (mais negativo) coeficiente na linha da função objetivo, segundo a **Regra de Dantzig**. Essa escolha determina qual variável não-básica $x_k$ entrará na base, garantindo melhoria imediata no valor objetivo.
+1. **Seleção da coluna pivô** $k$: identificada pelo menor (mais negativo) coeficiente na linha da função objetivo, segundo a **Regra de Dantzig**. Essa escolha determina qual variável não-básica $x_k$ entrará na base. A melhoria do valor objetivo é **não-decrescente**, e **estrita apenas quando $b_r > 0$**; sob degenerescência ($b_r = 0$ — presente neste modelo, pois a restrição de risco e os clientes inelegíveis têm $b = 0$), o pivô pode ser **degenerado** e manter o valor inalterado.
 2. **Seleção da linha pivô** $r$: determinada pelo **teste da razão mínima**:
 $$r = \arg\min_{\substack{i \\ a_{ik} > 0}} \frac{b_i}{a_{ik}}$$
 Apenas linhas com $a_{ik} > 0$ participam do teste, pois essas são as únicas que impõem restrição ao crescimento de $x_k$. A linha $r$ corresponde à variável básica que se tornaria nula (e portanto deixaria a base) primeiro conforme $x_k$ cresce.
