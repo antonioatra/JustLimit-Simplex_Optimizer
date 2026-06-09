@@ -251,3 +251,26 @@ $$
 > $n$ como variável — é assim que ela deve ser lida.
 
 ---
+
+## 4. Invariante do Laço Principal
+ 
+O laço principal do algoritmo realiza iterações de pivoteamento entre vértices adjacentes do poliedro de soluções viáveis, navegando pelas arestas da região factível até atingir a solução ótima. A correção de cada transição entre vértices é garantida por um invariante rigoroso, cuja validade pode ser provada formalmente por indução matemática.
+ 
+### 4.1 Definição do Laço
+ 
+```python
+while iteracoes < max_iteracoes:
+    coluna_pivo = encontrar_coluna_pivo(tableau)
+    if coluna_pivo is None: break
+    linha_pivo = encontrar_linha_pivo(tableau, coluna_pivo)
+    if linha_pivo is None: raise ValueError("LP ilimitado")
+    tableau = pivotear(tableau, linha_pivo, coluna_pivo)
+    iteracoes += 1
+```
+ 
+### 4.2 Enunciado do Invariante
+ 
+> **Invariante $\mathcal{I}$:** Ao início de cada iteração $i \ge 0$, a solução básica viável (SBV) representada pelo `tableau` corrente é **primal viável**. Formalmente, para todo índice de restrição $j$, o valor do termo independente satisfaz $b_j \ge 0$.
+ 
+Este invariante captura a propriedade geométrica essencial do Simplex: o algoritmo nunca abandona a região de factibilidade. Cada solução intermediária visitada corresponde a um vértice do poliedro de restrições $\mathcal{P} = \{x \mid Ax \le b,\ x \ge 0\}$.
+ 
