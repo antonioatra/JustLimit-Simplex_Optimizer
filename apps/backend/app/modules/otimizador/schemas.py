@@ -5,9 +5,11 @@ usando o Pydantic. Se um campo obrigatório estiver faltando ou com tipo errado,
 a API retorna 422 automaticamente com a mensagem de erro.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
+
+from app.modules.otimizador.solver_utils import DEFAULT_SOLVER, normalize_solver_choice
 
 
 class OptimizationCreateRequest(BaseModel):
@@ -19,10 +21,110 @@ class OptimizationCreateRequest(BaseModel):
         ID do cenário que contém os parâmetros (LGD, taxa_uso, etc.) e o dataset.
     user_id : str, opcional
         ID do usuário que está solicitando. Se omitido, usa o usuário autenticado.
+    solver : str, opcional
+        Otimizador usado no processamento: dantzig_wolfe (padrão) ou highs.
     """
 
     scenario_id: int
     user_id: Optional[str] = None
+    solver: str = Field(
+        DEFAULT_SOLVER,
+        description="Otimizador: dantzig_wolfe (padrão) ou highs/scipy_highs.",
+    )
+
+    @field_validator("solver")
+    @classmethod
+    def validate_solver(cls, value: str) -> str:
+        return normalize_solver_choice(value)
+
+
+class OptimizationCompareRequest(BaseModel):
+    """Corpo da requisição para comparar DW e HiGHS no mesmo cenário."""
+
+    scenario_id: int
+    include_client_results: bool = Field(
+        True,
+        description="Inclui as soluções por cliente dos dois solvers e os deltas por token.",
+    )
+    max_client_results: Optional[int] = Field(
+        None,
+        ge=1,
+        description="Limita a quantidade de clientes retornados quando include_client_results=true.",
+    )
+
+
+class SolverComparisonResult(BaseModel):
+    solver: str
+    solver_name: str
+    objective_value: float
+    objective_function_value: float
+    execution_time_ms: float
+    feasible: bool
+    volume_total: float
+    approved_clients: int
+    client_count: int
+    metadata: Dict[str, Any]
+    client_results: Optional[List[Dict[str, Any]]] = None
+
+
+class ClientLimitComparison(BaseModel):
+    token: str
+    dantzig_wolfe_novo_limite: float
+    highs_novo_limite: float
+    delta_novo_limite: float
+    dantzig_wolfe_decisao: Optional[str] = None
+    highs_decisao: Optional[str] = None
+
+
+class OptimizationCompareResponse(BaseModel):
+    comparison_id: str
+    created_at: str
+    scenario_id: int
+    dataset_id: int
+    storage_path: Optional[str] = None
+    solvers: Dict[str, SolverComparisonResult]
+    comparison: Dict[str, Any]
+    client_comparisons: Optional[List[ClientLimitComparison]] = None
+
+
+class BenchmarkValidationRequest(BaseModel):
+    """Corpo da requisicao para validar cenarios essenciais contra benchmark."""
+
+    scenario_ids: Optional[List[str]] = Field(
+        None,
+        description="Filtra os cenarios essenciais por id. Se omitido, roda todos os cenarios padrao.",
+    )
+    objective_tolerance: Optional[float] = Field(
+        None,
+        ge=0.0,
+        description="Tolerancia absoluta para comparacao da FO.",
+    )
+
+
+class BenchmarkScenarioValidationResult(BaseModel):
+    scenario_id: str
+    description: str
+    dataset_path: str
+    row_count: int
+    status: str
+    failed_checks: List[str]
+    modeling_adjustments: List[str]
+    parameters: Dict[str, Any]
+    objective_tolerance: float
+    benchmark: Dict[str, Any]
+    solvers: Dict[str, Dict[str, Any]]
+    comparison: Dict[str, Any]
+
+
+class BenchmarkValidationResponse(BaseModel):
+    validation_id: str
+    created_at: str
+    storage_path: Optional[str] = None
+    status: str
+    total_scenarios: int
+    passed_scenarios: int
+    failed_scenarios: int
+    scenarios: List[BenchmarkScenarioValidationResult]
 
 
 class OptimizationRunResponse(BaseModel):
@@ -56,6 +158,9 @@ class OptimizationRunResponse(BaseModel):
     status: str
     solver_name: Optional[str] = None
     objective_value: Optional[float] = None
+    requested_solver: Optional[str] = None
+    execution_time_ms: Optional[float] = None
+    feasible: Optional[bool] = None
     error_message: Optional[str] = None
     metadata: Dict[str, Any]
 
