@@ -1,12 +1,12 @@
 # Análise de Complexidade do Algoritmo Simplex
 
-> Escopo deste documento: **análise de complexidade** do algoritmo de otimização
+> Escopo deste documento: **análise de complexidade e completude** do algoritmo de otimização
 > (método Simplex tabular) implementado em
 > [`apps/algoritmo_simplex/algoritmo_simplex.py`](../apps/algoritmo_simplex/algoritmo_simplex.py).
 > Cobre o mapeamento do algoritmo e do laço principal, a justificativa de melhor e
 > pior caso, a análise matemática assintótica ($O$, $\Omega$, $\Theta$) e a medição
 > empírica. A análise de corretude (invariante do laço e demonstração por indução)
-> é tratada à parte.
+> é tratada.
 
 
 ## 1. Mapeamento do algoritmo e identificação do laço principal
