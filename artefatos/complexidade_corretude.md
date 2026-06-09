@@ -351,3 +351,21 @@ O argumento é completo: a escolha de $r$ pelo teste da razão mínima é a cond
  
 **Conclusão:** $\mathcal{I}(i+1)$ é verdadeiro. 
  
+### 5.3 Corretude Global
+ 
+Pelo princípio da indução matemática forte, $\mathcal{I}(i)$ é verdadeiro para todo $i \ge 0$. Isso implica:
+ 
+> **Toda solução básica visitada pelo algoritmo ao longo de sua execução é primal viável.**
+ 
+### 5.4 Otimalidade na Terminação
+ 
+Quando o laço termina pela condição principal (`coluna_pivo is None`), a solução corrente satisfaz simultaneamente:
+ 
+- **Viabilidade primal:** $b_j \ge 0$ para todo $j$, garantida pelo invariante $\mathcal{I}$.
+- **Viabilidade dual:** $\bar{c}_j \ge 0$ para toda variável não-básica $j$, verificada pela condição de parada.
+Pelo **Teorema Forte da Dualidade** da Programação Linear, uma solução que é simultaneamente primal e dual viável é **ótima global**. Formalmente, se $x^*$ é a solução retornada e $y^*$ é a solução dual associada ao `tableau` final, então:
+ 
+$$c^\top x^* = b^\top y^*$$
+ 
+e $x^*$ resolve $\max\{c^\top x \mid Ax \le b,\ x \ge 0\}$ com valor objetivo ótimo.
+ 
