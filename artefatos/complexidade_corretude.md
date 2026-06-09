@@ -322,3 +322,15 @@ O laço encerra em uma de duas condições:
 - **Condição de segurança:** `iteracoes == max_iteracoes`.
 Em ambas as situações, o `tableau` retornado ainda satisfaz $b_j \ge 0$ para todo $j$, pois o invariante foi mantido ao longo de toda a execução, inclusive na última iteração antes da saída.
  
+---
+ 
+## 5. Prova de Corretude por Indução Matemática
+ 
+Estabelecemos formalmente que o invariante $\mathcal{I}$ é uma propriedade permanente do algoritmo.
+ 
+### 5.1 Base da Indução ($i = 0$)
+ 
+**Afirmação:** $\mathcal{I}$ é verdadeiro antes da primeira iteração.
+ 
+Após a execução de `montar_tableau`, a base inicial é formada pelas variáveis de folga $\{s_1, s_2, \ldots, s_m\}$, com $b_i = $ RHS$_i$ para todo $i$. Por hipótese do modelo, todas as constantes do problema são não-negativas. Logo, $b_i \ge 0$ para todo $i$, e $\mathcal{I}(0)$ é verdadeiro. 
+ 
