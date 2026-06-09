@@ -435,26 +435,45 @@ Quando o laço termina pela condição principal (`coluna_pivo is None`), a solu
  
 - **Viabilidade primal:** $b_j \ge 0$ para todo $j$, garantida pelo invariante $\mathcal{I}$.
 - **Viabilidade dual:** $\bar{c}_j \ge 0$ para toda variável não-básica $j$, verificada pela condição de parada.
-Pelo **Teorema Forte da Dualidade** da Programação Linear, uma solução que é simultaneamente primal e dual viável é **ótima global**. Formalmente, se $x^*$ é a solução retornada e $y^*$ é a solução dual associada ao `tableau` final, então:
+
+Viabilidade primal e dual, **isoladamente**, garantem apenas a **dualidade fraca**
+$c^\top x \le b^\top y$ — ainda não a otimalidade. O que fecha a otimalidade é a **folga
+complementar**, garantida pela estrutura do `tableau` final: toda variável não-básica vale
+zero e toda variável básica tem custo reduzido nulo, de modo que $\bar{c}_j\, x_j = 0$ para
+todo $j$. Essa complementaridade força a **igualdade** entre os valores primal e dual. Se
+$x^*$ é a solução retornada e $y^*$ é a solução dual associada ao `tableau` final, então:
+
+$$c^\top x^* = b^\top y^*.$$
+
+Pelo **certificado de otimalidade** — que é **corolário da dualidade fraca** (um par
+primal/dual viável com mesmo valor objetivo é ótimo), e não do Teorema Forte da Dualidade —,
+$x^*$ resolve $\max\{c^\top x \mid Ax \le b,\ x \ge 0\}$ com valor objetivo ótimo.
+
+> **Existência do ótimo (poliedro limitado).** Neste modelo toda variável $L_i$ tem cota
+> superior finita ($L_i \le \text{limite\_superior}_i$), logo o poliedro $\mathcal{P}$ é
+> **limitado**. Um LP viável sobre poliedro limitado é sempre **limitado** e admite vértice
+> ótimo — isto é, o ótimo sempre existe. Em consequência, o ramo `ValueError("LP ilimitado")`
+> (`linha_pivo is None`) é, na prática, **código morto** para este modelo, e a existência da
+> solução ótima na terminação por otimalidade fica garantida.
  
-$$c^\top x^* = b^\top y^*$$
+### 6.5 Progressão do Objetivo e Limites da Garantia de Terminação
  
-e $x^*$ resolve $\max\{c^\top x \mid Ax \le b,\ x \ge 0\}$ com valor objetivo ótimo.
+A cada iteração com `coluna_pivo` $\neq$ `None`, o valor objetivo evolui por
  
-### 6.5 Progressão Monótona do Objetivo
+$$z^{(i+1)} = z^{(i)} + |\bar{c}_k| \cdot \frac{b_r}{a_{rk}} \ge z^{(i)},$$
  
-Para garantir que o algoritmo avança efetivamente (sem ciclos em casos não-degenerados), observa-se que a cada iteração com `coluna_pivo` $\neq$ `None` e $b_r > 0$:
- 
-$$z^{(i+1)} = z^{(i)} + |\bar{c}_k| \cdot \frac{b_r}{a_{rk}} > z^{(i)}$$
- 
-Em instâncias sem degeneração (onde $b_r > 0$ para todo $r$ candidato), o valor da função objetivo cresce estritamente a cada iteração. Como o número de bases distintas é finito ($\binom{m+n}{m}$), o algoritmo termina em tempo finito. Em casos degenerados ($b_r = 0$), regras de desempate como a **Regra de Bland** ou perturbação lexicográfica garantem a ausência de ciclagem.
+com **desigualdade estrita quando $b_r > 0$**. Em instâncias **não-degeneradas** ($b_r > 0$ para todo $r$ candidato), o objetivo cresce estritamente a cada pivô; como o número de bases distintas é finito ($\binom{n+m}{m}$), nenhuma base se repete e o algoritmo termina em tempo finito pela condição de otimalidade.
+
+**Este modelo, porém, é degenerado.** A restrição de risco tem RHS nulo ([`algoritmo_simplex.py:268`](../apps/algoritmo_simplex/algoritmo_simplex.py#L268)) e cada cliente inelegível gera um teto nulo $b_i = 0$ ([`:250`](../apps/algoritmo_simplex/algoritmo_simplex.py#L250), [`:258`](../apps/algoritmo_simplex/algoritmo_simplex.py#L258)), de modo que a própria BFV inicial já tem $b_r = 0$ em várias linhas. Sob degenerescência, pivôs de valor constante ($z^{(i+1)} = z^{(i)}$) são possíveis e, em tese, podem ciclar.
+
+A literatura resolve isso com **Regra de Bland** ou perturbação lexicográfica — mas **nenhuma das duas está implementada** neste código (verificável em [`simplex`](../apps/algoritmo_simplex/algoritmo_simplex.py#L481-L507): o único mecanismo de parada extra é `max_iteracoes`). Portanto, para este modelo degenerado, a terminação pela condição de otimalidade **não é garantida pela teoria**; o que assegura a parada é o **cap** $K$ — e estourá-lo levanta `RuntimeError`, que **não é uma resposta correta** (ver §6.6 e §7).
  
 ### 6.6 Casos Especiais
  
 | Condição de Parada | Significado | Garantia |
 |---|---|---|
-| `coluna_pivo is None` | Ótimo global encontrado | Solução ótima certificada pelo Teorema Forte da Dualidade |
-| `linha_pivo is None` | Problema ilimitado | A função objetivo cresce indefinidamente na direção $k$ |
+| `coluna_pivo is None` | Ótimo global encontrado | Solução ótima certificada por folga complementar (corolário da dualidade fraca) |
+| `linha_pivo is None` | Problema ilimitado (não ocorre: $\mathcal{P}$ é limitado) | Ramo de código morto neste modelo; em geral indicaria objetivo crescendo sem cota na direção $k$ |
 | `iteracoes == max_iteracoes` | Limite de segurança atingido | Solução intermediária viável, sem garantia de otimalidade |
  
  
@@ -464,5 +483,6 @@ A análise conduzida estabelece três propriedades fundamentais do algoritmo:
  
 1. **Factibilidade permanente:** O invariante $\mathcal{I}$, provado por indução, assegura que nenhuma iteração viola as restrições do problema. O algoritmo permanece dentro da região factível $\mathcal{P}$ em toda sua execução.
 2. **Progresso garantido:** A Regra de Dantzig seleciona a direção de maior melhoria marginal imediata, assegurando que cada pivoteamento (não-degenerado) melhora estritamente o valor da função objetivo.
-3. **Certificado de otimalidade:** A terminação pela condição `coluna_pivo is None` fornece um **certificado dual** de otimalidade. A coexistência de viabilidade primal e dual, pelo Teorema Forte da Dualidade, é condição necessária e suficiente para a otimalidade global, sem necessidade de enumerar todas as soluções básicas possíveis.
-Estas três propriedades em conjunto constituem a prova completa de corretude do algoritmo Simplex na implementação analisada.
+3. **Certificado de otimalidade:** A terminação pela condição `coluna_pivo is None` fornece um **certificado** de otimalidade. A coexistência de viabilidade primal e dual, **fechada pela folga complementar** da estrutura do tableau final (corolário da dualidade fraca), é condição suficiente para a otimalidade global, sem necessidade de enumerar todas as soluções básicas possíveis.
+
+**Alcance da prova — corretude parcial.** O que se demonstra é uma **corretude parcial**: *se* o laço sai pela condição `coluna_pivo is None`, *então* a solução entregue é viável e ótima. A **corretude total** (terminar sempre, e sempre com a resposta certa) **não** está estabelecida para esta implementação: o modelo é degenerado e o código não usa anti-ciclagem (Bland/lexicográfica), de modo que a terminação pela condição de otimalidade não é garantida pela teoria; a parada de pior caso vem do cap $K$, que levanta `RuntimeError` — uma falha controlada, não uma resposta. Na prática, a medição empírica (§4) mostra convergência em $\le 5$ pivôs nas instâncias reais, muito antes do cap, e o poliedro limitado garante que o ótimo sempre existe — mas isso é evidência empírica e de existência, não uma prova de terminação para toda entrada.
