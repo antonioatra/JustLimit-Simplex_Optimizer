@@ -274,3 +274,51 @@ while iteracoes < max_iteracoes:
  
 Este invariante captura a propriedade geométrica essencial do Simplex: o algoritmo nunca abandona a região de factibilidade. Cada solução intermediária visitada corresponde a um vértice do poliedro de restrições $\mathcal{P} = \{x \mid Ax \le b,\ x \ge 0\}$.
  
+### 4.3 Justificativa Detalhada
+ 
+#### 4.3.1 Inicialização ($i = 0$)
+ 
+Antes da primeira execução do corpo do laço, o `tableau` é construído pela função `montar_tableau`. Nessa fase, as variáveis de decisão $x_j$ assumem valor zero e as **variáveis de folga** $s_i$ formam a base inicial, de modo que:
+ 
+$$s_i = b_i \quad \forall\, i$$
+ 
+Como o modelo matemático impõe que os limites e capacidades sejam estritamente não-negativos (i.e., $b_i \ge 0$ para toda restrição $i$), a solução $x = 0$ com $s = b$ satisfaz trivialmente o invariante. O ponto de partida corresponde à **origem do espaço de variáveis de decisão**, que é sempre um vértice viável quando $b \ge 0$.
+ 
+#### 4.3.2 Manutenção
+ 
+Suponha que, ao início de uma iteração arbitrária, o invariante $\mathcal{I}$ seja válido. Precisamos mostrar que ele continua válido após a execução do corpo do laço.
+ 
+A iteração realiza três operações encadeadas:
+ 
+1. **Seleção da coluna pivô** $k$: identificada pelo menor (mais negativo) coeficiente na linha da função objetivo, segundo a **Regra de Dantzig**. Essa escolha determina qual variável não-básica $x_k$ entrará na base, garantindo melhoria imediata no valor objetivo.
+2. **Seleção da linha pivô** $r$: determinada pelo **teste da razão mínima**:
+$$r = \arg\min_{\substack{i \\ a_{ik} > 0}} \frac{b_i}{a_{ik}}$$
+Apenas linhas com $a_{ik} > 0$ participam do teste, pois essas são as únicas que impõem restrição ao crescimento de $x_k$. A linha $r$ corresponde à variável básica que se tornaria nula (e portanto deixaria a base) primeiro conforme $x_k$ cresce.
+
+3. **Pivoteamento** (eliminação de Gauss-Jordan): o `tableau` é atualizado por operações elementares de linha de modo que a coluna $k$ se torne um vetor unitário com entrada $1$ na linha $r$.
+Após o pivoteamento, os novos valores do RHS são dados por:
+ 
+**Para a linha pivô $r$:**
+$$b'_r = \frac{b_r}{a_{rk}}$$
+Como $b_r \ge 0$ (pelo invariante) e $a_{rk} > 0$ (critério de seleção), temos imediatamente $b'_r \ge 0$. 
+ 
+**Para toda linha $j \neq r$:**
+$$b'_j = b_j - a_{jk} \cdot \frac{b_r}{a_{rk}}$$
+ 
+Analisamos dois subcasos:
+ 
+- **Se $a_{jk} \le 0$:** O termo subtraído $a_{jk} \cdot (b_r / a_{rk})$ é não-positivo, logo $b'_j \ge b_j \ge 0$. 
+
+- **Se $a_{jk} > 0$:** A linha $j$ participou do teste da razão mínima. Como $r$ foi escolhido como o minimizante, temos:
+$$\frac{b_r}{a_{rk}} \le \frac{b_j}{a_{jk}} \implies b_j \cdot a_{rk} \ge b_r \cdot a_{jk} \implies b'_j = b_j - a_{jk} \cdot \frac{b_r}{a_{rk}} \ge 0 \quad \checkmark$$
+
+Em ambos os casos, $b'_j \ge 0$. Portanto, **a não-negatividade do vetor $b$ é preservada** após o pivoteamento, e o invariante $\mathcal{I}$ continua válido.
+ 
+#### 4.3.3 Terminação
+ 
+O laço encerra em uma de duas condições:
+ 
+- **Condição de otimalidade:** `coluna_pivo is None`, indicando ausência de coeficientes negativos na linha da função objetivo (todos os custos reduzidos $\bar{c}_j \ge 0$).
+- **Condição de segurança:** `iteracoes == max_iteracoes`.
+Em ambas as situações, o `tableau` retornado ainda satisfaz $b_j \ge 0$ para todo $j$, pois o invariante foi mantido ao longo de toda a execução, inclusive na última iteração antes da saída.
+ 
