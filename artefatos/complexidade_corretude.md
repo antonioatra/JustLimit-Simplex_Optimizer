@@ -369,3 +369,21 @@ $$c^\top x^* = b^\top y^*$$
  
 e $x^*$ resolve $\max\{c^\top x \mid Ax \le b,\ x \ge 0\}$ com valor objetivo ótimo.
  
+### 5.5 Progressão Monótona do Objetivo
+ 
+Para garantir que o algoritmo avança efetivamente (sem ciclos em casos não-degenerados), observa-se que a cada iteração com `coluna_pivo` $\neq$ `None` e $b_r > 0$:
+ 
+$$z^{(i+1)} = z^{(i)} + |\bar{c}_k| \cdot \frac{b_r}{a_{rk}} > z^{(i)}$$
+ 
+Em instâncias sem degeneração (onde $b_r > 0$ para todo $r$ candidato), o valor da função objetivo cresce estritamente a cada iteração. Como o número de bases distintas é finito ($\binom{m+n}{m}$), o algoritmo termina em tempo finito. Em casos degenerados ($b_r = 0$), regras de desempate como a **Regra de Bland** ou perturbação lexicográfica garantem a ausência de ciclagem.
+ 
+### 5.6 Casos Especiais
+ 
+| Condição de Parada | Significado | Garantia |
+|---|---|---|
+| `coluna_pivo is None` | Ótimo global encontrado | Solução ótima certificada pelo Teorema Forte da Dualidade |
+| `linha_pivo is None` | Problema ilimitado | A função objetivo cresce indefinidamente na direção $k$ |
+| `iteracoes == max_iteracoes` | Limite de segurança atingido | Solução intermediária viável, sem garantia de otimalidade |
+ 
+---
+ 
