@@ -93,7 +93,7 @@ export function ResultsTable() {
           <input
             type="text"
             placeholder="Buscar por Token/Cliente..."
-            className="w-full pl-9 pr-4 py-2 bg-gray-100/50 border border-gray-200 rounded text-[13px] outline-none focus:border-blue-500 transition-colors"
+            className="w-full pl-9 pr-4 py-2 bg-gray-100/50 border border-gray-200 rounded text-[13px] outline-none focus:border-brand transition-colors"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
@@ -105,7 +105,7 @@ export function ResultsTable() {
           value={filtroDecil}
           onChange={(e) => { setFiltroDecil(e.target.value); setCurrentPage(1) }}
           aria-label="Filtrar por decil de risco"
-          className="py-2 px-3 bg-gray-100/50 border border-gray-200 rounded text-[13px] outline-none focus:border-blue-500 transition-colors text-gray-600 whitespace-nowrap"
+          className="py-2 px-3 bg-gray-100/50 border border-gray-200 rounded text-[13px] outline-none focus:border-brand transition-colors text-gray-600 whitespace-nowrap"
         >
           <option value="">Todos os decis</option>
           {['1-2', '3-4', '5-6', '7-8', '9-10'].map(d => <option key={d} value={d}>{d}</option>)}
@@ -114,7 +114,7 @@ export function ResultsTable() {
           value={filtroVariacao}
           onChange={(e) => { setFiltroVariacao(e.target.value); setCurrentPage(1) }}
           aria-label="Filtrar por sinal da variacao"
-          className="py-2 px-3 bg-gray-100/50 border border-gray-200 rounded text-[13px] outline-none focus:border-blue-500 transition-colors text-gray-600 whitespace-nowrap"
+          className="py-2 px-3 bg-gray-100/50 border border-gray-200 rounded text-[13px] outline-none focus:border-brand transition-colors text-gray-600 whitespace-nowrap"
         >
           <option value="">Todas as variacoes</option>
           <option value="reducao">Apenas reducoes</option>
@@ -123,20 +123,20 @@ export function ResultsTable() {
       </div>
 
       {error && (
-        <div className="px-4 py-3 text-sm text-red-600 bg-red-50 border-b border-red-100">
+        <div className="px-4 py-3 text-sm text-danger bg-red-50 border-b border-red-100">
           {error}
         </div>
       )}
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[880px] text-left text-[13px]">
-          <thead className="bg-[#3b4754] text-white">
+          <thead className="bg-ink text-white">
             <tr>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Token/Cliente</th>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Perfil de Risco</th>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Decil de Risco</th>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Limite Atual</th>
-              <th className="py-3 px-4 font-semibold text-xs text-[#00a8ff] whitespace-nowrap">Novo Limite</th>
+              <th className="py-3 px-4 font-semibold text-xs text-brand whitespace-nowrap">Novo Limite</th>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Delta Cap. Pag.</th>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Variação (%)</th>
               <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Decisão</th>
@@ -147,7 +147,7 @@ export function ResultsTable() {
             {loading && (
               <tr>
                 <td colSpan={9} className="py-8 text-center text-gray-400">
-                  Carregando...
+                  Carregando…
                 </td>
               </tr>
             )}
@@ -160,10 +160,10 @@ export function ResultsTable() {
               let arrow = "-"
 
               if (isNewLimit || isPositive) {
-                badgeStyle = "text-[#00b894] bg-[#00b894]/10"
+                badgeStyle = "text-success bg-success/10"
                 arrow = "↑"
               } else if (isNegative) {
-                badgeStyle = "text-[#ff4757] bg-[#ff4757]/10"
+                badgeStyle = "text-danger bg-danger/10"
                 arrow = "↓"
               }
 
@@ -173,8 +173,8 @@ export function ResultsTable() {
                   <td className="py-3 px-4">{row.perfil_risco ?? '-'}</td>
                   <td className="py-3 px-4">{row.decil_risco ?? '-'}</td>
                   <td className="py-3 px-4">{brl(row.limite_atual)}</td>
-                  <td className="py-3 px-4 font-bold text-[#00a8ff]">{brl(row.novo_limite)}</td>
-                  <td className={`py-3 px-4 ${row.delta_capacidade_pagamento != null && row.delta_capacidade_pagamento < 0 ? 'text-red-600 font-medium' : ''}`}>
+                  <td className="py-3 px-4 font-bold text-brand">{brl(row.novo_limite)}</td>
+                  <td className={`py-3 px-4 ${row.delta_capacidade_pagamento != null && row.delta_capacidade_pagamento < 0 ? 'text-danger font-medium' : ''}`}>
                     {row.delta_capacidade_pagamento != null ? brl(row.delta_capacidade_pagamento) : '-'}
                   </td>
                   <td className="py-3 px-4">
@@ -185,7 +185,7 @@ export function ResultsTable() {
                   </td>
                   <td className="py-3 px-4">{row.decisao}</td>
                   <td className="py-3 px-4">
-                    <Link to={`/historico/${row.token}`} className="text-[#00a8ff] hover:underline font-bold text-xs">
+                    <Link to={`/historico/${row.token}`} className="text-brand hover:underline font-bold text-xs">
                       Detalhes
                     </Link>
                   </td>
@@ -226,7 +226,7 @@ export function ResultsTable() {
                 key={item}
                 onClick={() => setCurrentPage(item)}
                 aria-current={item === currentPage ? 'page' : undefined}
-                className={`w-8 h-8 flex items-center justify-center rounded font-medium transition-colors ${item === currentPage ? 'bg-[#00a8ff] text-white' : 'hover:bg-gray-100'}`}
+                className={`w-8 h-8 flex items-center justify-center rounded font-medium transition-colors ${item === currentPage ? 'bg-brand text-white' : 'hover:bg-gray-100'}`}
               >
                 {item}
               </button>
