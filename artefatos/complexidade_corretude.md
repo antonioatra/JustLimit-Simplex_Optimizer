@@ -172,6 +172,11 @@ outra instância exija mais pivôs; o único teto limpo sobre o número de pivô
 de ciclagem) é o número de bases distintas $\binom{n+m}{m}$, que para $m = n+2$ já supera
 $2^n$.
 
+Importante: o resultado de Klee-Minty é uma propriedade do **método com a regra de Dantzig**
+em geral, não deste politopo específico. Não há demonstração de que as restrições deste
+modelo (caixa + volume + risco) realizem cubos de Klee-Minty; a evidência empírica da §4,
+com $I = O(1)$ consistente em todas as safras e escalas, sugere o contrário.
+
 Casos **degenerados** (várias restrições ativas no mesmo vértice) podem ainda gerar
 *ciclagem*: a regra de Dantzig pura, sem desempate anti-ciclagem (Bland, por
 exemplo), pode em tese repetir bases indefinidamente. A implementação **não** usa
@@ -179,12 +184,16 @@ regra anti-ciclagem; protege-se com o limite explícito
 `max_iteracoes = 1000` (linha [481](../apps/algoritmo_simplex/algoritmo_simplex.py#L481)).
 
 Esse limite $K = 1000$ é uma **constante de projeto** que muda a leitura do pior
-caso na implementação real:
+caso na implementação real. Note o *off-by-one* relevante: a condição de otimalidade
+(`coluna_pivo is None`) é verificada no **topo** do laço, antes do pivoteamento. Uma
+instância que exija exatamente $K$ pivôs realiza o $K$-ésimo pivô (com `iteracoes`
+passando de $K-1$ para $K$), sai do `while` pela guarda `iteracoes < max_iteracoes` e
+cai no `RuntimeError` **sem nunca checar a otimalidade**. Portanto:
 
 - O laço executa **no máximo $K$ vezes**, então o algoritmo **sempre termina**.
   O tempo é limitado por $O(K \cdot m(n+m)) = O(m(n+m)) = O(n^2)$ com $K$ constante.
-- Em troca, instâncias que exigiriam mais de $K$ pivôs (Klee-Minty grande,
-  ciclagem) **não retornam solução**: levantam
+- O limite real para **retornar solução** é $\le K-1$ pivôs. Instâncias que exijam
+  $\ge K$ pivôs **não retornam solução**: levantam
   `RuntimeError` (linha [502–503](../apps/algoritmo_simplex/algoritmo_simplex.py#L502-L503)).
 
 Ou seja, o `cap` converte "tempo exponencial" em "falha controlada após tempo
@@ -213,7 +222,7 @@ $\Theta(n^2)$.
 | **Melhor** | $0$ (já ótimo na origem, $c \le 0$) | montagem + extração | $\Theta(n^2)$ / $\Omega(n^2)$ |
 | **Típico** (não-degenerado) | $O(m)$ | $O(m^2(n+m))$ | $O(n^3)$ |
 | **Pior teórico** (Klee-Minty, Dantzig) | $\ge 2^n-1$ (teto de pivôs $\binom{n+m}{m}$) | $\Omega(2^n\, m(n+m))$ | $\Omega(2^n n^2)$ |
-| **Pior na implementação** (com `cap` $K$) | $\le K$ | $O(K\, m(n+m))$ ou `RuntimeError` | $O(n^2)$ |
+| **Pior na implementação** (com `cap` $K$) | $\le K-1$ retorna; $\ge K$ aborta | $O(K\, m(n+m))$ ou `RuntimeError` | $O(n^2)$ |
 
 
 ## 3. Análise matemática da complexidade ($O$, $\Omega$, $\Theta$)
@@ -357,6 +366,8 @@ while iteracoes < max_iteracoes:
 > **Invariante $\mathcal{I}$:** Ao início de cada iteração $i \ge 0$, a solução básica viável (SBV) representada pelo `tableau` corrente é **primal viável**. Formalmente, para todo índice de restrição $j$, o valor do termo independente satisfaz $b_j \ge 0$.
  
 Este invariante captura a propriedade geométrica essencial do Simplex: o algoritmo nunca abandona a região de factibilidade. Cada solução intermediária visitada corresponde a um vértice do poliedro de restrições $\mathcal{P} = \{x \mid Ax \le b,\ x \ge 0\}$.
+
+> **Nota de equivalência:** a ponte entre "$b_j \ge 0$ no tableau" e "$x$ é viável para o $Ax \le b$ original" depende de que as operações de Gauss-Jordan sejam **operações elementares de linha**, que preservam o conjunto-solução do sistema. Em particular, o `tableau` permanece linha-equivalente a $[A \mid I \mid b]$ ao longo de toda a execução. Portanto, a BFV lida do tableau corrente é também viável no problema original. A função `extrair_solucao` lê essa BFV por identificação das colunas unitárias (usando `math.isclose` para tolerância numérica), de modo que a solução extraída é fiel à BFV do tableau final.
  
 ### 5.3 Justificativa Detalhada
  
@@ -374,7 +385,7 @@ Suponha que, ao início de uma iteração arbitrária, o invariante $\mathcal{I}
  
 A iteração realiza três operações encadeadas:
  
-1. **Seleção da coluna pivô** $k$: identificada pelo menor (mais negativo) coeficiente na linha da função objetivo, segundo a **Regra de Dantzig**. Essa escolha determina qual variável não-básica $x_k$ entrará na base. A melhoria do valor objetivo é **não-decrescente**, e **estrita apenas quando $b_r > 0$**; sob degenerescência ($b_r = 0$ — presente neste modelo, pois a restrição de risco e os clientes inelegíveis têm $b = 0$), o pivô pode ser **degenerado** e manter o valor inalterado.
+1. **Seleção da coluna pivô** $k$: identificada pelo menor (mais negativo) coeficiente na linha da função objetivo, segundo a **Regra de Dantzig**. Essa escolha corresponde à variável com maior **melhoria marginal imediata** (maior taxa de crescimento do objetivo por unidade da variável entrante), não necessariamente ao maior ganho total — que dependeria também do passo $b_r / a_{rk}$. A melhoria efetiva é **não-decrescente**, e **estrita apenas quando $b_r > 0$**; sob degenerescência ($b_r = 0$ — presente neste modelo, pois a restrição de risco e os clientes inelegíveis têm $b = 0$), o pivô pode ser **degenerado** e manter o valor objetivo inalterado.
 2. **Seleção da linha pivô** $r$: determinada pelo **teste da razão mínima**:
 $$r = \arg\min_{\substack{i \\ a_{ik} > 0}} \frac{b_i}{a_{ik}}$$
 Apenas linhas com $a_{ik} > 0$ participam do teste, pois essas são as únicas que impõem restrição ao crescimento de $x_k$. A linha $r$ corresponde à variável básica que se tornaria nula (e portanto deixaria a base) primeiro conforme $x_k$ cresce.
@@ -450,10 +461,21 @@ Quando o laço termina pela condição principal (`coluna_pivo is None`), a solu
 
 Viabilidade primal e dual, **isoladamente**, garantem apenas a **dualidade fraca**
 $c^\top x \le b^\top y$ — ainda não a otimalidade. O que fecha a otimalidade é a **folga
-complementar**, garantida pela estrutura do `tableau` final: toda variável não-básica vale
-zero e toda variável básica tem custo reduzido nulo, de modo que $\bar{c}_j\, x_j = 0$ para
-todo $j$. Essa complementaridade força a **igualdade** entre os valores primal e dual. Se
-$x^*$ é a solução retornada e $y^*$ é a solução dual associada ao `tableau` final, então:
+complementar**, certificada pela estrutura do `tableau` final.
+
+A solução dual $y^* \in \mathbb{R}^m$ é lida diretamente das entradas da linha objetivo
+nas **colunas de folga** do tableau final: se $s_i$ é a $i$-ésima variável de folga,
+então $y^*_i = $ (negativo do custo reduzido de $s_i$ na linha objetivo). Com essa
+leitura, as duas condições de folga complementar são satisfeitas pela estrutura do
+tableau simplex:
+
+1. **Folga primal — dual complementar:** para cada restrição $i$, $(b_i - A_i x^*)\, y^*_i = 0$, i.e., se a restrição não está ativa ($s_i > 0$, variável básica) então $y^*_i = 0$ (custo reduzido nulo por construção da eliminação de Gauss-Jordan).
+2. **Folga dual — primal complementar:** para cada variável $j$, $\bar{c}_j\, x^*_j = 0$, i.e., se $x^*_j > 0$ (variável básica) então $\bar{c}_j = 0$; e se $\bar{c}_j > 0$ (não-básica com custo reduzido não-negativo) então $x^*_j = 0$ na BFV.
+
+Ambas as condições decorrem diretamente da estrutura do tableau: toda variável básica
+tem custo reduzido nulo por construção, e toda variável não-básica vale zero na BFV.
+Isso força a igualdade entre os valores primal e dual. Se $x^*$ é a solução retornada
+e $y^*$ é lido conforme acima, então:
 
 $$c^\top x^* = b^\top y^*.$$
 
@@ -486,15 +508,17 @@ A literatura resolve isso com **Regra de Bland** ou perturbação lexicográfica
 |---|---|---|
 | `coluna_pivo is None` | Ótimo global encontrado | Solução ótima certificada por folga complementar (corolário da dualidade fraca) |
 | `linha_pivo is None` | Problema ilimitado (não ocorre: $\mathcal{P}$ é limitado) | Ramo de código morto neste modelo; em geral indicaria objetivo crescendo sem cota na direção $k$ |
-| `iteracoes == max_iteracoes` | Limite de segurança atingido | Levanta `RuntimeError`: nenhuma solução é retornada (o invariante vale sobre o tableau, mas não há entrega) |
+| `iteracoes == max_iteracoes` | Cap $K$ atingido sem otimalidade | Levanta `RuntimeError`: nenhuma solução é retornada. Limite efetivo para retornar solução: $\le K-1$ pivôs; instâncias com $\ge K$ pivôs necessários abortam (o invariante vale sobre o tableau, mas não há entrega) |
  
  
 ## 7. Conclusão
  
 A análise conduzida estabelece três propriedades fundamentais do algoritmo:
  
-1. **Factibilidade permanente:** O invariante $\mathcal{I}$, provado por indução, assegura que nenhuma iteração viola as restrições do problema. O algoritmo permanece dentro da região factível $\mathcal{P}$ em toda sua execução.
-2. **Progresso garantido:** A Regra de Dantzig seleciona a direção de maior melhoria marginal imediata, assegurando que cada pivoteamento (não-degenerado) melhora estritamente o valor da função objetivo.
-3. **Certificado de otimalidade:** A terminação pela condição `coluna_pivo is None` fornece um **certificado** de otimalidade. A coexistência de viabilidade primal e dual, **fechada pela folga complementar** da estrutura do tableau final (corolário da dualidade fraca), é condição suficiente para a otimalidade global, sem necessidade de enumerar todas as soluções básicas possíveis.
+1. **Factibilidade permanente:** O invariante $\mathcal{I}$, provado por indução simples, assegura que nenhuma iteração viola as restrições do problema. O algoritmo permanece dentro da região factível $\mathcal{P}$ em toda sua execução. A validade no problema original decorre da equivalência de linha do tableau a $[A \mid I \mid b]$, preservada pelas operações elementares de Gauss-Jordan.
 
-**Alcance da prova — corretude parcial.** O que se demonstra é uma **corretude parcial**: *se* o laço sai pela condição `coluna_pivo is None`, *então* a solução entregue é viável e ótima. A **corretude total** (terminar sempre, e sempre com a resposta certa) **não** está estabelecida para esta implementação: o modelo é degenerado e o código não usa anti-ciclagem (Bland/lexicográfica), de modo que a terminação pela condição de otimalidade não é garantida pela teoria; a parada de pior caso vem do cap $K$, que levanta `RuntimeError` — uma falha controlada, não uma resposta. Na prática, a medição empírica (§4) mostra convergência em $\le 5$ pivôs nas instâncias reais, muito antes do cap, e o poliedro limitado garante que o ótimo sempre existe — mas isso é evidência empírica e de existência, não uma prova de terminação para toda entrada.
+2. **Progresso garantido (instâncias não-degeneradas):** A Regra de Dantzig seleciona a variável com maior **melhoria marginal imediata** (maior custo reduzido em módulo), assegurando que cada pivoteamento não-degenerado ($b_r > 0$) aumenta estritamente o valor da função objetivo. Este modelo é degenerado — a restrição de risco e os tetos de clientes inelegíveis têm RHS nulo —, de modo que pivôs degenerados são possíveis e a terminação pela condição de otimalidade **não está garantida pela teoria**; a parada de pior caso vem do cap $K$.
+
+3. **Certificado de otimalidade:** A terminação por `coluna_pivo is None` fornece um **certificado de folga complementar**: as duas condições de CS (folga primal–dual e folga dual–primal) são satisfeitas pela estrutura do tableau final, forçando $c^\top x^* = b^\top y^*$ com $y^*$ lido das colunas de folga. Isso certifica otimalidade via corolário da dualidade fraca — sem necessidade de invocar o Teorema Forte da Dualidade como hipótese independente nem enumerar todas as soluções básicas.
+
+**Alcance da prova — corretude parcial.** O que se demonstra é uma **corretude parcial**: *se* o laço sai pela condição `coluna_pivo is None`, *então* a solução entregue é viável e ótima. A **corretude total** (terminar sempre, e sempre com a resposta certa) **não** está estabelecida para esta implementação: o modelo é degenerado e o código não usa anti-ciclagem (Bland/lexicográfica), de modo que a terminação pela condição de otimalidade não é garantida pela teoria; a parada de pior caso vem do cap $K$, que levanta `RuntimeError` — uma falha controlada, não uma resposta. Na prática, a medição empírica (§4) mostra convergência em $\le 5$ pivôs nas instâncias reais, muito antes do cap, e o poliedro limitado garante que o ótimo sempre existe — mas isso é evidência empírica e de existência, não uma prova de terminação para toda entrada. Vale ressaltar que o pior caso exponencial $\Omega(2^n)$ é uma propriedade da **Regra de Dantzig em geral** (família de Klee-Minty); não há demonstração de que este politopo específico (caixa + volume + risco) o realize, e a evidência empírica com $I = O(1)$ sugere o contrário.
