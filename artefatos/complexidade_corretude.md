@@ -1,12 +1,24 @@
 # Análise de Complexidade do Algoritmo Simplex
 
-> Escopo deste documento: **análise de complexidade e completude** do algoritmo de otimização
+> Escopo deste documento: **análise de complexidade e corretude** do algoritmo de otimização
 > (método Simplex tabular) implementado em
 > [`apps/algoritmo_simplex/algoritmo_simplex.py`](../apps/algoritmo_simplex/algoritmo_simplex.py).
 > Cobre o mapeamento do algoritmo e do laço principal, a justificativa de melhor e
 > pior caso, a análise matemática assintótica ($O$, $\Omega$, $\Theta$) e a medição
 > empírica. A análise de corretude (invariante do laço e demonstração por indução)
-> é tratada.
+> é tratada nas §5 e §6.
+
+> **Qual algoritmo é analisado (Simplex, não Dantzig-Wolfe).** O algoritmo proposto na
+> entrega é o **Simplex tabular** de
+> [`apps/algoritmo_simplex/algoritmo_simplex.py`](../apps/algoritmo_simplex/algoritmo_simplex.py),
+> e é dele que tratam o laço principal, o invariante e a indução abaixo. Cuidado com a
+> nomenclatura: a **regra de Dantzig** (escolha do coeficiente mais negativo como coluna
+> pivô) usada aqui **não** é a **decomposição de Dantzig-Wolfe**. O DW existe no produto
+> ([`apps/backend/.../dantzig_wolfe.py`](../apps/backend/app/modules/otimizador/dantzig_wolfe.py))
+> como otimizador *de escala* (carteiras de até ~1M clientes via geração de colunas), mas
+> resolve seu **PL mestre com este mesmo Simplex**. Portanto a análise a seguir cobre o
+> núcleo computacional também do DW; uma análise do laço externo de geração de colunas
+> ficaria fora do escopo desta entrega.
 
 
 ## 1. Mapeamento do algoritmo e identificação do laço principal
