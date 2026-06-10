@@ -101,7 +101,7 @@ export function ExportControls() {
       )}
 
       {error && (
-        <span className="text-[13px] text-red-600">{error}</span>
+        <span className="text-[13px] text-danger">{error}</span>
       )}
     </div>
   )
