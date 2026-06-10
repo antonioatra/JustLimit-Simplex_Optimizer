@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { BenchmarkValidationPanel } from '../components/comparison/BenchmarkValidationPanel'
 import { RiskReturnChart } from '../components/comparison/RiskReturnChart'
 import { SolverComparisonPanel } from '../components/comparison/SolverComparisonPanel'
 import { StrategyComparisonCards } from '../components/comparison/StrategyComparisonCards'
@@ -73,7 +74,10 @@ export function ImpactAnalysisPage() {
             <ClusterImpactTable />
           </>
         ) : (
-          <SolverComparisonPanel />
+          <>
+            <SolverComparisonPanel />
+            <BenchmarkValidationPanel />
+          </>
         )}
       </div>
     </PageShell>

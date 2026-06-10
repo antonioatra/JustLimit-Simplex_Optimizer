@@ -136,10 +136,18 @@ export function SolverComparisonPanel() {
 
     try {
       const run = await api.getOptimizationMetadata(runId)
-      const res = await api.compareSolvers({
-        scenario_id: run.scenario_id,
-        include_client_results: false,
-      })
+      let res: OptimizationCompareResponse
+      try {
+        res = await api.getSolverComparison(run.scenario_id, {
+          include_client_results: false,
+        })
+      } catch (err) {
+        if (!(err instanceof ApiError && err.status === 404)) throw err
+        res = await api.compareSolvers({
+          scenario_id: run.scenario_id,
+          include_client_results: false,
+        })
+      }
       setComparison(res)
     } catch (err) {
       setComparison(null)
@@ -172,7 +180,7 @@ export function SolverComparisonPanel() {
           <span className="text-[11px] font-bold uppercase text-[#0070f3]">Comparação técnica</span>
           <h2 className="mt-1 text-[18px] font-bold text-gray-800">Dantzig-Wolfe vs HiGHS</h2>
           <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-gray-500">
-            Ranking baseado em viabilidade, FO técnica do PL contínuo e tempo de execução, conforme o contrato de integração.
+            Compara os solvers pelo atendimento das restrições, valor da função objetivo e tempo de execução.
           </p>
         </div>
       </div>
