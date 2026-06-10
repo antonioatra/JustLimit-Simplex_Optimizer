@@ -1,5 +1,6 @@
 import type { ParametersForm } from '../../services/params'
 import { usePersistedState } from '../../hooks/usePersistedState'
+import type { NormalizedSolver } from '../../services/types'
 
 type OptimizationParametersFormProps = {
   onImportCsv: () => void
@@ -9,6 +10,7 @@ type OptimizationParametersFormProps = {
 }
 
 export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizing, datasetId }: OptimizationParametersFormProps) {
+  const [solver, setSolver] = usePersistedState<NormalizedSolver>('sim_solver', 'dantzig_wolfe')
   const [lgd, setLgd] = usePersistedState('sim_lgd', '45.5')
   const [taxaUso, setTaxaUso] = usePersistedState('sim_taxaUso', '75.0')
   const [multiplos, setMultiplos] = usePersistedState('sim_multiplos', '50,00')
@@ -18,7 +20,7 @@ export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizin
   const [tetoMax, setTetoMax] = usePersistedState('sim_tetoMax', '25.000,00')
 
   const handleExecute = () => {
-    onExecute({ lgd, taxaUso, multiplos, volumeMax, piso, tetoMin, tetoMax })
+    onExecute({ solver, lgd, taxaUso, multiplos, volumeMax, piso, tetoMin, tetoMax })
   }
 
   return (
@@ -29,6 +31,36 @@ export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizin
           <circle cx="12" cy="12" r="3"></circle>
         </svg>
         <h2 className="text-[15px] font-bold text-gray-800">Parâmetros do Modelo</h2>
+      </div>
+
+      <div className="mb-6 rounded-lg border border-gray-100 bg-gray-50 p-4">
+        <label className="mb-3 block text-[13px] font-medium text-gray-600">Solver da otimização</label>
+        <div className="inline-flex rounded-lg border border-gray-200 bg-white p-1 shadow-sm max-[640px]:flex max-[640px]:w-full">
+          <button
+            type="button"
+            disabled={isOptimizing}
+            onClick={() => setSolver('dantzig_wolfe')}
+            className={`rounded-md px-4 py-2 text-[13px] font-bold transition-colors max-[640px]:flex-1 ${
+              solver === 'dantzig_wolfe'
+                ? 'bg-[#0070f3] text-white'
+                : 'text-gray-500 hover:bg-gray-50 hover:text-gray-800'
+            } disabled:cursor-not-allowed disabled:opacity-60`}
+          >
+            Dantzig-Wolfe
+          </button>
+          <button
+            type="button"
+            disabled={isOptimizing}
+            onClick={() => setSolver('highs')}
+            className={`rounded-md px-4 py-2 text-[13px] font-bold transition-colors max-[640px]:flex-1 ${
+              solver === 'highs'
+                ? 'bg-[#0070f3] text-white'
+                : 'text-gray-500 hover:bg-gray-50 hover:text-gray-800'
+            } disabled:cursor-not-allowed disabled:opacity-60`}
+          >
+            HiGHS referência
+          </button>
+        </div>
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-5 max-[760px]:grid-cols-1 max-[640px]:gap-4">

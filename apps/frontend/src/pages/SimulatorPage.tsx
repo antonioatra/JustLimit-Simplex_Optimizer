@@ -86,7 +86,7 @@ export function SimulatorPage() {
     setStatus('PENDING')
     try {
       const scenario = await api.createScenario(payload)
-      const run = await api.startOptimization(scenario.id)
+      const run = await api.startOptimization(scenario.id, form.solver ?? 'dantzig_wolfe')
       setStatus(run.status)
       pollStatus(run.run_id)
     } catch (err) {
