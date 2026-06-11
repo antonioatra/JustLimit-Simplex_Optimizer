@@ -1,7 +1,6 @@
 """Unit tests for app/modules/simulacao/metrics.py."""
 
 import pandas as pd
-import pytest
 
 from app.modules.simulacao import metrics as _metrics
 from app.modules.simulacao.metrics import (

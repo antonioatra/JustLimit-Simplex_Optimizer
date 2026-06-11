@@ -4,8 +4,6 @@ Each test function uses the `client` fixture, which provides a TestClient
 backed by an isolated in-memory database (via get_db dependency override).
 """
 
-import pytest
-
 from tests.simulacao.helpers import default_row, make_csv
 
 
