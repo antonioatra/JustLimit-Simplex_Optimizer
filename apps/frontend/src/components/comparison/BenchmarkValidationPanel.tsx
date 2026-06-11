@@ -16,23 +16,6 @@ export function BenchmarkValidationPanel() {
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const loadLatest = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const latest = await api.getBenchmarkValidation('latest')
-      setValidation(latest)
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
-        setValidation(null)
-      } else {
-        setError(err instanceof ApiError ? err.message : 'Falha ao carregar a validação de benchmark.')
-      }
-    } finally {
-      setLoading(false)
-    }
-  }
-
   const runValidation = async () => {
     setRunning(true)
     setError(null)
@@ -48,7 +31,29 @@ export function BenchmarkValidationPanel() {
   }
 
   useEffect(() => {
-    loadLatest()
+    let ignore = false
+
+    const loadLatest = async () => {
+      try {
+        const latest = await api.getBenchmarkValidation('latest')
+        if (!ignore) setValidation(latest)
+      } catch (err) {
+        if (ignore) return
+        if (err instanceof ApiError && err.status === 404) {
+          setValidation(null)
+        } else {
+          setError(err instanceof ApiError ? err.message : 'Falha ao carregar a validação de benchmark.')
+        }
+      } finally {
+        if (!ignore) setLoading(false)
+      }
+    }
+
+    void loadLatest()
+
+    return () => {
+      ignore = true
+    }
   }, [])
 
   const failedChecks = useMemo(() => {

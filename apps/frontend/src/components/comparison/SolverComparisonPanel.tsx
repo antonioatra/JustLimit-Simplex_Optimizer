@@ -123,42 +123,51 @@ export function SolverComparisonPanel() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchComparison = async () => {
-    const runId = getCurrentRunId()
-    if (!runId) {
-      setLoading(false)
-      setError('Execute uma simulação antes de comparar solvers.')
-      return
-    }
-
-    setLoading(true)
-    setError(null)
-
-    try {
-      const run = await api.getOptimizationMetadata(runId)
-      let res: OptimizationCompareResponse
-      try {
-        res = await api.getSolverComparison(run.scenario_id, {
-          include_client_results: false,
-        })
-      } catch (err) {
-        if (!(err instanceof ApiError && err.status === 404)) throw err
-        res = await api.compareSolvers({
-          scenario_id: run.scenario_id,
-          include_client_results: false,
-        })
-      }
-      setComparison(res)
-    } catch (err) {
-      setComparison(null)
-      setError(err instanceof ApiError ? err.message : 'Falha ao comparar os solvers.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
   useEffect(() => {
-    fetchComparison()
+    let ignore = false
+
+    const fetchComparison = async () => {
+      await Promise.resolve()
+
+      const runId = getCurrentRunId()
+      if (!runId) {
+        if (!ignore) {
+          setLoading(false)
+          setError('Execute uma simulação antes de comparar solvers.')
+        }
+        return
+      }
+
+      try {
+        const run = await api.getOptimizationMetadata(runId)
+        let res: OptimizationCompareResponse
+        try {
+          res = await api.getSolverComparison(run.scenario_id, {
+            include_client_results: false,
+          })
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 404)) throw err
+          res = await api.compareSolvers({
+            scenario_id: run.scenario_id,
+            include_client_results: false,
+          })
+        }
+        if (!ignore) setComparison(res)
+      } catch (err) {
+        if (!ignore) {
+          setComparison(null)
+          setError(err instanceof ApiError ? err.message : 'Falha ao comparar os solvers.')
+        }
+      } finally {
+        if (!ignore) setLoading(false)
+      }
+    }
+
+    void fetchComparison()
+
+    return () => {
+      ignore = true
+    }
   }, [])
 
   const betterSolver = useMemo(() => comparison ? getBetterSolver(comparison) : null, [comparison])
