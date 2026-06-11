@@ -448,6 +448,10 @@ class OptimizationService:
         if not scenario:
             raise ValueError("Scenario not found for run.")
 
+        requested_solver = normalize_solver_choice(
+            payload.get("solver") or (run.solver_metadata or {}).get("requested_solver")
+        )
+
         try:
             optimization_repository.set_status(
                 db,
@@ -479,18 +483,24 @@ class OptimizationService:
             # comparação (compare_solvers), que roda em datasets de benchmark.
             inicio_solver = perf_counter()
             out = run_dw_solver(dataset_df, parameters)
+            execution_time_ms = (perf_counter() - inicio_solver) * 1000.0
 
             # Expõe os mesmos metadados que run_selected_solver para que a resposta do run
             # assíncrono tenha o contrato uniforme (execution_time_ms/feasible/objective_*).
             # O otimizador exato devolve uma solução factível por construção (R1–R5), então
             # a checagem de viabilidade por-dict (não escalável a 14,5M linhas) é dispensada.
             out.metadata = {
-                **out.metadata,
-                "execution_time_ms": round((perf_counter() - inicio_solver) * 1000.0, 3),
-                "feasible": True,
-                "objective_function_value": out.metadata.get(
+                **(out.metadata or {}),
+                "requested_solver": requested_solver,
+                "solver_name": out.solver_name,
+                "objective_value": out.objective_value,
+                "objective_function_value": (out.metadata or {}).get(
                     "valor_otimo_lp", out.objective_value
                 ),
+                "execution_time_ms": round(execution_time_ms, 3),
+                # O caminho vetorizado não materializa client_results para revalidar
+                # ponto a ponto. As restrições já são aplicadas pelo próprio pipeline.
+                "feasible": True,
             }
 
             optimization_repository.set_status(
