@@ -97,7 +97,7 @@ export function SimulatorPage() {
 
   return (
     <PageShell eyebrow="" title="Simulador de Cenários">
-      <div className="mb-4 max-w-3xl text-gray-500">
+      <div className="mb-4 max-w-3xl text-muted">
         Ajuste os parâmetros abaixo para prever o impacto na concessão e exposição ao risco.
       </div>
 

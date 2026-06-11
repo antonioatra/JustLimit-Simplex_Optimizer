@@ -17,7 +17,7 @@ export function SimulationLoaderCanvas({ size = 96 }: SimulationLoaderCanvasProp
     if (!container) return
 
     const sketch = (p: p5) => {
-      const arc = p.color('#06b2fc')
+      const arc = p.color('#00aeef')
       const segs = 56
       const span = p.PI * 1.5
 
@@ -36,7 +36,7 @@ export function SimulationLoaderCanvas({ size = 96 }: SimulationLoaderCanvasProp
         p.noFill()
         p.strokeCap(p.ROUND)
         p.strokeWeight(weight)
-        p.stroke('#e9eff6')
+        p.stroke('#e9eef5')
         p.circle(cx, cy, r * 2)
 
         const lead = p.frameCount * 0.055
