@@ -222,7 +222,7 @@ class TestRunEndpoints:
         assert client.get("/simulacoes/99999/distributions?by=renda").status_code == 404
 
     def test_distributions_all_valid_dimensions_accepted(self, client):
-        for dim in ("renda", "risco", "safra", "decisao"):
+        for dim in ("renda", "risco", "safra", "decisao", "limite_atual", "limite_novo"):
             # 404 means dimension was accepted; 400 would mean it was rejected
             status = client.get(f"/simulacoes/99999/distributions?by={dim}").status_code
             assert status == 404, f"Dimension '{dim}' should be valid but got {status}"

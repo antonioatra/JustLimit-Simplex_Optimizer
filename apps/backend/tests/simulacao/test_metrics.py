@@ -297,6 +297,78 @@ def test_distributions_row_without_result_is_manter():
     assert "MANTER_LIMITE" in labels
 
 
+def test_distributions_inclui_dimensoes_de_limite():
+    dists = calculate_distributions(_DIST_ROWS, _DIST_RESULTS, _LGD, _TAXA)
+    assert "limite_atual" in dists
+    assert "limite_novo" in dists
+
+
+def test_distributions_buckets_tem_campo_aprovados():
+    dists = calculate_distributions(_DIST_ROWS, _DIST_RESULTS, _LGD, _TAXA)
+    for dimensao in ("renda", "risco", "safra", "decisao", "limite_atual", "limite_novo"):
+        assert all("aprovados" in b for b in dists[dimensao])
+
+
+def test_distributions_limite_novo_faixa_por_novo_limite():
+    # novo_limite: low=500 -> "500–1k", med=1000 -> "1k–2k", high=2000 -> "2k–5k"
+    dists = calculate_distributions(_DIST_ROWS, _DIST_RESULTS, _LGD, _TAXA)
+    by_label = {b["label"]: b for b in dists["limite_novo"]}
+    assert by_label["500–1k"]["count"] == 1
+    assert by_label["1k–2k"]["count"] == 1
+    assert by_label["2k–5k"]["count"] == 1
+
+
+def test_distributions_limite_novo_aprovados_acima_do_minimo():
+    # default limite_minimo (LIMITE_MINIMO=200); 500/1000/2000 todos aprovados
+    dists = calculate_distributions(_DIST_ROWS, _DIST_RESULTS, _LGD, _TAXA)
+    by_label = {b["label"]: b for b in dists["limite_novo"]}
+    assert by_label["500–1k"]["aprovados"] == 1
+
+
+def test_distributions_limite_novo_abaixo_do_minimo_nao_aprovado():
+    rows = [{"token": "baixo", "pd_produto": 0.1, "renda_estimada": 3000.0, "safra_ref_uso": "2024-01"}]
+    results = [{"token": "baixo", "novo_limite": 100.0}]
+    dists = calculate_distributions(rows, results, _LGD, _TAXA, limite_minimo=200.0)
+    by_label = {b["label"]: b for b in dists["limite_novo"]}
+    assert by_label["0–200"]["count"] == 1
+    assert by_label["0–200"]["aprovados"] == 0
+
+
+def test_distributions_limite_fronteira_no_edge_vai_para_faixa_superior():
+    # valor exatamente igual a um edge (200) cai na faixa "200–500", não em "0–200"
+    rows = [{"token": "edge", "pd_produto": 0.1, "renda_estimada": 3000.0, "safra_ref_uso": "2024-01"}]
+    results = [{"token": "edge", "novo_limite": 200.0}]
+    dists = calculate_distributions(rows, results, _LGD, _TAXA)
+    labels = {b["label"] for b in dists["limite_novo"]}
+    assert "200–500" in labels
+    assert "0–200" not in labels
+
+
+def test_distributions_limite_atual_usa_limite_ofertado_no_limite_medio():
+    rows = [{"token": "a", "pd_produto": 0.1, "renda_estimada": 3000.0, "safra_ref_uso": "2024-01", "limite_ofertado": 1500.0}]
+    results = [{"token": "a", "novo_limite": 800.0}]
+    dists = calculate_distributions(rows, results, _LGD, _TAXA)
+    by_label = {b["label"]: b for b in dists["limite_atual"]}
+    assert by_label["1k–2k"]["count"] == 1
+    assert by_label["1k–2k"]["limite_medio"] == 1500.0  # média do ofertado, não do novo (800)
+
+
+def test_distributions_limite_novo_bucket_misto_conta_so_aprovados():
+    # Dois clientes na MESMA faixa "500–1k", mas só um acima do limite_minimo.
+    rows = [
+        {"token": "ok", "pd_produto": 0.1, "renda_estimada": 3000.0, "safra_ref_uso": "2024-01"},
+        {"token": "ruim", "pd_produto": 0.1, "renda_estimada": 3000.0, "safra_ref_uso": "2024-01"},
+    ]
+    results = [
+        {"token": "ok", "novo_limite": 800.0},
+        {"token": "ruim", "novo_limite": 600.0},
+    ]
+    dists = calculate_distributions(rows, results, _LGD, _TAXA, limite_minimo=700.0)
+    by_label = {b["label"]: b for b in dists["limite_novo"]}
+    assert by_label["500–1k"]["count"] == 2
+    assert by_label["500–1k"]["aprovados"] == 1
+
+
 # --------------------------------------------------------------------------- #
 # calculate_risk_return_points
 # --------------------------------------------------------------------------- #

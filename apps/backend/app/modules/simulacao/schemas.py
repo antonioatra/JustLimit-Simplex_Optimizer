@@ -136,6 +136,7 @@ class ComparisonResponse(BaseModel):
 class DistributionBucket(BaseModel):
     label: str
     count: int
+    aprovados: int = 0
     limite_medio: float
     receita: float
 

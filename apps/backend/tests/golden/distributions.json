@@ -1,44 +1,104 @@
 {
   "decisao": [
     {
+      "aprovados": 21,
       "count": 21,
       "label": "AUMENTAR_LIMITE",
       "limite_medio": 911.9047619047619,
       "receita": 5529.562500000001
     },
     {
+      "aprovados": 3,
       "count": 3,
       "label": "MANTER_LIMITE",
       "limite_medio": 600.0,
       "receita": 519.7500000000001
     },
     {
+      "aprovados": 27,
       "count": 176,
       "label": "REDUZIR_LIMITE",
       "limite_medio": 81.25,
       "receita": 4129.125000000001
     }
   ],
+  "limite_atual": [
+    {
+      "aprovados": 17,
+      "count": 80,
+      "label": "1k\u20132k",
+      "limite_medio": 1325.0,
+      "receita": 2815.3125000000005
+    },
+    {
+      "aprovados": 8,
+      "count": 40,
+      "label": "200\u2013500",
+      "limite_medio": 275.0,
+      "receita": 1790.2500000000002
+    },
+    {
+      "aprovados": 26,
+      "count": 80,
+      "label": "500\u20131k",
+      "limite_medio": 725.0,
+      "receita": 5572.875000000001
+    }
+  ],
+  "limite_novo": [
+    {
+      "aprovados": 0,
+      "count": 149,
+      "label": "0\u2013200",
+      "limite_medio": 0.0,
+      "receita": 0.0
+    },
+    {
+      "aprovados": 11,
+      "count": 11,
+      "label": "1k\u20132k",
+      "limite_medio": 1118.1818181818182,
+      "receita": 3551.6250000000005
+    },
+    {
+      "aprovados": 15,
+      "count": 15,
+      "label": "200\u2013500",
+      "limite_medio": 363.3333333333333,
+      "receita": 1573.6875
+    },
+    {
+      "aprovados": 25,
+      "count": 25,
+      "label": "500\u20131k",
+      "limite_medio": 700.0,
+      "receita": 5053.125000000001
+    }
+  ],
   "renda": [
     {
+      "aprovados": 8,
       "count": 50,
       "label": "2k\u20135k",
       "limite_medio": 124.0,
       "receita": 1790.2500000000002
     },
     {
+      "aprovados": 17,
       "count": 50,
       "label": "5k\u201310k",
       "limite_medio": 249.0,
       "receita": 3594.9375000000005
     },
     {
+      "aprovados": 9,
       "count": 50,
       "label": "< 2k",
       "limite_medio": 127.0,
       "receita": 1833.5625000000002
     },
     {
+      "aprovados": 17,
       "count": 50,
       "label": "> 10k",
       "limite_medio": 205.0,
@@ -47,18 +107,21 @@
   ],
   "risco": [
     {
+      "aprovados": 35,
       "count": 170,
       "label": "Alto",
       "limite_medio": 131.1764705882353,
       "receita": 6439.125
     },
     {
+      "aprovados": 0,
       "count": 10,
       "label": "Baixo",
       "limite_medio": 0.0,
       "receita": 0.0
     },
     {
+      "aprovados": 16,
       "count": 20,
       "label": "M\u00e9dio",
       "limite_medio": 647.5,
@@ -67,18 +130,21 @@
   ],
   "safra": [
     {
+      "aprovados": 14,
       "count": 67,
       "label": "M1",
       "limite_medio": 135.82089552238807,
       "receita": 2627.6250000000005
     },
     {
+      "aprovados": 20,
       "count": 67,
       "label": "M2",
       "limite_medio": 227.61194029850745,
       "receita": 4403.437500000001
     },
     {
+      "aprovados": 17,
       "count": 66,
       "label": "M3",
       "limite_medio": 165.15151515151516,

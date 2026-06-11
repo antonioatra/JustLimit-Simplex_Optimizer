@@ -530,6 +530,7 @@ class OptimizationService:
             # dentro da thread dispara lazy-load na sessão (não thread-safe).
             lgd_val = scenario.lgd
             taxa_uso_val = scenario.taxa_uso
+            limite_minimo_val = scenario.limite_minimo
 
             def _agg() -> None:
                 metricas["agg"] = calculate_aggregate_metrics(
@@ -541,6 +542,7 @@ class OptimizationService:
                 metricas["dist"] = calculate_distributions(
                     dataset_df, out.novo_limite, lgd=lgd_val,
                     taxa_uso=taxa_uso_val, tempo_medio_meses=22,
+                    limite_minimo=limite_minimo_val,
                 )
 
             def _rr() -> None:

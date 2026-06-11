@@ -289,7 +289,7 @@ def get_run_distributions(
     run_id: str,
     by: str = "renda",
 ) -> DistributionResponse:
-    allowed = {"renda", "risco", "safra", "decisao"}
+    allowed = {"renda", "risco", "safra", "decisao", "limite_atual", "limite_novo"}
     if by not in allowed:
         from fastapi import HTTPException, status
         raise HTTPException(
@@ -306,6 +306,7 @@ def get_run_distributions(
         DistributionBucket(
             label=b["label"],
             count=b["count"],
+            aprovados=b.get("aprovados", 0),
             limite_medio=round_money(b["limite_medio"]),
             receita=round_money(b["receita"]),
         )
