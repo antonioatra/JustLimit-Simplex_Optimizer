@@ -119,18 +119,18 @@ function SolverColumn({
 }
 
 export function SolverComparisonPanel() {
+  const runId = getCurrentRunId()
   const [comparison, setComparison] = useState<OptimizationCompareResponse | null>(null)
-  const [loading, setLoading] = useState(() => Boolean(getCurrentRunId()))
+  const [loading, setLoading] = useState(() => runId !== null)
   const [error, setError] = useState<string | null>(() =>
-    getCurrentRunId() ? null : 'Execute uma simulação antes de comparar solvers.',
+    runId !== null ? null : 'Execute uma simulação antes de comparar solvers.',
   )
 
   useEffect(() => {
-    const runId = getCurrentRunId()
-    if (!runId) return
+    if (runId === null) return
 
     let active = true
-    ;(async () => {
+    const fetchComparison = async () => {
       try {
         const run = await api.getOptimizationMetadata(runId)
         let res: OptimizationCompareResponse
@@ -151,12 +151,14 @@ export function SolverComparisonPanel() {
       } finally {
         if (active) setLoading(false)
       }
-    })()
+    }
+
+    fetchComparison()
 
     return () => {
       active = false
     }
-  }, [])
+  }, [runId])
 
   const betterSolver = useMemo(() => comparison ? getBetterSolver(comparison) : null, [comparison])
   const highlightedMetric = useMemo<'objective' | 'time' | null>(() => {
