@@ -52,17 +52,18 @@ O Banco Pan, instituição financeira digital brasileira com forte atuação em 
 │   ├── entendimento_negocio.md
 │   ├── entendimento_ux.md
 │   ├── modelagem_matematica.md
-│   ├── algoritmo_simples.md
 │   ├── complexidade_corretude.md
 │   ├── prototipo_frontend.md
+│   ├── back-end.md
+│   ├── frontend.md
 │   └── aplicacao.md
-├── docs/                             # Documentação operacional e de dev
-│   ├── devdoc.md
-│   └── opsdoc.md
 ├── apps/                             # Código-fonte e aplicações
-│   ├── algoritmo-simples/            # Implementação do algoritmo base
-│   ├── otimizador/                   # Algoritmo de otimização
-│   └── webapp/                      # Aplicação web
+│   ├── algoritmo_simplex/            # Implementação e testes do algoritmo base
+│   ├── backend/                      # API FastAPI, Celery, persistência e otimizadores
+│   ├── frontend/                     # Interface React/Vite
+│   ├── base_ref_M1_v2.parquet        # Base completa de referência M1
+│   ├── base_ref_M2_v2.parquet        # Base completa de referência M2
+│   └── base_ref_M3_v2.parquet        # Base completa de referência M3
 └── src/                              # Código auxiliar
 ```
 
@@ -70,8 +71,13 @@ O Banco Pan, instituição financeira digital brasileira com forte atuação em 
 
 ## Documentação
 
-- [DevDoc — Documentação para Desenvolvedores](docs/devdoc.md)
-- [OpsDoc — Documentação Operacional](docs/opsdoc.md)
+- [Aplicação integrada](artefatos/aplicacao.md)
+- [Backend](artefatos/back-end.md)
+- [Frontend](artefatos/frontend.md)
+- [Modelagem matemática](artefatos/modelagem_matematica.md)
+- [Complexidade e corretude](artefatos/complexidade_corretude.md)
+- [README do backend](apps/backend/README.md)
+- [README do frontend](apps/frontend/README.md)
 
 ---
 
