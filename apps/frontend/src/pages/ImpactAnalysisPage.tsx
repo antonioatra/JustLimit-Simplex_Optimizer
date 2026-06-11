@@ -12,7 +12,8 @@ type ComparisonTab = 'impacto' | 'solvers'
 
 export function ImpactAnalysisPage() {
   const [activeTab, setActiveTab] = useState<ComparisonTab>('impacto')
-  const hasRun = !!getCurrentRunId()
+  const runId = getCurrentRunId()
+  const hasRun = !!runId
 
   if (!hasRun) {
     return (
@@ -29,7 +30,7 @@ export function ImpactAnalysisPage() {
 
   return (
     <PageShell eyebrow="" title="Análise de Impacto">
-      <div className="text-gray-500 mb-8 max-w-3xl">
+      <div className="text-muted mb-8 max-w-3xl">
         Comparativo de performance projetada baseada na nova matriz de decisão e limites.
       </div>
 
@@ -37,10 +38,10 @@ export function ImpactAnalysisPage() {
         <button
           type="button"
           onClick={() => setActiveTab('impacto')}
-          className={`rounded-md px-4 py-2 text-[13px] font-bold transition-colors ${
+          className={`rounded-lg px-5 py-2.5 text-[13px] font-semibold transition-colors ${
             activeTab === 'impacto'
-              ? 'bg-[#0070f3] text-white'
-              : 'text-gray-500 hover:bg-gray-50 hover:text-gray-800'
+              ? 'bg-brand text-white'
+              : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
           }`}
         >
           Resultados
@@ -48,26 +49,26 @@ export function ImpactAnalysisPage() {
         <button
           type="button"
           onClick={() => setActiveTab('solvers')}
-          className={`rounded-md px-4 py-2 text-[13px] font-bold transition-colors ${
+          className={`rounded-lg px-5 py-2.5 text-[13px] font-semibold transition-colors ${
             activeTab === 'solvers'
-              ? 'bg-[#0070f3] text-white'
-              : 'text-gray-500 hover:bg-gray-50 hover:text-gray-800'
+              ? 'bg-brand text-white'
+              : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
           }`}
         >
           Solvers
         </button>
       </div>
 
-      <div className="flex flex-col gap-[18px]">
+      <div className="flex flex-col gap-5">
         {activeTab === 'impacto' ? (
           <>
-            <StrategyComparisonCards />
-            <RiskReturnChart />
-            <ClusterImpactTable />
+            <StrategyComparisonCards key={`strategy-${runId}`} />
+            <RiskReturnChart key={`risk-return-${runId}`} />
+            <ClusterImpactTable key={`cluster-${runId}`} />
           </>
         ) : (
           <>
-            <SolverComparisonPanel />
+            <SolverComparisonPanel key={`solver-${runId}`} />
             <BenchmarkValidationPanel />
           </>
         )}

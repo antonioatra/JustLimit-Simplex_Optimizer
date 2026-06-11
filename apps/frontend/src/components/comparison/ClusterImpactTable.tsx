@@ -8,6 +8,7 @@ export function ClusterImpactTable() {
   const [clusters, setClusters] = useState<DecilImpact[]>([])
   const [loading, setLoading] = useState(true)
   const [aguardando, setAguardando] = useState(false)
+  const [fetchError, setFetchError] = useState(false)
 
   useEffect(() => {
     const fetchData = async () => {
@@ -25,6 +26,7 @@ export function ClusterImpactTable() {
           setAguardando(true)
         } else {
           console.error(err)
+          setFetchError(true)
         }
       } finally {
         setLoading(false)
@@ -55,6 +57,10 @@ export function ClusterImpactTable() {
             {loading ? (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-gray-500">Carregando…</td>
+              </tr>
+            ) : fetchError ? (
+              <tr>
+                <td colSpan={6} className="py-10 text-center text-sm text-danger">Não foi possível carregar os dados.</td>
               </tr>
             ) : aguardando ? (
               <tr>
