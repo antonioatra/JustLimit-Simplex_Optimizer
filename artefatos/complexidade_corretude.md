@@ -141,8 +141,8 @@ $P\_contrato_i\,(T\,u\,r_{ic} - PD_i\,LGD) \le 0$ (por exemplo, todos com
 $PD_i \ge PD^* \approx 0{,}361$). Nesse caso `encontrar_coluna_pivo` devolve `None` já 
 na primeira verificação e o laço executa $I = 0$ pivôs.
 
-> **Atenção — `baseline_zero` não é este caso.** A execução documentada `baseline_zero`
-> ([`algoritmo_simplex.md`](algoritmo_simplex.md), Execução 2) mantém coeficientes
+> **Atenção — `baseline_zero` não é este caso.** O cenário `baseline_zero` (carteira com
+> `InadFin_base = 0`) mantém coeficientes
 > objetivos **positivos** ($c_i > 0$) e converge com **1 iteração**, não 0. Com
 > `InadFin_base = 0`, a restrição de risco fica $\rho\,PD_i - 0 > 0$ e qualquer $L_i > 0$
 > a violaria; o ótimo é a origem **por causa da restrição de risco**, não porque
@@ -584,12 +584,22 @@ como `montar_tableau` inicializa a linha objetivo: conforme a linha
 armazenada como $[-c \mid \mathbf{0} \mid 0]$ (os coeficientes do objetivo entram com
 sinal negado). Nessa convenção, ao término do Simplex, a entrada da linha objetivo na
 coluna da folga $s_i$ é **não-negativa** e vale **diretamente** $y^*_i \ge 0$, não o
-negativo. Verificação: a folga $s_i$ tem custo reduzido $\bar{c}_{s_i}$ na linha
-objetivo; com a convenção de linha objetivo $= [-c \mid \mathbf{0}]$ e eliminação de
-Gauss-Jordan, $\bar{c}_{s_i} = y^*_i$ (o multiplicador dual da restrição $i$). Para
-confirmar o sinal em uma instância concreta, basta rodar um exemplo de 2 variáveis e
-2 restrições e comparar as entradas das colunas de folga na linha objetivo final com os
-valores $b^\top y^*$ calculados separadamente; o valor deve coincidir com $c^\top x^*$.
+negativo. Isso decorre por construção, sem necessidade de teste numérico. A linha
+objetivo só é alterada pela eliminação de Gauss-Jordan, que soma múltiplos das linhas de
+restrição a ela. Como ela parte de $[-c \mid \mathbf{0} \mid 0]$, em qualquer iteração ela
+é da forma
+
+$$
+[-c \mid \mathbf{0} \mid 0] + y^\top\,[A \mid I \mid b]
+= [\, y^\top A - c \ \mid\ y^\top \ \mid\ y^\top b \,],
+$$
+
+onde $y \in \mathbb{R}^m$ é o vetor de múltiplos acumulados pela eliminação ao longo dos
+pivôs. O bloco das colunas de folga partiu da identidade, então a entrada da linha objetivo
+na coluna $s_i$ é **exatamente** a $i$-ésima componente de $y^\top I$, isto é, $y_i$. Logo
+o vetor lido das colunas de folga é o próprio $y$, e a condição de parada
+($\bar{c}_j \ge 0$ para toda coluna) aplicada às colunas de folga dá $y_i \ge 0$ para todo
+$i$: a viabilidade dual e o sinal saem direto da convenção de armazenamento, sem inversão.
 
 Com essa leitura, as duas condições de folga complementar são satisfeitas pela estrutura
 do tableau simplex:
