@@ -213,11 +213,12 @@ def assert_solver_comparison(client: TestClient, scenario_id: int, dataset_id: i
 def assert_simulation_endpoints(client: TestClient, run_id: str) -> None:
     summary = assert_ok(client.get(f"/simulacoes/{run_id}/summary"))
     cards = summary["cards"]
-    assert cards[0]["value"] == 151
+    # Público elegível = quem passou nos filtros (== n_elegiveis do solver), não os aprovados.
+    assert cards[0]["value"] == 340
     assert cards[1]["value"] == 846600.0
 
     comparison = assert_ok(client.get(f"/simulacoes/{run_id}/comparison"))
-    assert comparison["optimized"]["publico_elegivel"] == 151
+    assert comparison["optimized"]["publico_elegivel"] == 340
     assert comparison["optimized"]["limite_total"] == 846600.0
 
     for dimension in ("renda", "risco", "safra", "decisao"):

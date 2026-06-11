@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from app.modules.simulacao.models import (
     ClusterMetrics,
     Dataset,
-    DatasetRow,
     DatasetValidationIssue,
     DistributionMetrics,
     Scenario,
@@ -22,6 +21,7 @@ def save_dataset(
     row_count: int,
     error_count: int,
     warning_count: int,
+    file_path: Optional[str] = None,
 ) -> Dataset:
     status = DatasetStatus.VALID if error_count == 0 else DatasetStatus.INVALID
     dataset = Dataset(
@@ -30,6 +30,7 @@ def save_dataset(
         status=status,
         error_count=error_count,
         warning_count=warning_count,
+        file_path=file_path,
     )
     db.add(dataset)
     db.flush()
@@ -50,52 +51,6 @@ def finalize_dataset(
     dataset.status = DatasetStatus.VALID if error_count == 0 else DatasetStatus.INVALID
     db.flush()
     return dataset
-
-
-def save_dataset_rows(
-    db: Session,
-    dataset_id: int,
-    raw_rows: List[Dict[str, Any]],
-    start_row_number: int = 1,
-) -> None:
-    def _to_float(v: Any) -> Optional[float]:
-        try:
-            return float(str(v).replace(",", ".")) if v not in (None, "", "null", "none", "nan") else None
-        except (ValueError, TypeError):
-            return None
-
-    def _to_int(v: Any) -> Optional[int]:
-        try:
-            return int(float(str(v))) if v not in (None, "", "null", "none", "nan") else None
-        except (ValueError, TypeError):
-            return None
-
-    rows = []
-    for idx, raw in enumerate(raw_rows, start=start_row_number):
-        row = DatasetRow(
-            dataset_id=dataset_id,
-            row_number=idx,
-            safra_ref_uso=str(raw.get("safra_ref_uso") or "").strip() or None,
-            score_interno=_to_int(raw.get("score_interno")),
-            pd_produto=_to_float(raw.get("pd_produto")),
-            score_generico_1=_to_int(raw.get("score_generico_1")),
-            score_generico_2=_to_int(raw.get("score_generico_2")),
-            capacidade_pagamento=_to_float(raw.get("capacidade_pagamento")),
-            delta_capacidade_pagamento=_to_float(raw.get("delta_capacidade_pagamento")),
-            flag_filtros=_to_int(raw.get("flag_filtros")),
-            score_propensao_contrato=_to_float(raw.get("score_propensao_contrato")),
-            score_credito_cross=_to_float(raw.get("score_credito_cross")),
-            renda_estimada=_to_float(raw.get("renda_estimada")),
-            fx_idade=str(raw.get("fx_idade") or "").strip() or None,
-            limite_ofertado=_to_float(raw.get("limite_ofertado")),
-            flag_contrato=_to_int(raw.get("flag_contrato")),
-            flag_ativacao=_to_int(raw.get("flag_ativacao")),
-            over30mob3=_to_float(raw.get("over30mob3")),
-            token=str(raw.get("token") or "").strip() or None,
-        )
-        rows.append(row)
-
-    db.bulk_save_objects(rows)
 
 
 def save_validation_issues(
@@ -126,53 +81,6 @@ def save_validation_issues(
 
 def get_dataset(db: Session, dataset_id: int) -> Optional[Dataset]:
     return db.query(Dataset).filter(Dataset.id == dataset_id).first()
-
-
-def get_dataset_rows(
-    db: Session,
-    dataset_id: int,
-    limit: int = 20,
-    offset: int = 0,
-) -> List[DatasetRow]:
-    return (
-        db.query(DatasetRow)
-        .filter(DatasetRow.dataset_id == dataset_id)
-        .order_by(DatasetRow.row_number)
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
-
-
-def get_all_dataset_rows(db: Session, dataset_id: int) -> List[DatasetRow]:
-    return (
-        db.query(DatasetRow)
-        .filter(DatasetRow.dataset_id == dataset_id)
-        .order_by(DatasetRow.row_number)
-        .all()
-    )
-
-
-def dataset_row_to_dict(row: DatasetRow) -> Dict[str, Any]:
-    return {
-        "safra_ref_uso": row.safra_ref_uso,
-        "score_interno": row.score_interno,
-        "pd_produto": row.pd_produto,
-        "score_generico_1": row.score_generico_1,
-        "score_generico_2": row.score_generico_2,
-        "capacidade_pagamento": row.capacidade_pagamento,
-        "delta_capacidade_pagamento": row.delta_capacidade_pagamento,
-        "flag_filtros": row.flag_filtros,
-        "score_propensao_contrato": row.score_propensao_contrato,
-        "score_credito_cross": row.score_credito_cross,
-        "renda_estimada": row.renda_estimada,
-        "fx_idade": row.fx_idade,
-        "limite_ofertado": row.limite_ofertado,
-        "flag_contrato": row.flag_contrato,
-        "flag_ativacao": row.flag_ativacao,
-        "over30mob3": row.over30mob3,
-        "token": row.token,
-    }
 
 
 def get_validation_issues(
@@ -288,12 +196,8 @@ def get_cluster_metrics(db: Session, run_id: str) -> List[ClusterMetrics]:
 class SimulationRepository:
     save_dataset = staticmethod(save_dataset)
     finalize_dataset = staticmethod(finalize_dataset)
-    save_dataset_rows = staticmethod(save_dataset_rows)
     save_validation_issues = staticmethod(save_validation_issues)
     get_dataset = staticmethod(get_dataset)
-    get_dataset_rows = staticmethod(get_dataset_rows)
-    get_all_dataset_rows = staticmethod(get_all_dataset_rows)
-    dataset_row_to_dict = staticmethod(dataset_row_to_dict)
     get_validation_issues = staticmethod(get_validation_issues)
     save_scenario = staticmethod(save_scenario)
     get_scenario = staticmethod(get_scenario)

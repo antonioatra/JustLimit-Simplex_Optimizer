@@ -217,3 +217,19 @@ def test_compare_solvers_endpoint_rejects_unknown_scenario(client):
         json={"scenario_id": 99999, "include_client_results": False},
     )
     assert response.status_code == 404
+
+
+def test_compare_solvers_uses_sample_above_threshold(client, monkeypatch):
+    monkeypatch.setattr("app.modules.otimizador.service.COMPARISON_MAX_ROWS", 3)
+    scenario_id = _create_scenario(client)
+
+    response = client.post(
+        "/otimizacoes/comparar",
+        json={"scenario_id": scenario_id, "include_client_results": False},
+    )
+    assert response.status_code == 200, response.text
+    summary = response.json()["comparison"]
+    assert summary["sampled"] is True
+    assert summary["sample_size"] == 3
+    assert summary["total_rows"] == 7
+    assert summary["both_feasible"] is True

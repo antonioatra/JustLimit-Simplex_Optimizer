@@ -33,7 +33,7 @@ export function BenchmarkValidationPanel() {
 
   useEffect(() => {
     let active = true
-    ;(async () => {
+    const loadLatest = async () => {
       try {
         const latest = await api.getBenchmarkValidation('latest')
         if (active) setValidation(latest)
@@ -47,7 +47,10 @@ export function BenchmarkValidationPanel() {
       } finally {
         if (active) setLoading(false)
       }
-    })()
+    }
+
+    loadLatest()
+
     return () => {
       active = false
     }

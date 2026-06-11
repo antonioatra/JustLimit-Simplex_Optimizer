@@ -14,7 +14,10 @@ export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizin
   const [lgd, setLgd] = usePersistedState('sim_lgd', '45.5')
   const [taxaUso, setTaxaUso] = usePersistedState('sim_taxaUso', '75.0')
   const [multiplos, setMultiplos] = usePersistedState('sim_multiplos', '50,00')
-  const [volumeMax, setVolumeMax] = usePersistedState('sim_volumeMax', '10.000.000,00')
+  // Vazio = orçamento não-vinculante (sem teto global). Default 10M era pequeno
+  // demais para a base completa (baseline já soma ~138M), gerando ganho negativo.
+  // Chave nova força o reset do valor persistido antigo.
+  const [volumeMax, setVolumeMax] = usePersistedState('sim_volumeMax_v2', '')
   const [piso, setPiso] = usePersistedState('sim_piso', '15.000,00')
   const [tetoMin, setTetoMin] = usePersistedState('sim_tetoMin', '15.000,00')
   const [tetoMax, setTetoMax] = usePersistedState('sim_tetoMax', '25.000,00')

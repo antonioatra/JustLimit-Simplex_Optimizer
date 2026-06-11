@@ -39,6 +39,7 @@ def serialize_run(run: Any) -> Dict[str, Any]:
         "execution_time_ms": metadata.get("execution_time_ms"),
         "feasible": metadata.get("feasible"),
         "error_message": run.error_message,
+        "results_ready": bool(run.results_ready),
         "metadata": metadata,
     }
 
@@ -212,6 +213,7 @@ def get_status(
         "job_id": run.job_id,
         "status": run.status,
         "error_message": run.error_message,
+        "results_ready": bool(run.results_ready),
     }
 
 

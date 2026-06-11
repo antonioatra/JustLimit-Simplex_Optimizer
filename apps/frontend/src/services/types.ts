@@ -90,6 +90,9 @@ export interface OptimizationRunResponse {
   execution_time_ms?: number | null
   feasible?: boolean | null
   error_message?: string | null
+  // false enquanto a tabela de resultados por-cliente ainda está sendo gravada
+  // (a run já pode estar COMPLETED com sumário/métricas disponíveis).
+  results_ready?: boolean
   metadata: Record<string, unknown>
 }
 
@@ -98,6 +101,7 @@ export interface OptimizationStatusResponse {
   job_id: string
   status: OptimizationStatus
   error_message?: string | null
+  results_ready?: boolean
 }
 
 export interface RetryResponse {
@@ -147,6 +151,9 @@ export interface SolverComparisonSummary {
   max_abs_limit_delta: number
   avg_abs_limit_delta: number
   both_feasible: boolean
+  total_rows?: number
+  sample_size?: number
+  sampled?: boolean
 }
 
 export interface OptimizationCompareResponse {

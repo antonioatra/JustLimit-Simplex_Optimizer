@@ -1,7 +1,7 @@
 from time import perf_counter
 from typing import Any, Callable, Dict, List
 
-from app.modules.otimizador.dw_pipeline import run_dw_solver
+from app.modules.otimizador.dw_pipeline import run_dw_solver_rows
 from app.modules.otimizador.reference_solver import run_highs_solver
 from app.modules.otimizador.solver import SolverOutput
 from app.modules.otimizador.solver_utils import (
@@ -13,7 +13,7 @@ from app.modules.otimizador.solver_utils import (
 SolverFunction = Callable[[List[Dict[str, Any]], Dict[str, Any]], SolverOutput]
 
 _SOLVERS: Dict[str, SolverFunction] = {
-    "dantzig_wolfe": run_dw_solver,
+    "dantzig_wolfe": run_dw_solver_rows,
     "highs": run_highs_solver,
 }
 

@@ -1,15 +1,45 @@
 """Unit tests for app/modules/simulacao/metrics.py."""
 
-import pytest
+import pandas as pd
 
+from app.modules.simulacao import metrics as _metrics
 from app.modules.simulacao.metrics import (
     INTERCHANGE,
     _safe_div,
-    calculate_aggregate_metrics,
-    calculate_cluster_impact,
-    calculate_distributions,
-    calculate_risk_return_points,
 )
+
+
+def _novo_limite(rows, results):
+    """Array novo_limite alinhado às linhas, derivado de results por token (0 se ausente)."""
+    por_token = {r["token"]: r for r in results}
+    return [
+        float((por_token.get(row.get("token")) or {}).get("novo_limite") or 0.0)
+        for row in rows
+    ]
+
+
+def calculate_aggregate_metrics(rows, results, *args, **kwargs):
+    return _metrics.calculate_aggregate_metrics(
+        pd.DataFrame(rows), _novo_limite(rows, results), *args, **kwargs
+    )
+
+
+def calculate_distributions(rows, results, *args, **kwargs):
+    return _metrics.calculate_distributions(
+        pd.DataFrame(rows), _novo_limite(rows, results), *args, **kwargs
+    )
+
+
+def calculate_risk_return_points(rows, results, *args, **kwargs):
+    return _metrics.calculate_risk_return_points(
+        pd.DataFrame(rows), _novo_limite(rows, results), *args, **kwargs
+    )
+
+
+def calculate_cluster_impact(rows, results, *args, **kwargs):
+    return _metrics.calculate_cluster_impact(
+        pd.DataFrame(rows), _novo_limite(rows, results), *args, **kwargs
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -42,13 +72,18 @@ def test_safe_div_zero_numerator():
 # --------------------------------------------------------------------------- #
 
 
-_ROWS = [{"token": "A", "pd_produto": 0.1, "limite_ofertado": 1000.0}]
+_ROWS = [{
+    "token": "A", "pd_produto": 0.1, "limite_ofertado": 1000.0,
+    "flag_filtros": 0, "delta_capacidade_pagamento": 500.0,
+    "flag_contrato": 1, "over30mob3": 0.0,
+}]
 _RESULTS = [{"token": "A", "novo_limite": 1200.0, "decisao": "APROVADO"}]
 _LGD = 0.5
 _TAXA = 0.3
 
 
 def test_aggregate_publico_elegivel():
+    # Público elegível = quem passou nos filtros (flag_filtros==0 e delta_cap>0).
     m = calculate_aggregate_metrics(_ROWS, _RESULTS, _LGD, _TAXA)
     assert m["publico_elegivel"] == 1
 
@@ -99,14 +134,29 @@ def test_aggregate_baseline_perda():
 
 
 def test_aggregate_inadimplencia_fisica():
+    # ρ · média(PD entre aprovados) = 0.25 * 0.1.
     m = calculate_aggregate_metrics(_ROWS, _RESULTS, _LGD, _TAXA)
-    assert abs(m["inadimplencia_fisica"] - 0.1) < 1e-9
+    assert abs(m["inadimplencia_fisica"] - 0.025) < 1e-9
 
 
 def test_aggregate_inadimplencia_financeira():
+    # ρ · Σ(pd·L)/Σ(L) entre aprovados = 0.25 * (0.1*1200/1200).
     m = calculate_aggregate_metrics(_ROWS, _RESULTS, _LGD, _TAXA)
-    # pd * novo_limite / limite_total_novo = 0.1*1200/1200
-    assert abs(m["inadimplencia_financeira"] - 0.1) < 1e-9
+    assert abs(m["inadimplencia_financeira"] - 0.025) < 1e-9
+
+
+def test_aggregate_baseline_inadimplencia_usa_over30_entre_contratos():
+    # base física = média(over30mob3) entre flag_contrato==1; base financeira ponderada por limite.
+    rows = [
+        {"token": "A", "pd_produto": 0.1, "limite_ofertado": 1000.0,
+         "flag_contrato": 1, "over30mob3": 1.0},
+        {"token": "B", "pd_produto": 0.2, "limite_ofertado": 3000.0,
+         "flag_contrato": 1, "over30mob3": 0.0},
+    ]
+    results = [{"token": "A", "novo_limite": 0.0}, {"token": "B", "novo_limite": 0.0}]
+    m = calculate_aggregate_metrics(rows, results, _LGD, _TAXA)
+    assert abs(m["baseline_inadimplencia_fisica"] - 0.5) < 1e-9         # (1+0)/2
+    assert abs(m["baseline_inadimplencia_financeira"] - 0.25) < 1e-9    # 1*1000/(1000+3000)
 
 
 def test_aggregate_empty_rows_returns_zeros():
@@ -117,23 +167,31 @@ def test_aggregate_empty_rows_returns_zeros():
     assert m["perda_esperada"] == 0.0
 
 
-def test_aggregate_unmatched_result_token_gives_zero_eligible():
+def test_aggregate_unmatched_result_token_da_limite_zero():
+    # Token sem correspondência → novo_limite 0 → sem limite concedido.
+    # A elegibilidade é por filtros (não por aprovação), então segue 1.
     results_wrong = [{"token": "UNKNOWN", "novo_limite": 9999.0}]
     m = calculate_aggregate_metrics(_ROWS, results_wrong, _LGD, _TAXA)
-    assert m["publico_elegivel"] == 0
     assert m["limite_total"] == 0.0
+    assert m["publico_elegivel"] == 1
 
 
-def test_aggregate_zero_novo_limite_not_counted_as_eligible():
+def test_aggregate_zero_novo_limite_nao_e_aprovado():
+    # novo_limite 0 = não aprovado: sem limite e média entre aprovados = 0;
+    # mas o cliente continua elegível (passou nos filtros).
     results_zero = [{"token": "A", "novo_limite": 0.0, "decisao": "NEGADO"}]
     m = calculate_aggregate_metrics(_ROWS, results_zero, _LGD, _TAXA)
-    assert m["publico_elegivel"] == 0
+    assert m["limite_total"] == 0.0
+    assert m["limite_medio_novo"] == 0.0
+    assert m["publico_elegivel"] == 1
 
 
 def test_aggregate_multiple_rows_sums_correctly():
     rows = [
-        {"token": "A", "pd_produto": 0.1, "limite_ofertado": 1000.0},
-        {"token": "B", "pd_produto": 0.2, "limite_ofertado": 2000.0},
+        {"token": "A", "pd_produto": 0.1, "limite_ofertado": 1000.0,
+         "flag_filtros": 0, "delta_capacidade_pagamento": 500.0},
+        {"token": "B", "pd_produto": 0.2, "limite_ofertado": 2000.0,
+         "flag_filtros": 0, "delta_capacidade_pagamento": 800.0},
     ]
     results = [
         {"token": "A", "novo_limite": 500.0},
@@ -206,17 +264,37 @@ def test_distributions_safra_2024_01_has_two_clients():
 
 
 def test_distributions_decisao_buckets():
+    # decisao derivada de novo_limite vs limite_ofertado (ausente → 0):
+    # novo_limite > 0 para os três → AUMENTAR_LIMITE.
     dists = calculate_distributions(_DIST_ROWS, _DIST_RESULTS, _LGD, _TAXA)
     labels = {b["label"] for b in dists["decisao"]}
-    assert "APROVADO" in labels
-    assert "NEGADO" in labels
+    assert "AUMENTAR_LIMITE" in labels
 
 
-def test_distributions_row_without_result_goes_to_sem_resultado():
+def test_distributions_decisao_reduzir_e_manter():
+    rows = [
+        {"token": "aumenta", "pd_produto": 0.1, "renda_estimada": 5000.0, "safra_ref_uso": "2024-01", "limite_ofertado": 1000.0},
+        {"token": "reduz", "pd_produto": 0.1, "renda_estimada": 5000.0, "safra_ref_uso": "2024-01", "limite_ofertado": 1000.0},
+        {"token": "mantem", "pd_produto": 0.1, "renda_estimada": 5000.0, "safra_ref_uso": "2024-01", "limite_ofertado": 1000.0},
+    ]
+    results = [
+        {"token": "aumenta", "novo_limite": 1500.0},
+        {"token": "reduz", "novo_limite": 500.0},
+        {"token": "mantem", "novo_limite": 1000.0},
+    ]
+    dists = calculate_distributions(rows, results, _LGD, _TAXA)
+    labels = {b["label"] for b in dists["decisao"]}
+    assert "AUMENTAR_LIMITE" in labels
+    assert "REDUZIR_LIMITE" in labels
+    assert "MANTER_LIMITE" in labels
+
+
+def test_distributions_row_without_result_is_manter():
+    # Sem resultado → novo_limite=0; limite_ofertado ausente → 0; 0 == 0 → MANTER_LIMITE.
     rows = [{"token": "X", "pd_produto": 0.1, "renda_estimada": 5000.0, "safra_ref_uso": "2024-01"}]
     dists = calculate_distributions(rows, [], _LGD, _TAXA)
     labels = {b["label"] for b in dists["decisao"]}
-    assert "SEM_RESULTADO" in labels
+    assert "MANTER_LIMITE" in labels
 
 
 # --------------------------------------------------------------------------- #

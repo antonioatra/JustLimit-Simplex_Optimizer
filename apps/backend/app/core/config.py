@@ -53,4 +53,5 @@ def get_settings() -> Settings:
     settings = Settings()
     (settings.storage_dir / "datasets").mkdir(parents=True, exist_ok=True)
     (settings.storage_dir / "exports").mkdir(parents=True, exist_ok=True)
+    (settings.storage_dir / "results").mkdir(parents=True, exist_ok=True)
     return settings

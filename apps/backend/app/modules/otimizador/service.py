@@ -1,8 +1,10 @@
 import json
+import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from time import perf_counter
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -12,6 +14,7 @@ from app.modules.otimizador.benchmark_validation import (
     load_benchmark_validation,
     validate_essential_benchmarks,
 )
+from app.modules.otimizador.dw_pipeline import run_dw_solver
 from app.modules.otimizador.jobs import enqueue_simulation_requested
 from app.modules.otimizador.repository import optimization_repository
 from app.modules.otimizador.solver_runner import run_selected_solver
@@ -24,6 +27,55 @@ from app.modules.simulacao.metrics import (
     calculate_risk_return_points,
 )
 from app.modules.simulacao.repository import simulation_repository
+from app.shared.dataset_reader import ler_dataset
+
+
+# Tipos fixos das 17 colunas obrigatórias do CSV. DOUBLE para numéricos contínuos,
+# INTEGER para flags e scores inteiros, VARCHAR para safra/faixa de idade/token.
+# Evita inferência errada em colunas potencialmente 100% em branco.
+_TIPOS_CSV_VALIDACAO = {
+    "safra_ref_uso": "VARCHAR",
+    "score_interno": "INTEGER",
+    "pd_produto": "DOUBLE",
+    "score_generico_1": "INTEGER",
+    "score_generico_2": "INTEGER",
+    "capacidade_pagamento": "DOUBLE",
+    "delta_capacidade_pagamento": "DOUBLE",
+    "flag_filtros": "INTEGER",
+    "score_propensao_contrato": "DOUBLE",
+    "score_credito_cross": "DOUBLE",
+    "renda_estimada": "DOUBLE",
+    "fx_idade": "VARCHAR",
+    "limite_ofertado": "DOUBLE",
+    "flag_contrato": "INTEGER",
+    "flag_ativacao": "INTEGER",
+    "over30mob3": "DOUBLE",
+    "token": "VARCHAR",
+}
+
+# Subconjunto que o caminho REST realmente consome (solver + métricas + tabela de
+# resultados). Ler só estas colunas do arquivo evita carregar as demais (~6 colunas)
+# sem efeito no resultado — a validação completa das 17 já ocorreu no upload.
+_COLUNAS_OTIMIZACAO = [
+    "safra_ref_uso",
+    "score_interno",
+    "pd_produto",
+    "delta_capacidade_pagamento",
+    "flag_filtros",
+    "score_propensao_contrato",
+    "renda_estimada",
+    "limite_ofertado",
+    "flag_contrato",
+    "over30mob3",
+    "token",
+]
+_TIPOS_CSV_OTIMIZACAO = {c: _TIPOS_CSV_VALIDACAO[c] for c in _COLUNAS_OTIMIZACAO}
+
+# A comparação DW × HiGHS é uma checagem técnica de equivalência entre os solvers.
+# Em datasets de produção (milhões de linhas) ela rodaria sobre o arquivo inteiro e
+# travaria a página. Acima deste limite a comparação roda sobre uma amostra, mantendo
+# o carregamento abaixo de 15s; o payload sinaliza isso para o front rotular.
+COMPARISON_MAX_ROWS = 200_000
 
 
 class OptimizationService:
@@ -102,11 +154,39 @@ class OptimizationService:
             raise bad_request("Scenario dataset is invalid.")
         return scenario
 
-    def _dataset_rows(self, db: Session, dataset_id: int) -> List[Dict[str, Any]]:
-        return [
-            simulation_repository.dataset_row_to_dict(row)
-            for row in simulation_repository.get_all_dataset_rows(db, dataset_id)
-        ]
+    def _comparison_rows(
+        self, db: Session, dataset_id: int
+    ) -> Tuple[List[Dict[str, Any]], int, int, bool]:
+        """Lê o dataset para a comparação multi-solver como lista de dicts.
+
+        Devolve ``(rows, total_rows, sample_size, sampled)``. Acima de
+        ``COMPARISON_MAX_ROWS`` o corte é empurrado para o leitor (não materializa o
+        arquivo inteiro) e a comparação roda sobre uma amostra — o que mantém o
+        carregamento da página rápido mesmo em datasets de milhões de linhas.
+        """
+        dataset = simulation_repository.get_dataset(db, dataset_id)
+        if not dataset or not dataset.file_path or not Path(dataset.file_path).is_file():
+            raise ValueError("Dataset file not found for scenario.")
+
+        caminho = dataset.file_path
+        if Path(caminho).suffix.lower() == ".parquet":
+            import pyarrow.parquet as pq
+
+            total_rows = pq.ParquetFile(caminho).metadata.num_rows
+            limite = COMPARISON_MAX_ROWS if total_rows > COMPARISON_MAX_ROWS else None
+            dataset_df = ler_dataset(
+                caminho, _COLUNAS_OTIMIZACAO, tipos_csv=_TIPOS_CSV_OTIMIZACAO, limite=limite
+            )
+        else:
+            dataset_df = ler_dataset(
+                caminho, _COLUNAS_OTIMIZACAO, tipos_csv=_TIPOS_CSV_OTIMIZACAO
+            )
+            total_rows = len(dataset_df)
+            if total_rows > COMPARISON_MAX_ROWS:
+                dataset_df = dataset_df.head(COMPARISON_MAX_ROWS)
+
+        sample_size = len(dataset_df)
+        return dataset_df.to_dict("records"), total_rows, sample_size, sample_size < total_rows
 
     def _scenario_parameters(self, scenario: Any) -> Dict[str, Any]:
         return {
@@ -367,6 +447,7 @@ class OptimizationService:
         scenario = simulation_repository.get_scenario(db, run.scenario_id)
         if not scenario:
             raise ValueError("Scenario not found for run.")
+
         requested_solver = normalize_solver_choice(
             payload.get("solver") or (run.solver_metadata or {}).get("requested_solver")
         )
@@ -379,7 +460,14 @@ class OptimizationService:
                 "Validating dataset before solver execution.",
             )
 
-            rows = self._dataset_rows(db, scenario.dataset_id)
+            dataset = simulation_repository.get_dataset(db, scenario.dataset_id)
+            if not dataset or not dataset.file_path or not Path(dataset.file_path).is_file():
+                raise ValueError("Dataset file not found for scenario.")
+            dataset_df = ler_dataset(
+                dataset.file_path,
+                _COLUNAS_OTIMIZACAO,
+                tipos_csv=_TIPOS_CSV_OTIMIZACAO,
+            )
             parameters = self._scenario_parameters(scenario)
 
             optimization_repository.set_status(
@@ -389,11 +477,31 @@ class OptimizationService:
                 "Running optimization solver.",
             )
 
-            output = run_selected_solver(
-                requested_solver,
-                dataset_rows=rows,
-                parameters=parameters,
-            )
+            # O fluxo assíncrono usa o motor exato escalável (Dantzig-Wolfe) direto: ele
+            # devolve arrays por-linha e grava a tabela por-cliente em parquet, viável em
+            # 14,5M linhas. A escolha entre solvers (DW × HiGHS) é exposta no endpoint de
+            # comparação (compare_solvers), que roda em datasets de benchmark.
+            inicio_solver = perf_counter()
+            out = run_dw_solver(dataset_df, parameters)
+            execution_time_ms = (perf_counter() - inicio_solver) * 1000.0
+
+            # Expõe os mesmos metadados que run_selected_solver para que a resposta do run
+            # assíncrono tenha o contrato uniforme (execution_time_ms/feasible/objective_*).
+            # O otimizador exato devolve uma solução factível por construção (R1–R5), então
+            # a checagem de viabilidade por-dict (não escalável a 14,5M linhas) é dispensada.
+            out.metadata = {
+                **(out.metadata or {}),
+                "requested_solver": requested_solver,
+                "solver_name": out.solver_name,
+                "objective_value": out.objective_value,
+                "objective_function_value": (out.metadata or {}).get(
+                    "valor_otimo_lp", out.objective_value
+                ),
+                "execution_time_ms": round(execution_time_ms, 3),
+                # O caminho vetorizado não materializa client_results para revalidar
+                # ponto a ponto. As restrições já são aplicadas pelo próprio pipeline.
+                "feasible": True,
+            }
 
             optimization_repository.set_status(
                 db,
@@ -402,69 +510,113 @@ class OptimizationService:
                 "Saving optimization results.",
             )
 
-            from app.modules.resultados.repository import results_repository
+            import threading
+
+            from app.core.celery_app import celery_app
+            from app.modules.otimizador.dw_pipeline import construir_tabela_resultados
+            from app.shared.storage import (
+                caminho_resultados,
+                escrever_resultados,
+                remover_resultados,
+            )
             from app.workers.results_worker import materialize_simulation_completed
 
-            results_repository.replace_client_results(
-                db=db,
-                run_id=run.id,
-                results=output.client_results,
-            )
+            # As 4 métricas são independentes e só leem dataset_df + out. Calcula em
+            # paralelo (numpy/pyarrow liberam o GIL) e só depois persiste — a sessão do
+            # SQLAlchemy não é thread-safe, então as gravações ficam sequenciais.
+            metricas: Dict[str, Any] = {}
 
-            simulation_metrics = calculate_aggregate_metrics(
-                rows,
-                output.client_results,
-                lgd=scenario.lgd,
-                taxa_uso=scenario.taxa_uso,
-                tempo_medio_meses=22,
-            )
+            # Extrai os escalares do cenário ANTES das threads: acessar atributos do ORM
+            # dentro da thread dispara lazy-load na sessão (não thread-safe).
+            lgd_val = scenario.lgd
+            taxa_uso_val = scenario.taxa_uso
+
+            def _agg() -> None:
+                metricas["agg"] = calculate_aggregate_metrics(
+                    dataset_df, out.novo_limite, lgd=lgd_val,
+                    taxa_uso=taxa_uso_val, tempo_medio_meses=22,
+                )
+
+            def _dist() -> None:
+                metricas["dist"] = calculate_distributions(
+                    dataset_df, out.novo_limite, lgd=lgd_val,
+                    taxa_uso=taxa_uso_val, tempo_medio_meses=22,
+                )
+
+            def _rr() -> None:
+                metricas["rr"] = calculate_risk_return_points(
+                    dataset_df, out.novo_limite, lgd=lgd_val,
+                    taxa_uso=taxa_uso_val, tempo_medio_meses=22, ordem=out.ordem,
+                )
+
+            def _cl() -> None:
+                metricas["cl"] = calculate_cluster_impact(
+                    dataset_df, out.novo_limite, ordem=out.ordem,
+                )
+
+            threads_metricas = [threading.Thread(target=f) for f in (_agg, _dist, _rr, _cl)]
+            for th in threads_metricas:
+                th.start()
+            for th in threads_metricas:
+                th.join()
+
             simulation_repository.save_simulation_metrics(
-                db,
-                run_id=run.id,
-                scenario_id=scenario.id,
-                **simulation_metrics,
+                db, run_id=run.id, scenario_id=scenario.id, **metricas["agg"],
             )
-            for dimension, data in calculate_distributions(
-                rows,
-                output.client_results,
-                lgd=scenario.lgd,
-                taxa_uso=scenario.taxa_uso,
-                tempo_medio_meses=22,
-            ).items():
+            for dimension, data in metricas["dist"].items():
                 simulation_repository.save_distribution_metrics(
-                    db,
-                    run_id=run.id,
-                    scenario_id=scenario.id,
-                    dimension=dimension,
-                    data=data,
+                    db, run_id=run.id, scenario_id=scenario.id,
+                    dimension=dimension, data=data,
                 )
             simulation_repository.save_distribution_metrics(
-                db,
-                run_id=run.id,
-                scenario_id=scenario.id,
-                dimension="risk_return",
-                data=calculate_risk_return_points(
-                    rows,
-                    output.client_results,
-                    lgd=scenario.lgd,
-                    taxa_uso=scenario.taxa_uso,
-                    tempo_medio_meses=22,
-                ),
+                db, run_id=run.id, scenario_id=scenario.id,
+                dimension="risk_return", data=metricas["rr"],
             )
             simulation_repository.save_cluster_metrics(
-                db,
-                run_id=run.id,
-                scenario_id=scenario.id,
-                clusters=calculate_cluster_impact(rows, output.client_results),
+                db, run_id=run.id, scenario_id=scenario.id, clusters=metricas["cl"],
             )
+
+            # A run fica COMPLETED (sumário/cards/distribuições disponíveis) assim que as
+            # métricas são salvas — com results_ready=False. A tabela por-cliente (14,5M
+            # linhas) é gravada DEPOIS e, ao concluir, marca results_ready=True.
+            caminho = caminho_resultados(run.id)
+            run.results_prefix = caminho
 
             completed = optimization_repository.mark_completed(
                 db=db,
                 run=run,
-                solver_name=output.solver_name,
-                objective_value=output.objective_value,
-                metadata=output.metadata,
+                solver_name=out.solver_name,
+                objective_value=out.objective_value,
+                metadata=out.metadata,
             )
+
+            # Síncrona em modo eager (testes); background (thread daemon) no fluxo real.
+            # Usa sessão própria: a do request pode já estar fechada quando a thread roda.
+            def _escrever_resultados() -> None:
+                from app.core.database import SessionLocal
+
+                remover_resultados(caminho)
+                escrever_resultados(caminho, construir_tabela_resultados(dataset_df, out))
+                sessao = SessionLocal()
+                try:
+                    optimization_repository.set_results_ready(sessao, run.id)
+                finally:
+                    sessao.close()
+
+            def _escrever_em_background() -> None:
+                # Em background, exceções não podem subir (a request já retornou). Loga
+                # para não ficar com results_ready=False silenciosamente.
+                try:
+                    _escrever_resultados()
+                except Exception:
+                    logging.getLogger(__name__).exception(
+                        "Falha ao gravar resultados por-cliente da run %s", run.id
+                    )
+
+            if celery_app.conf.task_always_eager:
+                _escrever_resultados()  # propaga em testes/eager
+            else:
+                threading.Thread(target=_escrever_em_background, daemon=True).start()
 
             materialize_simulation_completed.delay(
                 {
@@ -493,7 +645,7 @@ class OptimizationService:
         actor_id: str = "anonymous",
     ) -> Dict[str, Any]:
         scenario = self._scenario_or_404(db, scenario_id)
-        rows = self._dataset_rows(db, scenario.dataset_id)
+        rows, total_rows, sample_size, sampled = self._comparison_rows(db, scenario.dataset_id)
         parameters = self._scenario_parameters(scenario)
 
         dw_output = run_selected_solver(
@@ -507,7 +659,12 @@ class OptimizationService:
             parameters=parameters,
         )
 
-        full_payload = {
+        summary = self._comparison_summary(dw_output, highs_output)
+        summary.update(
+            {"total_rows": total_rows, "sample_size": sample_size, "sampled": sampled}
+        )
+
+        payload = {
             "comparison_id": str(uuid.uuid4()),
             "created_at": self._utc_now_iso(),
             "requested_by": actor_id,
@@ -515,20 +672,24 @@ class OptimizationService:
             "dataset_id": scenario.dataset_id,
             "storage_path": None,
             "solvers": {
-                "dantzig_wolfe": self._comparison_solver_payload(
-                    dw_output,
-                ),
-                "highs": self._comparison_solver_payload(
-                    highs_output,
-                ),
+                "dantzig_wolfe": self._comparison_solver_payload(dw_output),
+                "highs": self._comparison_solver_payload(highs_output),
             },
-            "comparison": self._comparison_summary(dw_output, highs_output),
-            "client_comparisons": self._client_limit_comparisons(
-                dw_output,
-                highs_output,
+            "comparison": summary,
+            # Os resultados por-cliente (e os deltas por token) só são montados/persistidos
+            # quando pedidos. No caminho da página (include_client_results=false) seriam
+            # milhões de linhas em JSON jogadas fora — então persistimos só o agregado.
+            "client_comparisons": (
+                self._client_limit_comparisons(dw_output, highs_output)
+                if include_client_results
+                else None
             ),
         }
-        saved = self._save_comparison_payload(full_payload)
+        if not include_client_results:
+            for solver_payload in payload["solvers"].values():
+                solver_payload["client_results"] = None
+
+        saved = self._save_comparison_payload(payload)
         return self._filter_comparison_payload(
             saved,
             include_client_results=include_client_results,

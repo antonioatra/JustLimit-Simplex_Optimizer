@@ -119,18 +119,18 @@ function SolverColumn({
 }
 
 export function SolverComparisonPanel() {
+  const runId = getCurrentRunId()
   const [comparison, setComparison] = useState<OptimizationCompareResponse | null>(null)
-  const [loading, setLoading] = useState(() => Boolean(getCurrentRunId()))
+  const [loading, setLoading] = useState(() => runId !== null)
   const [error, setError] = useState<string | null>(() =>
-    getCurrentRunId() ? null : 'Execute uma simulação antes de comparar solvers.',
+    runId !== null ? null : 'Execute uma simulação antes de comparar solvers.',
   )
 
   useEffect(() => {
-    const runId = getCurrentRunId()
-    if (!runId) return
+    if (runId === null) return
 
     let active = true
-    ;(async () => {
+    const fetchComparison = async () => {
       try {
         const run = await api.getOptimizationMetadata(runId)
         let res: OptimizationCompareResponse
@@ -151,12 +151,14 @@ export function SolverComparisonPanel() {
       } finally {
         if (active) setLoading(false)
       }
-    })()
+    }
+
+    fetchComparison()
 
     return () => {
       active = false
     }
-  }, [])
+  }, [runId])
 
   const betterSolver = useMemo(() => comparison ? getBetterSolver(comparison) : null, [comparison])
   const highlightedMetric = useMemo<'objective' | 'time' | null>(() => {
@@ -188,6 +190,14 @@ export function SolverComparisonPanel() {
         <div className="rounded-lg border border-danger/20 bg-danger/10 p-4 text-[13px] text-danger">{error}</div>
       ) : comparison ? (
         <div className="flex flex-col gap-4">
+          {comparison.comparison.sampled && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-800">
+              Comparação calculada sobre uma amostra de {int(comparison.comparison.sample_size ?? 0)} de{' '}
+              {int(comparison.comparison.total_rows ?? 0)} clientes, para manter o carregamento rápido. As
+              diferenças entre os solvers (FO, tempo e viabilidade) seguem representativas; volume total e
+              clientes aprovados refletem a amostra.
+            </div>
+          )}
           {recommendation && (
             <div className={`rounded-lg border p-4 text-[13px] ${betterSolver ? 'border-brand/20 bg-brand/10 text-gray-700' : 'border-danger/20 bg-danger/10 text-danger'}`}>
               <strong className="text-gray-800">Melhor escolha: </strong>

@@ -11,7 +11,7 @@ import { usePersistedState } from '../hooks/usePersistedState'
 import type { OptimizationStatus } from '../services/types'
 
 const POLL_INTERVAL_MS = 1500
-const POLL_TIMEOUT_MS = 3 * 60 * 1000
+const POLL_TIMEOUT_MS = 30 * 60 * 1000
 
 export function SimulatorPage() {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
@@ -109,7 +109,7 @@ export function SimulatorPage() {
           </p>
           <ol className="list-decimal list-inside text-[13px] text-gray-700 flex flex-col gap-2 font-medium">
             <li>Defina os parâmetros do modelo de negócio abaixo.</li>
-            <li>Importe uma base de clientes via arquivo CSV.</li>
+            <li>Importe uma base de clientes via arquivo CSV ou Parquet.</li>
             <li>Clique em <strong>Executar Otimização Linear</strong>.</li>
           </ol>
         </div>
