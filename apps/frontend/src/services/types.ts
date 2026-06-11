@@ -77,6 +77,7 @@ export interface OptimizationCreateRequest {
   user_id?: string | null
   solver?: SolverChoice
 }
+
 export interface OptimizationRunResponse {
   run_id: string
   job_id: string

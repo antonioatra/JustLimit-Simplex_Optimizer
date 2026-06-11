@@ -96,12 +96,14 @@ def create_optimization(
 def compare_solvers(
     payload: OptimizationCompareRequest,
     db: Session = Depends(get_db),
+    actor_id: str = Depends(get_current_user_id),
 ):
     return optimization_service.compare_solvers(
         db=db,
         scenario_id=payload.scenario_id,
         include_client_results=payload.include_client_results,
         max_client_results=payload.max_client_results,
+        actor_id=actor_id,
     )
 
 
@@ -150,10 +152,12 @@ def get_solver_comparison(
 )
 def validate_partner_benchmarks(
     payload: BenchmarkValidationRequest,
+    actor_id: str = Depends(get_current_user_id),
 ):
     return optimization_service.validate_partner_benchmarks(
         scenario_ids=payload.scenario_ids,
         objective_tolerance=payload.objective_tolerance,
+        actor_id=actor_id,
     )
 
 

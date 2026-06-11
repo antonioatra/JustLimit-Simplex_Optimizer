@@ -8,7 +8,7 @@ export function RiskReturnChart() {
   const [points, setPoints] = useState<RiskReturnPoint[]>([])
   const [loading, setLoading] = useState(true)
   const [aguardando, setAguardando] = useState(false)
-  const [erro, setErro] = useState(false)
+  const [fetchError, setFetchError] = useState(false)
 
   useEffect(() => {
     const fetchData = async () => {
@@ -25,8 +25,8 @@ export function RiskReturnChart() {
         if (err instanceof ApiError && err.status === 404) {
           setAguardando(true)
         } else {
-          setErro(true)
           console.error(err)
+          setFetchError(true)
         }
       } finally {
         setLoading(false)
@@ -47,9 +47,9 @@ export function RiskReturnChart() {
 
       <div className="flex-1">
         {loading ? (
-          <div className="text-center text-gray-500 py-10">Carregando dados do gráfico...</div>
-        ) : erro ? (
-          <div className="text-center text-red-600 py-10 text-sm">Erro ao carregar os dados. Atualize a página.</div>
+          <div className="text-center text-gray-500 py-10">Carregando…</div>
+        ) : fetchError ? (
+          <div className="py-10 text-center text-sm text-danger">Não foi possível carregar os dados.</div>
         ) : aguardando ? (
           <div className="text-center text-gray-400 py-10 text-sm">Aguardando resultados</div>
         ) : points.length > 0 ? (

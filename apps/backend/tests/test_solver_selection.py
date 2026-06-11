@@ -67,7 +67,9 @@ def test_selected_dantzig_wolfe_adds_standard_metadata():
     assert output.metadata["requested_solver"] == "dantzig_wolfe"
     assert output.metadata["execution_time_ms"] >= 0
     assert output.metadata["feasible"] is True
-    assert "objective_function_value" in output.metadata
+    assert output.metadata["objective_function_value"] > 0
+    assert output.objective_value > 0
+    assert output.metadata["viability"]["volume_ok"] is True
 
 
 def test_selected_highs_adds_standard_metadata():
@@ -77,4 +79,29 @@ def test_selected_highs_adds_standard_metadata():
     assert output.metadata["requested_solver"] == "highs"
     assert output.metadata["execution_time_ms"] >= 0
     assert output.metadata["feasible"] is True
-    assert "objective_function_value" in output.metadata
+    assert output.metadata["objective_function_value"] > 0
+    assert output.objective_value > 0
+
+
+def test_dantzig_wolfe_matches_highs_objective_on_base_dataset():
+    pytest.importorskip("scipy")
+    dw = run_selected_solver("dantzig_wolfe", base_dataset(), _PARAMS)
+    highs = run_selected_solver("highs", base_dataset(), _PARAMS)
+    dw_fo = dw.metadata["objective_function_value"]
+    highs_fo = highs.metadata["objective_function_value"]
+    assert abs(dw_fo - highs_fo) <= 1e-2
+    assert dw.objective_value + 1e-2 >= highs.objective_value
+
+
+def test_viability_signals_inadimplencia_fallback_without_history():
+    rows = [
+        make_row("c1", flag_contrato=0),
+        make_row("c2", flag_contrato=0, pd_produto=0.20),
+    ]
+    output = run_selected_solver("dantzig_wolfe", rows, _PARAMS)
+    assert output.metadata["viability"]["inadimplencia_baseline_fallback"] is True
+
+
+def test_viability_does_not_signal_fallback_with_history():
+    output = run_selected_solver("dantzig_wolfe", base_dataset(), _PARAMS)
+    assert output.metadata["viability"]["inadimplencia_baseline_fallback"] is False
