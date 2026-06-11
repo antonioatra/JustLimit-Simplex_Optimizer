@@ -1,6 +1,6 @@
 import csv
 from pathlib import Path
-from typing import Any, Dict, Iterable, Iterator, List, Optional
+from typing import Any, Dict, Iterable, Iterator, List
 
 from app.shared.storage import ler_resultados_slice
 

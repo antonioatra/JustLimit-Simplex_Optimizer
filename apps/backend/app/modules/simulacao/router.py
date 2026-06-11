@@ -1,5 +1,3 @@
-from typing import Optional
-
 from fastapi import APIRouter, Depends, File, Path as PathParam, Query, UploadFile
 from sqlalchemy.orm import Session
 

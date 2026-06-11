@@ -1,1 +1,0 @@
-"""Message broker adapter scaffold."""

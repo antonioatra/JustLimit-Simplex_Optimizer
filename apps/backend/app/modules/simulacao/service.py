@@ -25,7 +25,6 @@ from app.modules.simulacao.schemas import (
     BaselineMetrics,
     OptimizedMetrics,
 )
-import io
 import shutil
 from pathlib import Path
 from typing import BinaryIO, Union
