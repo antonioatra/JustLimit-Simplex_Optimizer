@@ -23,6 +23,13 @@ function riscoRank(label: string): number {
   return 99
 }
 
+/** Ordem fixa das faixas de limite: 0–200, 200–500, 500–1k, 1k–2k, 2k–5k, >5k. */
+function limiteRank(label: string): number {
+  const ordem = ['0–200', '200–500', '500–1k', '1k–2k', '2k–5k', '>5k']
+  const i = ordem.indexOf(label.trim())
+  return i === -1 ? 99 : i
+}
+
 function sortByRank<T extends { label: string }>(buckets: T[], rank: (label: string) => number): T[] {
   return [...buckets].sort((a, b) => rank(a.label) - rank(b.label))
 }
@@ -35,6 +42,8 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
   const [summary, setSummary] = useState<SimulationSummaryResponse | null>(null)
   const [rendaDist, setRendaDist] = useState<DistributionResponse | null>(null)
   const [riscoDist, setRiscoDist] = useState<DistributionResponse | null>(null)
+  const [limiteAtualDist, setLimiteAtualDist] = useState<DistributionResponse | null>(null)
+  const [limiteNovoDist, setLimiteNovoDist] = useState<DistributionResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [aguardando, setAguardando] = useState(false)
   const [fetchError, setFetchError] = useState(false)
@@ -45,14 +54,18 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
       setAguardando(false)
       setFetchError(false)
       try {
-        const [sumData, rendaData, riscoData] = await Promise.all([
+        const [sumData, rendaData, riscoData, limiteAtualData, limiteNovoData] = await Promise.all([
           api.getSummary(runId),
           api.getDistributions(runId, 'renda'),
           api.getDistributions(runId, 'risco'),
+          api.getDistributions(runId, 'limite_atual'),
+          api.getDistributions(runId, 'limite_novo'),
         ])
         setSummary(sumData)
         setRendaDist(rendaData)
         setRiscoDist(riscoData)
+        setLimiteAtualDist(limiteAtualData)
+        setLimiteNovoDist(limiteNovoData)
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           setAguardando(true)
@@ -125,8 +138,9 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
       ))}
 
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
-        <div className="flex items-center mb-6">
+        <div className="mb-5">
           <h3 className="font-bold text-gray-800 text-[15px]">Distribuição de Clientes por Renda</h3>
+          <p className="mt-1 text-[12px] text-gray-500 leading-snug">Número de clientes em cada faixa de renda mensal (R$).</p>
         </div>
         {rendaDist && rendaDist.buckets.length > 0 ? (
           <BarChartCanvas buckets={sortByRank(rendaDist.buckets, rendaRank)} height={300} />
@@ -136,11 +150,36 @@ export function OptimizationSummaryCards({ runId }: OptimizationSummaryCardsProp
       </div>
 
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
-        <div className="flex items-center mb-6">
+        <div className="mb-5">
           <h3 className="font-bold text-gray-800 text-[15px]">Distribuição de Clientes por Faixa de Risco</h3>
+          <p className="mt-1 text-[12px] text-gray-500 leading-snug">Número de clientes em cada nível de risco de inadimplência (Baixo, Médio, Alto).</p>
         </div>
         {riscoDist && riscoDist.buckets.length > 0 ? (
           <BarChartCanvas buckets={sortByRank(riscoDist.buckets, riscoRank)} height={300} />
+        ) : (
+          <div className="h-[300px] flex items-center justify-center text-xs text-gray-400">Sem dados de distribuição para exibir.</div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
+        <div className="mb-5">
+          <h3 className="font-bold text-gray-800 text-[15px]">Distribuição de Limite — Atual ofertado</h3>
+          <p className="mt-1 text-[12px] text-gray-500 leading-snug">Número de clientes em cada faixa de limite ofertado hoje (R$).</p>
+        </div>
+        {limiteAtualDist && limiteAtualDist.buckets.length > 0 ? (
+          <BarChartCanvas buckets={sortByRank(limiteAtualDist.buckets, limiteRank)} height={300} />
+        ) : (
+          <div className="h-[300px] flex items-center justify-center text-xs text-gray-400">Sem dados de distribuição para exibir.</div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
+        <div className="mb-5">
+          <h3 className="font-bold text-gray-800 text-[15px]">Distribuição de Limite — Novo otimizado</h3>
+          <p className="mt-1 text-[12px] text-gray-500 leading-snug">Número de clientes em cada faixa de limite após a otimização (R$). Passe o mouse para ver quantos foram aprovados.</p>
+        </div>
+        {limiteNovoDist && limiteNovoDist.buckets.length > 0 ? (
+          <BarChartCanvas buckets={sortByRank(limiteNovoDist.buckets, limiteRank)} height={300} />
         ) : (
           <div className="h-[300px] flex items-center justify-center text-xs text-gray-400">Sem dados de distribuição para exibir.</div>
         )}

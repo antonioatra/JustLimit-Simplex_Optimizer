@@ -237,6 +237,7 @@ export interface ComparisonResponse {
 export interface DistributionBucket {
   label: string
   count: number
+  aprovados?: number
   limite_medio: number
   receita: number
 }
