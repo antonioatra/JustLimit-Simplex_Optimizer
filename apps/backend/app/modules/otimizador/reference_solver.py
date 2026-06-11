@@ -131,6 +131,10 @@ def run_highs_solver(
                 "n_elegiveis": 0,
                 "n_aprovados": 0,
                 "iteracoes_controle": 0,
+                "objective_function_value_current_bank": 0.0,
+                "objective_function_value_current_bank_eligible": 0.0,
+                "objective_function_value_current_bank_all_clients": 0.0,
+                "objective_function_value_final_solution": 0.0,
             },
             client_results=[],
         )
@@ -159,6 +163,7 @@ def run_highs_solver(
     valor_otimo_lp = 0.0
     tentativas_controle = 0
     highs_metadata: Dict[str, Any] = {}
+    objective_current_bank_eligible = 0.0
     volume_max = as_float(parameters.get("volume_max"))
     volume_max_source = "scenario" if volume_max > 0 else "sum_upper_bounds"
 
@@ -172,6 +177,7 @@ def run_highs_solver(
             receita_unitaria=receita_unitaria,
             lgd=lgd,
         )
+        objective_current_bank_eligible = float(c @ limite_ofertado[idx])
         u = calcular_limites_superiores(delta_cap[idx], pd_e, limite_maximo=limite_maximo)
         if volume_max <= 0:
             volume_max = float(u.sum())
@@ -197,6 +203,16 @@ def run_highs_solver(
         taxa_interchange=taxa_interchange,
         tempo_medio_meses=tempo_medio_meses,
     )
+    c_all = calcular_c(
+        pd_arr,
+        score_arr,
+        score_min,
+        score_max,
+        receita_unitaria=receita_unitaria,
+        lgd=lgd,
+    )
+    objective_current_bank_all = float(c_all @ limite_ofertado)
+    objective_final_solution = float(c_all @ limits)
 
     return SolverOutput(
         solver_name=_SOLVER_NAME,
@@ -209,6 +225,10 @@ def run_highs_solver(
             "valor_otimo_lp": round(float(valor_otimo_lp), 2),
             "volume_max": float(volume_max),
             "volume_max_source": volume_max_source,
+            "objective_function_value_current_bank": round(objective_current_bank_eligible, 2),
+            "objective_function_value_current_bank_eligible": round(objective_current_bank_eligible, 2),
+            "objective_function_value_current_bank_all_clients": round(objective_current_bank_all, 2),
+            "objective_function_value_final_solution": round(objective_final_solution, 2),
             **highs_metadata,
         },
         client_results=client_results,

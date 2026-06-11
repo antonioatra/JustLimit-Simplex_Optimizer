@@ -248,6 +248,14 @@ class OptimizationService:
             "solver_name": output.solver_name,
             "objective_value": output.objective_value,
             "objective_function_value": float(metadata.get("objective_function_value", output.objective_value)),
+            "objective_function_value_current_bank": metadata.get("objective_function_value_current_bank"),
+            "objective_function_value_current_bank_eligible": metadata.get(
+                "objective_function_value_current_bank_eligible"
+            ),
+            "objective_function_value_current_bank_all_clients": metadata.get(
+                "objective_function_value_current_bank_all_clients"
+            ),
+            "objective_function_value_final_solution": metadata.get("objective_function_value_final_solution"),
             "execution_time_ms": float(metadata.get("execution_time_ms", 0.0)),
             "feasible": bool(metadata.get("feasible", False)),
             "volume_total": round(volume_total, 2),

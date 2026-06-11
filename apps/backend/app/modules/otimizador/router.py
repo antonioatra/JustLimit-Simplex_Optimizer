@@ -35,6 +35,15 @@ def serialize_run(run: Any) -> Dict[str, Any]:
         "status": run.status,
         "solver_name": run.solver_name,
         "objective_value": run.objective_value,
+        "objective_function_value": metadata.get("objective_function_value"),
+        "objective_function_value_current_bank": metadata.get("objective_function_value_current_bank"),
+        "objective_function_value_current_bank_eligible": metadata.get(
+            "objective_function_value_current_bank_eligible"
+        ),
+        "objective_function_value_current_bank_all_clients": metadata.get(
+            "objective_function_value_current_bank_all_clients"
+        ),
+        "objective_function_value_final_solution": metadata.get("objective_function_value_final_solution"),
         "requested_solver": metadata.get("requested_solver"),
         "execution_time_ms": metadata.get("execution_time_ms"),
         "feasible": metadata.get("feasible"),

@@ -260,7 +260,11 @@ def run_dw_solver(
             solver_name=_SOLVER_NAME,
             objective_value=0.0,
             metadata={"source_rows": 0, "n_elegiveis": 0, "n_aprovados": 0,
-                      "n_iteracoes_dw": 0, "iteracoes_controle": 0},
+                      "n_iteracoes_dw": 0, "iteracoes_controle": 0,
+                      "objective_function_value_current_bank": 0.0,
+                      "objective_function_value_current_bank_eligible": 0.0,
+                      "objective_function_value_current_bank_all_clients": 0.0,
+                      "objective_function_value_final_solution": 0.0},
             novo_limite=vazio_f,
             decil_cod=np.zeros(0, dtype=np.int32),
             perfil_cod=np.zeros(0, dtype=np.int32),
@@ -305,12 +309,14 @@ def run_dw_solver(
     iters_dw = 0
     iters_controle = 0
     val_otimo = 0.0
+    objective_current_bank_eligible = 0.0
     volume_max = as_float(parameters.get("volume_max"))
     volume_max_source = "scenario" if volume_max > 0 else "sum_upper_bounds"
     if idx.size > 0:
         pd_e = pd_arr[idx]
         c = calcular_c(pd_e, score_arr[idx], score_min, score_max,
                        receita_unitaria=receita_unitaria, lgd=lgd)
+        objective_current_bank_eligible = float(c @ limite_ofertado[idx])
         u = calcular_limites_superiores(delta_cap[idx], pd_e, limite_maximo=limite_maximo)
         if volume_max <= 0:
             volume_max = float(u.sum())  # não-vinculante: R3 + tetos + laço físico governam
@@ -349,6 +355,16 @@ def run_dw_solver(
     ).astype(np.int32)
 
     objective_value = round(float(rentabilidade_esperada.sum()), 2)
+    c_all = calcular_c(
+        pd_arr,
+        score_arr,
+        score_min,
+        score_max,
+        receita_unitaria=receita_unitaria,
+        lgd=lgd,
+    )
+    objective_current_bank_all = float(c_all @ current_limit)
+    objective_final_solution = float(c_all @ novo_limite)
 
     return SolverOutput(
         solver_name=_SOLVER_NAME,
@@ -362,6 +378,10 @@ def run_dw_solver(
             "valor_otimo_lp": round(float(val_otimo), 2),
             "volume_max": float(volume_max),
             "volume_max_source": volume_max_source,
+            "objective_function_value_current_bank": round(objective_current_bank_eligible, 2),
+            "objective_function_value_current_bank_eligible": round(objective_current_bank_eligible, 2),
+            "objective_function_value_current_bank_all_clients": round(objective_current_bank_all, 2),
+            "objective_function_value_final_solution": round(objective_final_solution, 2),
         },
         novo_limite=novo_limite,
         decil_cod=decil_cod,

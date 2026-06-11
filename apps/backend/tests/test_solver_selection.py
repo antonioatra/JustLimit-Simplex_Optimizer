@@ -83,6 +83,17 @@ def test_selected_highs_adds_standard_metadata():
     assert output.objective_value > 0
 
 
+@pytest.mark.parametrize("solver", ["dantzig_wolfe", "highs"])
+def test_selected_solver_reports_bank_and_final_objective_function_values(solver):
+    pytest.importorskip("scipy")
+    output = run_selected_solver(solver, base_dataset(), _PARAMS)
+
+    assert output.metadata["objective_function_value_current_bank"] == pytest.approx(454.65)
+    assert output.metadata["objective_function_value_current_bank_eligible"] == pytest.approx(454.65)
+    assert output.metadata["objective_function_value_current_bank_all_clients"] == pytest.approx(454.65)
+    assert output.metadata["objective_function_value_final_solution"] > 0
+
+
 def test_dantzig_wolfe_matches_highs_objective_on_base_dataset():
     pytest.importorskip("scipy")
     dw = run_selected_solver("dantzig_wolfe", base_dataset(), _PARAMS)

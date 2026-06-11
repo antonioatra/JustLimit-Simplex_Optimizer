@@ -58,6 +58,10 @@ class SolverComparisonResult(BaseModel):
     solver_name: str
     objective_value: float
     objective_function_value: float
+    objective_function_value_current_bank: Optional[float] = None
+    objective_function_value_current_bank_eligible: Optional[float] = None
+    objective_function_value_current_bank_all_clients: Optional[float] = None
+    objective_function_value_final_solution: Optional[float] = None
     execution_time_ms: float
     feasible: bool
     volume_total: float
@@ -158,6 +162,11 @@ class OptimizationRunResponse(BaseModel):
     status: str
     solver_name: Optional[str] = None
     objective_value: Optional[float] = None
+    objective_function_value: Optional[float] = None
+    objective_function_value_current_bank: Optional[float] = None
+    objective_function_value_current_bank_eligible: Optional[float] = None
+    objective_function_value_current_bank_all_clients: Optional[float] = None
+    objective_function_value_final_solution: Optional[float] = None
     requested_solver: Optional[str] = None
     execution_time_ms: Optional[float] = None
     feasible: Optional[bool] = None
