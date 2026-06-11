@@ -619,13 +619,13 @@ Comando:
 
 ```bash
 cd apps/backend
-uv run --with pytest pytest -q
+uv run --with pytest python -m pytest -q
 ```
 
 Resultado:
 
 ```text
-251 passed, 2 warnings
+294 passed, 2 warnings
 ```
 
 Os dois warnings são de depreciação do FastAPI para `on_event`, já existentes e sem falha funcional.
@@ -645,7 +645,72 @@ Cobertura relevante:
 - fluxo de integração M1 com CSV real;
 - módulos de simulação, resultados e exportação.
 
-### 9.2 Teste de integração M1
+### 9.2 Testes direcionados dos solvers HiGHS e Simplex
+
+Além da suíte completa, foi executada uma bateria focada nos dois solvers integrados na aplicação: o solver principal do projeto (`dantzig_wolfe_simplex`, implementado com Decomposição de Dantzig-Wolfe + Simplex) e o solver de referência (`scipy_highs_reference`, via SciPy HiGHS).
+
+Comando:
+
+```bash
+cd apps/backend
+uv run --with pytest python -m pytest -q \
+  tests/test_dw_vs_highs.py \
+  tests/test_solver_selection.py \
+  tests/test_solver_comparison.py \
+  tests/test_benchmark_validation.py
+```
+
+Resultado:
+
+```text
+27 passed, 2 warnings
+```
+
+Essa bateria valida:
+
+- equivalência do ótimo contínuo do Dantzig-Wolfe + Simplex contra o HiGHS em instâncias sintéticas;
+- seleção explícita de `dantzig_wolfe` e `highs`;
+- metadados padronizados (`objective_function_value`, `execution_time_ms`, `feasible`);
+- endpoint `/otimizacoes/comparar`;
+- persistência e recuperação de comparação;
+- benchmarks essenciais com ambos os solvers viáveis.
+
+Também foi executada uma comparação direta sobre o dataset unitário de 7 clientes usado nos testes de comparação:
+
+| Solver | Nome técnico | FO técnica | Rentabilidade final | Tempo local | Viável | Aprovados | Volume total |
+| --- | --- | ---: | ---: | ---: | --- | ---: | ---: |
+| `dantzig_wolfe` | `dantzig_wolfe_simplex` | `3234.09` | `4050.00` | `9.329 ms` | `true` | `4` | `24000.00` |
+| `highs` | `scipy_highs_reference` | `3234.09` | `4050.00` | `431.664 ms` | `true` | `4` | `24000.00` |
+
+Diferenças observadas:
+
+| Métrica | Delta DW - HiGHS |
+| --- | ---: |
+| FO técnica | `0.000000` |
+| Rentabilidade final | `0.000000` |
+| Clientes aprovados | `0` |
+| Volume total | `0.00` |
+
+Os tempos são medições locais e podem variar por máquina e carga do sistema; a evidência relevante para correção é que os dois solvers retornaram a mesma FO técnica, a mesma rentabilidade final, o mesmo volume aprovado e soluções viáveis.
+
+### 9.3 Testes do Simplex standalone
+
+O motor standalone em `apps/algoritmo_simplex` também foi validado separadamente. Essa suíte cobre montagem de tableau, pivoteamento, escolha de pivôs, extração da solução, função objetivo, modelagem de inadimplência e comparação com solver de referência.
+
+Comando:
+
+```bash
+python3 -m unittest discover apps/algoritmo_simplex -v
+```
+
+Resultado:
+
+```text
+Ran 47 tests in 1.777s
+OK
+```
+
+### 9.4 Teste de integração M1
 
 Comando:
 
@@ -689,7 +754,7 @@ Métricas esperadas confirmadas:
 | Limite total | `846600.0` |
 | Viabilidade | `true` |
 
-### 9.3 Validação completa de benchmark via CLI
+### 9.5 Validação completa de benchmark via CLI
 
 Comando:
 
@@ -716,7 +781,26 @@ Resultado observado:
 
 No cenário `modelagem_csv_teste`, a diferença em relação ao benchmark é de aproximadamente `-0.0031`, dentro da tolerância absoluta `0.01`. No cenário `base_ref_M1_v2_amostra`, a diferença entre Dantzig-Wolfe, HiGHS e benchmark foi `0.0` para a FO técnica.
 
-### 9.4 Validação via Docker/API
+### 9.6 Validação de escala com Parquet completo
+
+Também foi executado o pipeline vetorizado sobre o Parquet completo M1, com 14.569.142 linhas, para validar leitura, solver, métricas e escrita de resultados por-cliente em formato Parquet.
+
+```bash
+cd apps/backend
+uv run python scripts/bench_pipeline.py ../base_ref_M1_v2.parquet
+```
+
+```text
+stage=read s=3.533
+stage=solver s=2.536
+stage=metrics s=6.832
+stage=TOTAL s=12.901 rows=14569142 objetivo=319978529.09 n_aprovados=349508
+stage=write_background(nao_conta) s=10.901
+```
+
+Essa execução confirma que o fluxo atual processa a base Parquet completa de 14,5 milhões de linhas. O tempo `TOTAL` mede leitura, solver e métricas até a aplicação considerar o resultado pronto; a escrita de resultados individuais ocorre em etapa separada/background, conforme o fluxo da aplicação.
+
+### 9.7 Validação via Docker/API
 
 Comando para subir/recriar containers:
 
@@ -770,7 +854,7 @@ Arquivos persistidos no container:
 /app/storage/benchmark_validations/latest.json
 ```
 
-### 9.5 Testes da interface web
+### 9.8 Testes da interface web
 
 Comandos:
 
@@ -805,7 +889,7 @@ O build executou `tsc -b` e `vite build`, validando também os tipos TypeScript 
 | Visualização da solução | Interface web com simulador, comparação, clusters, risco-retorno, resultados individuais e detalhe por cliente. |
 | Validação de restrições | `evaluate_solution_viability` aplicado aos dois solvers. |
 | Benchmarks essenciais | `POST /otimizacoes/benchmark/validar` e script `validate_partner_benchmarks.py`. |
-| Testes automatizados | `251 passed` na API back-end e `30 passed` na interface web. |
+| Testes automatizados | `294 passed` na API back-end, `27 passed` na bateria focada em solvers, `47 passed` no Simplex standalone e `30 passed` na interface web. |
 | Segurança de dependências da interface | `npm audit --audit-level=critical` retornou `found 0 vulnerabilities`. |
 | Documentação de integração | `apps/frontend/docs/integracao-otimizador-solvers.md`. |
 
