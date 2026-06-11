@@ -81,13 +81,13 @@ function SolverColumn({
   highlightedMetric: 'objective' | 'time' | null
 }) {
   return (
-    <div className="rounded-lg border border-gray-100 bg-white p-5">
+    <div className="rounded-xl border border-gray-100 bg-white p-5">
       <div className="mb-5 flex items-start justify-between gap-3">
         <div>
           <h3 className="text-[15px] font-bold text-gray-800">{solverLabels[solverKey]}</h3>
           <p className="mt-1 text-[12px] text-gray-400">{solverDescriptions[solverKey]}</p>
         </div>
-        <span className={`rounded-md px-2 py-1 text-[11px] font-bold ${result.feasible ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>
+        <span className={`rounded-md px-2 py-1 text-[11px] font-bold ${result.feasible ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>
           {result.feasible ? 'Viável' : 'Inviável'}
         </span>
       </div>
@@ -95,13 +95,13 @@ function SolverColumn({
       <div className="grid grid-cols-2 gap-3 text-[13px] max-[640px]:grid-cols-1">
         <div className="rounded-lg bg-gray-50 p-3">
           <span className="block text-[11px] font-medium uppercase text-gray-400">FO técnica</span>
-          <strong className={`mt-1 block ${highlightedMetric === 'objective' ? 'text-[#0070f3]' : 'text-gray-800'}`}>
+          <strong className={`mt-1 block ${highlightedMetric === 'objective' ? 'text-brand' : 'text-gray-800'}`}>
             {formatTechnicalObjective(result.objective_function_value)}
           </strong>
         </div>
         <div className="rounded-lg bg-gray-50 p-3">
           <span className="block text-[11px] font-medium uppercase text-gray-400">Tempo</span>
-          <strong className={`mt-1 block ${highlightedMetric === 'time' ? 'text-[#0070f3]' : 'text-gray-800'}`}>
+          <strong className={`mt-1 block ${highlightedMetric === 'time' ? 'text-brand' : 'text-gray-800'}`}>
             {formatMs(result.execution_time_ms)}
           </strong>
         </div>
@@ -120,45 +120,42 @@ function SolverColumn({
 
 export function SolverComparisonPanel() {
   const [comparison, setComparison] = useState<OptimizationCompareResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  const fetchComparison = async () => {
-    const runId = getCurrentRunId()
-    if (!runId) {
-      setLoading(false)
-      setError('Execute uma simulação antes de comparar solvers.')
-      return
-    }
-
-    setLoading(true)
-    setError(null)
-
-    try {
-      const run = await api.getOptimizationMetadata(runId)
-      let res: OptimizationCompareResponse
-      try {
-        res = await api.getSolverComparison(run.scenario_id, {
-          include_client_results: false,
-        })
-      } catch (err) {
-        if (!(err instanceof ApiError && err.status === 404)) throw err
-        res = await api.compareSolvers({
-          scenario_id: run.scenario_id,
-          include_client_results: false,
-        })
-      }
-      setComparison(res)
-    } catch (err) {
-      setComparison(null)
-      setError(err instanceof ApiError ? err.message : 'Falha ao comparar os solvers.')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [loading, setLoading] = useState(() => Boolean(getCurrentRunId()))
+  const [error, setError] = useState<string | null>(() =>
+    getCurrentRunId() ? null : 'Execute uma simulação antes de comparar solvers.',
+  )
 
   useEffect(() => {
-    fetchComparison()
+    const runId = getCurrentRunId()
+    if (!runId) return
+
+    let active = true
+    ;(async () => {
+      try {
+        const run = await api.getOptimizationMetadata(runId)
+        let res: OptimizationCompareResponse
+        try {
+          res = await api.getSolverComparison(run.scenario_id, {
+            include_client_results: false,
+          })
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 404)) throw err
+          res = await api.compareSolvers({
+            scenario_id: run.scenario_id,
+            include_client_results: false,
+          })
+        }
+        if (active) setComparison(res)
+      } catch (err) {
+        if (active) setError(err instanceof ApiError ? err.message : 'Falha ao comparar os solvers.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    })()
+
+    return () => {
+      active = false
+    }
   }, [])
 
   const betterSolver = useMemo(() => comparison ? getBetterSolver(comparison) : null, [comparison])
@@ -177,8 +174,8 @@ export function SolverComparisonPanel() {
     <section className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
       <div className="mb-5">
         <div>
-          <span className="text-[11px] font-bold uppercase text-[#0070f3]">Comparação técnica</span>
-          <h2 className="mt-1 text-[18px] font-bold text-gray-800">Dantzig-Wolfe vs HiGHS</h2>
+          <span className="text-[11px] font-bold uppercase text-brand">Comparação técnica</span>
+          <h2 className="mt-1 text-[15px] font-bold text-gray-800">Dantzig-Wolfe vs HiGHS</h2>
           <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-gray-500">
             Compara os solvers pelo atendimento das restrições, valor da função objetivo e tempo de execução.
           </p>
@@ -186,13 +183,13 @@ export function SolverComparisonPanel() {
       </div>
 
       {loading ? (
-        <div className="py-10 text-center text-sm text-gray-500">Comparando solvers...</div>
+        <div className="py-10 text-center text-sm text-gray-500">Carregando…</div>
       ) : error ? (
-        <div className="rounded-lg border border-red-100 bg-red-50 p-4 text-[13px] text-red-700">{error}</div>
+        <div className="rounded-lg border border-danger/20 bg-danger/10 p-4 text-[13px] text-danger">{error}</div>
       ) : comparison ? (
         <div className="flex flex-col gap-4">
           {recommendation && (
-            <div className={`rounded-lg border p-4 text-[13px] ${comparison.comparison.both_feasible ? 'border-[#00a8ff]/20 bg-[#00a8ff]/10 text-gray-700' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+            <div className={`rounded-lg border p-4 text-[13px] ${betterSolver ? 'border-brand/20 bg-brand/10 text-gray-700' : 'border-danger/20 bg-danger/10 text-danger'}`}>
               <strong className="text-gray-800">Melhor escolha: </strong>
               {recommendation}
             </div>
@@ -227,6 +224,14 @@ export function SolverComparisonPanel() {
             <div className="rounded-lg bg-gray-50 p-3">
               <span className="block font-medium uppercase text-gray-400">Maior delta limite</span>
               <strong className="mt-1 block text-gray-800">{brl(comparison.comparison.max_abs_limit_delta)}</strong>
+            </div>
+            <div className="rounded-lg bg-gray-50 p-3">
+              <span className="block font-medium uppercase text-gray-400">Delta volume total</span>
+              <strong className="mt-1 block text-gray-800">{brl(comparison.comparison.volume_total_delta)}</strong>
+            </div>
+            <div className="rounded-lg bg-gray-50 p-3">
+              <span className="block font-medium uppercase text-gray-400">Delta clientes aprovados</span>
+              <strong className="mt-1 block text-gray-800">{int(comparison.comparison.approved_clients_delta)}</strong>
             </div>
           </div>
         </div>

@@ -78,21 +78,6 @@ export interface OptimizationCreateRequest {
   solver?: SolverChoice
 }
 
-export interface SolverViability {
-  feasible: boolean
-  volume_ok: boolean
-  financial_risk_ok: boolean
-  physical_risk_ok: boolean
-  bounds_ok: boolean
-  eligibility_ok: boolean
-  post_processing_ok: boolean
-  volume_total: number
-  volume_max: number
-  financial_risk_lhs: number
-  inadimplencia_fisica: number
-  base_inad_fisica: number
-}
-
 export interface OptimizationRunResponse {
   run_id: string
   job_id: string

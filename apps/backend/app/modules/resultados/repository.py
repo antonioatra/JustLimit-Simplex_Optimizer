@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from sqlalchemy import func, inspect, text
@@ -231,7 +231,7 @@ class ResultsRepository:
         export.storage_path = storage_path
         export.download_url = storage_path
         export.error_message = None
-        export.completed_at = datetime.utcnow()
+        export.completed_at = datetime.now(timezone.utc)
         db.add(export)
         db.commit()
         db.refresh(export)
@@ -245,7 +245,7 @@ class ResultsRepository:
     ) -> Export:
         export.status = "FAILED"
         export.error_message = error_message
-        export.completed_at = datetime.utcnow()
+        export.completed_at = datetime.now(timezone.utc)
         db.add(export)
         db.commit()
         db.refresh(export)
