@@ -150,6 +150,9 @@ export interface SolverComparisonSummary {
   max_abs_limit_delta: number
   avg_abs_limit_delta: number
   both_feasible: boolean
+  total_rows?: number
+  sample_size?: number
+  sampled?: boolean
 }
 
 export interface OptimizationCompareResponse {

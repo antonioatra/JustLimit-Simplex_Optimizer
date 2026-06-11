@@ -186,6 +186,14 @@ export function SolverComparisonPanel() {
         <div className="rounded-lg border border-red-100 bg-red-50 p-4 text-[13px] text-red-700">{error}</div>
       ) : comparison ? (
         <div className="flex flex-col gap-4">
+          {comparison.comparison.sampled && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-800">
+              Comparação calculada sobre uma amostra de {int(comparison.comparison.sample_size ?? 0)} de{' '}
+              {int(comparison.comparison.total_rows ?? 0)} clientes, para manter o carregamento rápido. As
+              diferenças entre os solvers (FO, tempo e viabilidade) seguem representativas; volume total e
+              clientes aprovados refletem a amostra.
+            </div>
+          )}
           {recommendation && (
             <div className={`rounded-lg border p-4 text-[13px] ${comparison.comparison.both_feasible ? 'border-[#00a8ff]/20 bg-[#00a8ff]/10 text-gray-700' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
               <strong className="text-gray-800">Melhor escolha: </strong>
