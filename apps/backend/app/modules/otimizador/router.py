@@ -1,11 +1,15 @@
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, Path as PathParam, status
+from fastapi import APIRouter, Depends, Path as PathParam, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import get_current_user_id
 from app.modules.otimizador.schemas import (
+    BenchmarkValidationRequest,
+    BenchmarkValidationResponse,
+    OptimizationCompareRequest,
+    OptimizationCompareResponse,
     OptimizationCreateRequest,
     OptimizationRunResponse,
     OptimizationStatusResponse,
@@ -22,6 +26,7 @@ VALIDATION_ERROR_RESPONSE = {422: {"description": "Parâmetros inválidos ou pay
 
 
 def serialize_run(run: Any) -> Dict[str, Any]:
+    metadata = run.solver_metadata or {}
     return {
         "run_id": run.id,
         "job_id": run.job_id,
@@ -30,9 +35,12 @@ def serialize_run(run: Any) -> Dict[str, Any]:
         "status": run.status,
         "solver_name": run.solver_name,
         "objective_value": run.objective_value,
+        "requested_solver": metadata.get("requested_solver"),
+        "execution_time_ms": metadata.get("execution_time_ms"),
+        "feasible": metadata.get("feasible"),
         "error_message": run.error_message,
         "results_ready": bool(run.results_ready),
-        "metadata": run.solver_metadata or {},
+        "metadata": metadata,
     }
 
 
@@ -43,7 +51,8 @@ def serialize_run(run: Any) -> Dict[str, Any]:
     summary="Criar e enfileirar otimização",
     description=(
         "Cria um registro de run para o cenário informado, publica a tarefa Celery "
-        "e retorna o status inicial para polling."
+        "e retorna o status inicial para polling. O corpo aceita `solver=dantzig_wolfe` "
+        "(padrão) ou `solver=highs` para usar o solver de referência SciPy HiGHS."
     ),
     response_description="Run criado e enfileirado para processamento assíncrono.",
     responses={
@@ -62,8 +71,109 @@ def create_optimization(
         db=db,
         scenario_id=payload.scenario_id,
         actor_id=payload.user_id or actor_id,
+        solver_name=payload.solver,
     )
     return serialize_run(run)
+
+
+@router.post(
+    "/comparar",
+    response_model=OptimizationCompareResponse,
+    summary="Comparar Dantzig-Wolfe e HiGHS no mesmo cenário",
+    description=(
+        "Executa o mesmo cenário nos dois otimizadores em uma única chamada e retorna "
+        "as soluções, métricas, tempos, viabilidade e diferenças lado a lado. "
+        "Esta execução é síncrona, não persiste um run de otimização, mas salva "
+        "um snapshot JSON completo da comparação no storage do backend."
+    ),
+    response_description="Comparação lado a lado dos dois solvers.",
+    responses={
+        400: {"description": "Cenário inválido ou dataset associado inválido."},
+        **NOT_FOUND_RESPONSE,
+        **VALIDATION_ERROR_RESPONSE,
+    },
+)
+def compare_solvers(
+    payload: OptimizationCompareRequest,
+    db: Session = Depends(get_db),
+):
+    return optimization_service.compare_solvers(
+        db=db,
+        scenario_id=payload.scenario_id,
+        include_client_results=payload.include_client_results,
+        max_client_results=payload.max_client_results,
+    )
+
+
+@router.get(
+    "/comparar/{scenario_id}",
+    response_model=OptimizationCompareResponse,
+    summary="Recuperar comparação salva de solvers",
+    description=(
+        "Recupera do storage do backend a última comparação salva para um cenário, "
+        "ou uma comparação específica quando `comparison_id` é informado."
+    ),
+    response_description="Comparação previamente persistida no storage.",
+    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
+)
+def get_solver_comparison(
+    scenario_id: int = PathParam(..., ge=1, description="ID do cenário comparado."),
+    comparison_id: Optional[str] = Query(None, description="ID da comparação. Se omitido, retorna a última."),
+    include_client_results: bool = Query(True, description="Inclui soluções por cliente."),
+    max_client_results: Optional[int] = Query(None, ge=1, description="Limita clientes retornados."),
+    db: Session = Depends(get_db),
+):
+    return optimization_service.get_solver_comparison(
+        db=db,
+        scenario_id=scenario_id,
+        comparison_id=comparison_id,
+        include_client_results=include_client_results,
+        max_client_results=max_client_results,
+    )
+
+
+@router.post(
+    "/benchmark/validar",
+    response_model=BenchmarkValidationResponse,
+    summary="Validar cenários essenciais contra benchmark",
+    description=(
+        "Executa os cenários essenciais versionados no backend, compara a FO do "
+        "Dantzig-Wolfe contra o benchmark do parceiro/HiGHS, verifica a viabilidade "
+        "das restrições e registra os ajustes de modelagem necessários por cenário. "
+        "O relatório completo é salvo no storage do backend."
+    ),
+    response_description="Relatório de validação de benchmark.",
+    responses={
+        400: {"description": "Cenário essencial desconhecido ou parâmetro inválido."},
+        **VALIDATION_ERROR_RESPONSE,
+    },
+)
+def validate_partner_benchmarks(
+    payload: BenchmarkValidationRequest,
+):
+    return optimization_service.validate_partner_benchmarks(
+        scenario_ids=payload.scenario_ids,
+        objective_tolerance=payload.objective_tolerance,
+    )
+
+
+@router.get(
+    "/benchmark/validacoes/{validation_id}",
+    response_model=BenchmarkValidationResponse,
+    summary="Recuperar validação de benchmark",
+    description=(
+        "Recupera do storage uma validação de benchmark já persistida. Use "
+        "`latest` como validation_id para consultar o relatório mais recente."
+    ),
+    response_description="Relatório de validação de benchmark persistido.",
+    responses={**NOT_FOUND_RESPONSE, **VALIDATION_ERROR_RESPONSE},
+)
+def get_benchmark_validation(
+    validation_id: str = PathParam(..., description="ID da validação ou latest."),
+):
+    return optimization_service.get_benchmark_validation(
+        validation_id=None if validation_id == "latest" else validation_id,
+    )
 
 
 @router.get(

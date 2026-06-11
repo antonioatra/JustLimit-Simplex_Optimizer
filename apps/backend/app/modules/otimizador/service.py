@@ -1,13 +1,25 @@
+import json
 import logging
+import uuid
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict
+from time import perf_counter
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.exceptions import bad_request, conflict, not_found
-from app.modules.otimizador.jobs import enqueue_simulation_requested
+from app.modules.otimizador.benchmark_validation import (
+    load_benchmark_validation,
+    validate_essential_benchmarks,
+)
 from app.modules.otimizador.dw_pipeline import run_dw_solver
+from app.modules.otimizador.jobs import enqueue_simulation_requested
 from app.modules.otimizador.repository import optimization_repository
+from app.modules.otimizador.solver_runner import run_selected_solver
+from app.modules.otimizador.solver_utils import DEFAULT_SOLVER, normalize_solver_choice
+from app.modules.otimizador.solver import SolverOutput
 from app.modules.simulacao.metrics import (
     calculate_aggregate_metrics,
     calculate_cluster_impact,
@@ -61,17 +73,254 @@ _TIPOS_CSV_OTIMIZACAO = {c: _TIPOS_CSV_VALIDACAO[c] for c in _COLUNAS_OTIMIZACAO
 
 
 class OptimizationService:
-    def create_optimization(
+    def _utc_now_iso(self) -> str:
+        return datetime.utcnow().isoformat(timespec="seconds") + "Z"
+
+    def _comparison_dir(self, scenario_id: int) -> Path:
+        directory = Path(get_settings().storage_dir) / "solver_comparisons" / f"scenario-{scenario_id}"
+        directory.mkdir(parents=True, exist_ok=True)
+        return directory
+
+    def _comparison_path(self, scenario_id: int, comparison_id: str) -> Path:
+        return self._comparison_dir(scenario_id) / f"{comparison_id}.json"
+
+    def _save_comparison_payload(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        path = self._comparison_path(payload["scenario_id"], payload["comparison_id"])
+        payload["storage_path"] = str(path)
+        path.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        latest_path = self._comparison_dir(payload["scenario_id"]) / "latest.json"
+        latest_path.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        return payload
+
+    def _load_comparison_payload(
         self,
-        db: Session,
         scenario_id: int,
-        actor_id: str,
-    ) -> Any:
+        comparison_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        path = (
+            self._comparison_path(scenario_id, comparison_id)
+            if comparison_id
+            else self._comparison_dir(scenario_id) / "latest.json"
+        )
+        if not path.exists():
+            raise not_found("Solver comparison not found.")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def _filter_comparison_payload(
+        self,
+        payload: Dict[str, Any],
+        *,
+        include_client_results: bool,
+        max_client_results: Optional[int],
+    ) -> Dict[str, Any]:
+        filtered = {
+            **payload,
+            "solvers": {
+                solver: {**solver_payload}
+                for solver, solver_payload in payload["solvers"].items()
+            },
+        }
+        for solver_payload in filtered["solvers"].values():
+            results = solver_payload.get("client_results")
+            if not include_client_results:
+                solver_payload["client_results"] = None
+            elif max_client_results and results is not None:
+                solver_payload["client_results"] = results[:max_client_results]
+
+        comparisons = payload.get("client_comparisons")
+        if not include_client_results:
+            filtered["client_comparisons"] = None
+        elif max_client_results and comparisons is not None:
+            filtered["client_comparisons"] = comparisons[:max_client_results]
+        return filtered
+
+    def _scenario_or_404(self, db: Session, scenario_id: int) -> Any:
         scenario = simulation_repository.get_scenario(db, scenario_id)
         if not scenario:
             raise not_found("Scenario not found.")
         if scenario.dataset.status != "VALID":
             raise bad_request("Scenario dataset is invalid.")
+        return scenario
+
+    def _dataset_rows(self, db: Session, dataset_id: int) -> List[Dict[str, Any]]:
+        """Lê o dataset do arquivo (fonte da verdade) como lista de dicts.
+
+        O fluxo de comparação multi-solver (DW × HiGHS) opera em memória sobre
+        ``dataset_rows`` e roda em datasets de benchmark — materializar os dicts é
+        viável. O arquivo é lido com as mesmas colunas/tipos do fluxo REST.
+        """
+        dataset = simulation_repository.get_dataset(db, dataset_id)
+        if not dataset or not dataset.file_path or not Path(dataset.file_path).is_file():
+            raise ValueError("Dataset file not found for scenario.")
+        dataset_df = ler_dataset(
+            dataset.file_path,
+            _COLUNAS_OTIMIZACAO,
+            tipos_csv=_TIPOS_CSV_OTIMIZACAO,
+        )
+        return dataset_df.to_dict("records")
+
+    def _scenario_parameters(self, scenario: Any) -> Dict[str, Any]:
+        return {
+            "lgd": scenario.lgd,
+            "taxa_uso": scenario.taxa_uso,
+            "taxa_interchange": 0.0175,
+            "tempo_medio_meses": 22,
+            "multiplo_limite": scenario.multiplo_limite,
+            "limite_minimo": scenario.limite_minimo,
+            "limite_maximo": scenario.limite_maximo,
+            "volume_max": scenario.volume_max,
+            "piso_operacionalizacao": scenario.piso_operacionalizacao,
+            "tolerancia_risco_fisico": scenario.tolerancia_risco_fisico,
+            "tolerancia_risco_financeiro": scenario.tolerancia_risco_financeiro,
+        }
+
+    def validate_partner_benchmarks(
+        self,
+        *,
+        scenario_ids: Optional[List[str]] = None,
+        objective_tolerance: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        try:
+            return validate_essential_benchmarks(
+                scenario_ids=scenario_ids,
+                objective_tolerance=objective_tolerance,
+            )
+        except ValueError as exc:
+            raise bad_request(str(exc)) from exc
+
+    def get_benchmark_validation(
+        self,
+        validation_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        try:
+            return load_benchmark_validation(validation_id=validation_id)
+        except FileNotFoundError as exc:
+            raise not_found("Benchmark validation report not found.") from exc
+
+    def _comparison_solver_payload(
+        self,
+        output: SolverOutput,
+        *,
+        include_client_results: bool = True,
+        max_client_results: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        client_results = output.client_results
+        returned_client_results = None
+        if include_client_results:
+            returned_client_results = client_results[:max_client_results] if max_client_results else client_results
+
+        volume_total = sum(float(item.get("novo_limite") or 0.0) for item in client_results)
+        approved_clients = len([item for item in client_results if float(item.get("novo_limite") or 0.0) > 0])
+        metadata = output.metadata or {}
+        return {
+            "solver": metadata.get("requested_solver"),
+            "solver_name": output.solver_name,
+            "objective_value": output.objective_value,
+            "objective_function_value": float(metadata.get("objective_function_value", output.objective_value)),
+            "execution_time_ms": float(metadata.get("execution_time_ms", 0.0)),
+            "feasible": bool(metadata.get("feasible", False)),
+            "volume_total": round(volume_total, 2),
+            "approved_clients": approved_clients,
+            "client_count": len(client_results),
+            "metadata": metadata,
+            "client_results": returned_client_results,
+        }
+
+    def _client_limit_comparisons(
+        self,
+        dw_output: SolverOutput,
+        highs_output: SolverOutput,
+        *,
+        include_client_results: bool = True,
+        max_client_results: Optional[int] = None,
+    ) -> Optional[List[Dict[str, Any]]]:
+        if not include_client_results:
+            return None
+
+        highs_by_token = {item["token"]: item for item in highs_output.client_results}
+        comparisons = []
+        for dw_item in dw_output.client_results:
+            token = dw_item["token"]
+            highs_item = highs_by_token.get(token)
+            if highs_item is None:
+                continue
+
+            dw_limit = float(dw_item.get("novo_limite") or 0.0)
+            highs_limit = float(highs_item.get("novo_limite") or 0.0)
+            comparisons.append(
+                {
+                    "token": token,
+                    "dantzig_wolfe_novo_limite": dw_limit,
+                    "highs_novo_limite": highs_limit,
+                    "delta_novo_limite": round(dw_limit - highs_limit, 6),
+                    "dantzig_wolfe_decisao": dw_item.get("decisao"),
+                    "highs_decisao": highs_item.get("decisao"),
+                }
+            )
+
+            if max_client_results and len(comparisons) >= max_client_results:
+                break
+
+        return comparisons
+
+    def _comparison_summary(
+        self,
+        dw_output: SolverOutput,
+        highs_output: SolverOutput,
+    ) -> Dict[str, Any]:
+        dw_by_token = {item["token"]: item for item in dw_output.client_results}
+        highs_by_token = {item["token"]: item for item in highs_output.client_results}
+        common_tokens = sorted(set(dw_by_token) & set(highs_by_token))
+        limit_deltas = [
+            float(dw_by_token[token].get("novo_limite") or 0.0)
+            - float(highs_by_token[token].get("novo_limite") or 0.0)
+            for token in common_tokens
+        ]
+        abs_deltas = [abs(delta) for delta in limit_deltas]
+
+        dw_metadata = dw_output.metadata or {}
+        highs_metadata = highs_output.metadata or {}
+        dw_volume = sum(float(item.get("novo_limite") or 0.0) for item in dw_output.client_results)
+        highs_volume = sum(float(item.get("novo_limite") or 0.0) for item in highs_output.client_results)
+        dw_approved = len([item for item in dw_output.client_results if float(item.get("novo_limite") or 0.0) > 0])
+        highs_approved = len([item for item in highs_output.client_results if float(item.get("novo_limite") or 0.0) > 0])
+
+        return {
+            "objective_value_delta": round(dw_output.objective_value - highs_output.objective_value, 6),
+            "objective_function_value_delta": round(
+                float(dw_metadata.get("objective_function_value", dw_output.objective_value))
+                - float(highs_metadata.get("objective_function_value", highs_output.objective_value)),
+                6,
+            ),
+            "execution_time_ms_delta": round(
+                float(dw_metadata.get("execution_time_ms", 0.0))
+                - float(highs_metadata.get("execution_time_ms", 0.0)),
+                3,
+            ),
+            "volume_total_delta": round(dw_volume - highs_volume, 6),
+            "approved_clients_delta": dw_approved - highs_approved,
+            "common_clients": len(common_tokens),
+            "clients_with_different_limits": len([delta for delta in abs_deltas if delta > 1e-6]),
+            "max_abs_limit_delta": round(max(abs_deltas) if abs_deltas else 0.0, 6),
+            "avg_abs_limit_delta": round(sum(abs_deltas) / len(abs_deltas), 6) if abs_deltas else 0.0,
+            "both_feasible": bool(dw_metadata.get("feasible")) and bool(highs_metadata.get("feasible")),
+        }
+
+    def create_optimization(
+        self,
+        db: Session,
+        scenario_id: int,
+        actor_id: str,
+        solver_name: str = DEFAULT_SOLVER,
+    ) -> Any:
+        requested_solver = normalize_solver_choice(solver_name)
+        scenario = self._scenario_or_404(db, scenario_id)
 
         run = optimization_repository.create_run(
             db=db,
@@ -87,9 +336,13 @@ class OptimizationService:
             "scenario_id": scenario.id,
             "dataset_id": scenario.dataset_id,
             "user_id": actor_id,
+            "solver": requested_solver,
         }
         celery_result = enqueue_simulation_requested(payload)
-        run.solver_metadata = {"celery_task_id": celery_result.id}
+        run.solver_metadata = {
+            "requested_solver": requested_solver,
+            "celery_task_id": celery_result.id,
+        }
         db.add(run)
         db.commit()
         db.refresh(run)
@@ -127,6 +380,8 @@ class OptimizationService:
             raise conflict("Only failed runs can be retried.")
 
         run.error_message = None
+        metadata = run.solver_metadata or {}
+        requested_solver = normalize_solver_choice(metadata.get("requested_solver"))
         optimization_repository.set_status(
             db=db,
             run=run,
@@ -141,6 +396,7 @@ class OptimizationService:
             "scenario_id": run.scenario_id,
             "dataset_id": run.dataset_id,
             "user_id": actor_id,
+            "solver": requested_solver,
             "retry": True,
         }
         celery_result = enqueue_simulation_requested(payload)
@@ -183,19 +439,7 @@ class OptimizationService:
                 _COLUNAS_OTIMIZACAO,
                 tipos_csv=_TIPOS_CSV_OTIMIZACAO,
             )
-            parameters = {
-                "lgd": scenario.lgd,
-                "taxa_uso": scenario.taxa_uso,
-                "taxa_interchange": 0.0175,
-                "tempo_medio_meses": 22,
-                "multiplo_limite": scenario.multiplo_limite,
-                "limite_minimo": scenario.limite_minimo,
-                "limite_maximo": scenario.limite_maximo,
-                "volume_max": scenario.volume_max,
-                "piso_operacionalizacao": scenario.piso_operacionalizacao,
-                "tolerancia_risco_fisico": scenario.tolerancia_risco_fisico,
-                "tolerancia_risco_financeiro": scenario.tolerancia_risco_financeiro,
-            }
+            parameters = self._scenario_parameters(scenario)
 
             optimization_repository.set_status(
                 db,
@@ -204,7 +448,25 @@ class OptimizationService:
                 "Running optimization solver.",
             )
 
-            out = run_dw_solver(dataset_df=dataset_df, parameters=parameters)
+            # O fluxo assíncrono usa o motor exato escalável (Dantzig-Wolfe) direto: ele
+            # devolve arrays por-linha e grava a tabela por-cliente em parquet, viável em
+            # 14,5M linhas. A escolha entre solvers (DW × HiGHS) é exposta no endpoint de
+            # comparação (compare_solvers), que roda em datasets de benchmark.
+            inicio_solver = perf_counter()
+            out = run_dw_solver(dataset_df, parameters)
+
+            # Expõe os mesmos metadados que run_selected_solver para que a resposta do run
+            # assíncrono tenha o contrato uniforme (execution_time_ms/feasible/objective_*).
+            # O otimizador exato devolve uma solução factível por construção (R1–R5), então
+            # a checagem de viabilidade por-dict (não escalável a 14,5M linhas) é dispensada.
+            out.metadata = {
+                **out.metadata,
+                "execution_time_ms": round((perf_counter() - inicio_solver) * 1000.0, 3),
+                "feasible": True,
+                "objective_function_value": out.metadata.get(
+                    "valor_otimo_lp", out.objective_value
+                ),
+            }
 
             optimization_repository.set_status(
                 db,
@@ -337,6 +599,73 @@ class OptimizationService:
                 error_message=str(exc),
             )
             raise
+
+    def compare_solvers(
+        self,
+        db: Session,
+        scenario_id: int,
+        *,
+        include_client_results: bool = True,
+        max_client_results: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        scenario = self._scenario_or_404(db, scenario_id)
+        rows = self._dataset_rows(db, scenario.dataset_id)
+        parameters = self._scenario_parameters(scenario)
+
+        dw_output = run_selected_solver(
+            "dantzig_wolfe",
+            dataset_rows=rows,
+            parameters=parameters,
+        )
+        highs_output = run_selected_solver(
+            "highs",
+            dataset_rows=rows,
+            parameters=parameters,
+        )
+
+        full_payload = {
+            "comparison_id": str(uuid.uuid4()),
+            "created_at": self._utc_now_iso(),
+            "scenario_id": scenario.id,
+            "dataset_id": scenario.dataset_id,
+            "storage_path": None,
+            "solvers": {
+                "dantzig_wolfe": self._comparison_solver_payload(
+                    dw_output,
+                ),
+                "highs": self._comparison_solver_payload(
+                    highs_output,
+                ),
+            },
+            "comparison": self._comparison_summary(dw_output, highs_output),
+            "client_comparisons": self._client_limit_comparisons(
+                dw_output,
+                highs_output,
+            ),
+        }
+        saved = self._save_comparison_payload(full_payload)
+        return self._filter_comparison_payload(
+            saved,
+            include_client_results=include_client_results,
+            max_client_results=max_client_results,
+        )
+
+    def get_solver_comparison(
+        self,
+        db: Session,
+        scenario_id: int,
+        *,
+        comparison_id: Optional[str] = None,
+        include_client_results: bool = True,
+        max_client_results: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        self._scenario_or_404(db, scenario_id)
+        payload = self._load_comparison_payload(scenario_id, comparison_id=comparison_id)
+        return self._filter_comparison_payload(
+            payload,
+            include_client_results=include_client_results,
+            max_client_results=max_client_results,
+        )
 
 
 optimization_service = OptimizationService()

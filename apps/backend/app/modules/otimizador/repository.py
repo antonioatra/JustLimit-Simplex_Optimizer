@@ -75,7 +75,10 @@ class OptimizationRepository:
     ) -> OptimizationRun:
         run.solver_name = solver_name
         run.objective_value = objective_value
-        run.solver_metadata = metadata
+        run.solver_metadata = {
+            **(run.solver_metadata or {}),
+            **metadata,
+        }
         return self.set_status(db, run, "COMPLETED", "Optimization completed.")
 
     def mark_failed(

@@ -39,6 +39,10 @@ from app.modules.otimizador.constraints import (
 )
 from app.modules.otimizador.dantzig_wolfe import resolver as dw_resolver
 from app.modules.otimizador.objective import calcular_c
+# SolverOutput "denso" (lista de dicts) usado pelo fluxo de comparação multi-solver
+# (run_selected_solver). O fluxo REST escalável usa o SolverOutput por-arrays definido
+# logo abaixo; o adaptador run_dw_solver_rows faz a ponte entre os dois.
+from app.modules.otimizador.solver import SolverOutput as SolverOutputDenso
 
 _SOLVER_NAME = "dantzig_wolfe_simplex"
 
@@ -362,6 +366,37 @@ def run_dw_solver(
         perda_esperada=perda_esperada,
         rentabilidade_esperada=rentabilidade_esperada,
         ordem=ordem,
+    )
+
+
+def run_dw_solver_rows(
+    dataset_rows: List[Dict[str, Any]],
+    parameters: Dict[str, Any],
+) -> SolverOutputDenso:
+    """Adaptador do otimizador exato para o fluxo de comparação multi-solver.
+
+    ``run_selected_solver`` (comparação DW × HiGHS e validação de benchmark) opera
+    sobre ``dataset_rows`` (lista de dicts em memória) e consome o contrato denso
+    ``solver.SolverOutput`` (``client_results`` como lista de dicts). Este fluxo roda
+    em datasets pequenos (amostras/benchmark), então materializar os dicts é viável.
+
+    Faz a ponte com o motor escalável: monta o DataFrame, roda ``run_dw_solver`` (que
+    devolve arrays) e materializa ``client_results`` em ordem de linha via
+    ``iter_client_results``. O fluxo REST de produção (14,5M linhas) continua usando
+    ``run_dw_solver`` direto, sem materializar dicts.
+    """
+    dataset_df = pd.DataFrame(dataset_rows)
+    out = run_dw_solver(dataset_df, parameters)
+    client_results = [
+        cliente
+        for lote in iter_client_results(dataset_df, out)
+        for cliente in lote
+    ]
+    return SolverOutputDenso(
+        solver_name=out.solver_name,
+        objective_value=out.objective_value,
+        metadata=out.metadata,
+        client_results=client_results,
     )
 
 
