@@ -119,47 +119,42 @@ function SolverColumn({
 }
 
 export function SolverComparisonPanel() {
+  const runId = getCurrentRunId()
   const [comparison, setComparison] = useState<OptimizationCompareResponse | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  const fetchComparison = async () => {
-    const runId = getCurrentRunId()
-    if (!runId) {
-      setLoading(false)
-      setError('Execute uma simulação antes de comparar solvers.')
-      return
-    }
-
-    setLoading(true)
-    setError(null)
-
-    try {
-      const run = await api.getOptimizationMetadata(runId)
-      let res: OptimizationCompareResponse
-      try {
-        res = await api.getSolverComparison(run.scenario_id, {
-          include_client_results: false,
-        })
-      } catch (err) {
-        if (!(err instanceof ApiError && err.status === 404)) throw err
-        res = await api.compareSolvers({
-          scenario_id: run.scenario_id,
-          include_client_results: false,
-        })
-      }
-      setComparison(res)
-    } catch (err) {
-      setComparison(null)
-      setError(err instanceof ApiError ? err.message : 'Falha ao comparar os solvers.')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [loading, setLoading] = useState(runId !== null)
+  const [error, setError] = useState<string | null>(
+    runId !== null ? null : 'Execute uma simulação antes de comparar solvers.',
+  )
 
   useEffect(() => {
+    if (runId === null) return
+
+    const fetchComparison = async () => {
+      try {
+        const run = await api.getOptimizationMetadata(runId)
+        let res: OptimizationCompareResponse
+        try {
+          res = await api.getSolverComparison(run.scenario_id, {
+            include_client_results: false,
+          })
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 404)) throw err
+          res = await api.compareSolvers({
+            scenario_id: run.scenario_id,
+            include_client_results: false,
+          })
+        }
+        setComparison(res)
+      } catch (err) {
+        setComparison(null)
+        setError(err instanceof ApiError ? err.message : 'Falha ao comparar os solvers.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
     fetchComparison()
-  }, [])
+  }, [runId])
 
   const betterSolver = useMemo(() => comparison ? getBetterSolver(comparison) : null, [comparison])
   const highlightedMetric = useMemo<'objective' | 'time' | null>(() => {
