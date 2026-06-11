@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -28,7 +28,7 @@ from app.modules.simulacao.repository import simulation_repository
 
 class OptimizationService:
     def _utc_now_iso(self) -> str:
-        return datetime.utcnow().isoformat(timespec="seconds") + "Z"
+        return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     def _comparison_dir(self, scenario_id: int) -> Path:
         directory = Path(get_settings().storage_dir) / "solver_comparisons" / f"scenario-{scenario_id}"
@@ -128,11 +128,13 @@ class OptimizationService:
         *,
         scenario_ids: Optional[List[str]] = None,
         objective_tolerance: Optional[float] = None,
+        actor_id: str = "anonymous",
     ) -> Dict[str, Any]:
         try:
             return validate_essential_benchmarks(
                 scenario_ids=scenario_ids,
                 objective_tolerance=objective_tolerance,
+                requested_by=actor_id,
             )
         except ValueError as exc:
             raise bad_request(str(exc)) from exc
@@ -488,6 +490,7 @@ class OptimizationService:
         *,
         include_client_results: bool = True,
         max_client_results: Optional[int] = None,
+        actor_id: str = "anonymous",
     ) -> Dict[str, Any]:
         scenario = self._scenario_or_404(db, scenario_id)
         rows = self._dataset_rows(db, scenario.dataset_id)
@@ -507,6 +510,7 @@ class OptimizationService:
         full_payload = {
             "comparison_id": str(uuid.uuid4()),
             "created_at": self._utc_now_iso(),
+            "requested_by": actor_id,
             "scenario_id": scenario.id,
             "dataset_id": scenario.dataset_id,
             "storage_path": None,

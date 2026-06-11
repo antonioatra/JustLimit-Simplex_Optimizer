@@ -40,10 +40,10 @@ export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizin
             type="button"
             disabled={isOptimizing}
             onClick={() => setSolver('dantzig_wolfe')}
-            className={`rounded-md px-4 py-2 text-[13px] font-bold transition-colors max-[640px]:flex-1 ${
+            className={`rounded-lg px-5 py-2.5 text-[13px] font-semibold transition-colors max-[640px]:flex-1 ${
               solver === 'dantzig_wolfe'
-                ? 'bg-[#0070f3] text-white'
-                : 'text-gray-500 hover:bg-gray-50 hover:text-gray-800'
+                ? 'bg-brand text-white'
+                : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
             } disabled:cursor-not-allowed disabled:opacity-60`}
           >
             Dantzig-Wolfe
@@ -52,10 +52,10 @@ export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizin
             type="button"
             disabled={isOptimizing}
             onClick={() => setSolver('highs')}
-            className={`rounded-md px-4 py-2 text-[13px] font-bold transition-colors max-[640px]:flex-1 ${
+            className={`rounded-lg px-5 py-2.5 text-[13px] font-semibold transition-colors max-[640px]:flex-1 ${
               solver === 'highs'
-                ? 'bg-[#0070f3] text-white'
-                : 'text-gray-500 hover:bg-gray-50 hover:text-gray-800'
+                ? 'bg-brand text-white'
+                : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
             } disabled:cursor-not-allowed disabled:opacity-60`}
           >
             HiGHS referência
@@ -67,14 +67,14 @@ export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizin
         <div className="flex flex-col gap-1.5">
           <label htmlFor="form-lgd" className="text-[13px] text-gray-500">LGD (Loss Given Default)</label>
           <div className="relative">
-            <input id="form-lgd" type="text" value={lgd} onChange={e => setLgd(e.target.value)} className="w-full h-11 px-4 border border-gray-300 rounded-md focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
+            <input id="form-lgd" type="text" value={lgd} onChange={e => setLgd(e.target.value)} className="w-full h-11 px-4 border border-gray-300 rounded-lg focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500">%</span>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="form-taxa-uso" className="text-[13px] text-gray-500">Taxa de Uso</label>
           <div className="relative">
-            <input id="form-taxa-uso" type="text" value={taxaUso} onChange={e => setTaxaUso(e.target.value)} className="w-full h-11 px-4 border border-gray-300 rounded-md focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
+            <input id="form-taxa-uso" type="text" value={taxaUso} onChange={e => setTaxaUso(e.target.value)} className="w-full h-11 px-4 border border-gray-300 rounded-lg focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500">%</span>
           </div>
         </div>
@@ -82,35 +82,35 @@ export function OptimizationParametersForm({ onImportCsv, onExecute, isOptimizin
           <label htmlFor="form-multiplos" className="text-[13px] text-gray-500">Ajustar limites para múltiplos de:</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
-            <input id="form-multiplos" type="text" value={multiplos} onChange={e => setMultiplos(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
+            <input id="form-multiplos" type="text" value={multiplos} onChange={e => setMultiplos(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-lg focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="form-piso" className="text-[13px] text-gray-500">Piso de Operacionalização</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
-            <input id="form-piso" type="text" value={piso} onChange={e => setPiso(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
+            <input id="form-piso" type="text" value={piso} onChange={e => setPiso(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-lg focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="form-volume-max" className="text-[13px] text-gray-500">Volume Máximo Total</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
-            <input id="form-volume-max" type="text" value={volumeMax} onChange={e => setVolumeMax(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
+            <input id="form-volume-max" type="text" value={volumeMax} onChange={e => setVolumeMax(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-lg focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="form-teto-min" className="text-[13px] text-gray-500">Teto Mínimo Concedido</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
-            <input id="form-teto-min" type="text" value={tetoMin} onChange={e => setTetoMin(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
+            <input id="form-teto-min" type="text" value={tetoMin} onChange={e => setTetoMin(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-lg focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="form-teto-max" className="text-[13px] text-gray-500">Teto Máximo Concedido</label>
           <div className="relative">
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">R$</span>
-            <input id="form-teto-max" type="text" value={tetoMax} onChange={e => setTetoMax(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-md focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
+            <input id="form-teto-max" type="text" value={tetoMax} onChange={e => setTetoMax(e.target.value)} className="w-full h-11 pl-10 pr-4 border border-gray-300 rounded-lg focus:border-brand focus:ring-1 focus:ring-brand outline-none text-gray-700" />
           </div>
         </div>
       </div>

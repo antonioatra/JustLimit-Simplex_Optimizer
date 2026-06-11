@@ -62,6 +62,18 @@ def calculate_solver_baselines(
     return base_inad_fisica, base_inad_financeira
 
 
+def baseline_inadimplencia_indisponivel(
+    flag_contrato: np.ndarray,
+    over30: np.ndarray,
+    limite_ofertado: np.ndarray,
+) -> bool:
+    try:
+        bases = calcular_bases(flag_contrato, over30, limite_ofertado)
+    except ValueError:
+        return True
+    return bases["base_inad_financeira"] <= 0.0
+
+
 def build_client_results(
     dataset_rows: List[Dict[str, Any]],
     limits: np.ndarray,
@@ -142,6 +154,7 @@ def evaluate_solution_viability(
             "financial_risk_lhs": 0.0,
             "inadimplencia_fisica": 0.0,
             "base_inad_fisica": 0.0,
+            "inadimplencia_baseline_fallback": False,
         }
 
     pd_arr = np.array([as_float(r.get("pd_produto")) for r in dataset_rows], dtype=np.float64)
@@ -166,6 +179,11 @@ def evaluate_solution_viability(
         over30,
         limite_ofertado,
         pd_arr,
+    )
+    inadimplencia_baseline_fallback = baseline_inadimplencia_indisponivel(
+        flag_contrato,
+        over30,
+        limite_ofertado,
     )
 
     eligible_limits = limits[idx]
@@ -222,4 +240,5 @@ def evaluate_solution_viability(
         "financial_risk_lhs": round(financial_risk_lhs, 12),
         "inadimplencia_fisica": round(float(inad_fisica), 12),
         "base_inad_fisica": round(float(base_inad_fisica), 12),
+        "inadimplencia_baseline_fallback": inadimplencia_baseline_fallback,
     }

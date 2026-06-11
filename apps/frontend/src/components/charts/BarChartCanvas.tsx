@@ -29,7 +29,7 @@ export function BarChartCanvas({ buckets, height = 300 }: BarChartCanvasProps) {
 
     const sketch = (p: p5) => {
       const pad = { left: 58, right: 20, top: 24, bottom: 46 }
-      const barTop = p.color('#06b2fc')
+      const barTop = p.color('#00aeef')
       const barBottom = p.color('#0284c7')
 
       let data: DistributionBucket[] = []
@@ -148,7 +148,7 @@ export function BarChartCanvas({ buckets, height = 300 }: BarChartCanvasProps) {
           }
           if (isHover) {
             p.noFill()
-            p.stroke('#005bac')
+            p.stroke('#0369a1')
             p.strokeWeight(2)
             p.rect(x, baseY - h, w, h, 4, 4, 0, 0)
           }

@@ -40,6 +40,26 @@ def test_validate_essential_benchmarks_checks_objective_and_constraints(tmp_path
     assert scenario["solvers"]["highs"]["feasible"] is True
 
 
+def test_essential_scenarios_distinguish_partner_from_equivalence(tmp_path):
+    report = validate_essential_benchmarks(storage_dir=tmp_path, requested_by="tester")
+
+    assert report["requested_by"] == "tester"
+    by_id = {scenario["scenario_id"]: scenario for scenario in report["scenarios"]}
+
+    partner = by_id["modelagem_csv_teste"]
+    assert partner["benchmark"]["is_partner_benchmark"] is True
+    assert "analise_sensibilidade_numeros.md" in partner["benchmark"]["source"]
+
+    equivalence = by_id["base_ref_M1_v2_amostra"]
+    assert equivalence["benchmark"]["is_partner_benchmark"] is False
+    assert "objective_vs_partner" not in equivalence["failed_checks"]
+    assert "reference_vs_partner" not in equivalence["failed_checks"]
+    assert equivalence["status"] == "PASSED"
+    dw_fo = equivalence["solvers"]["dantzig_wolfe"]["objective_function_value"]
+    highs_fo = equivalence["solvers"]["highs"]["objective_function_value"]
+    assert abs(dw_fo - highs_fo) <= equivalence["objective_tolerance"]
+
+
 def test_validate_essential_benchmarks_rejects_unknown_scenario(tmp_path):
     with pytest.raises(ValueError):
         validate_essential_benchmarks(

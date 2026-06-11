@@ -2,7 +2,7 @@ import csv
 import json
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -59,18 +59,20 @@ def default_essential_scenarios() -> List[BenchmarkScenario]:
         ),
         BenchmarkScenario(
             id="base_ref_M1_v2_amostra",
-            description="M1 essential sample with 1,000 rows used by the backend integration flow.",
+            description=(
+                "Amostra essencial M1 (1.000 linhas) do fluxo de integracao. Sem benchmark "
+                "numerico do parceiro disponivel: validado por equivalencia entre Dantzig-Wolfe "
+                "e HiGHS sobre o mesmo PL."
+            ),
             dataset_path=BENCHMARKS_DIR / "base_ref_M1_v2_amostra.csv",
             parameters=base_params,
-            partner_benchmark_objective_function_value=14606.42,
-            partner_benchmark_objective_value=97039.52,
-            partner_benchmark_source="scipy_highs_reference baseline for base_ref_M1_v2_amostra",
+            partner_benchmark_source="sem benchmark do parceiro - equivalencia DW vs HiGHS",
         ),
     ]
 
 
 def _utc_now_iso() -> str:
-    return datetime.utcnow().isoformat(timespec="seconds") + "Z"
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _load_csv_rows(path: Path) -> List[Dict[str, Any]]:
@@ -108,7 +110,8 @@ def _objective_target(scenario: BenchmarkScenario, reference_summary: Dict[str, 
         return {
             "objective_function_value": reference_summary["objective_function_value"],
             "objective_value": reference_summary["objective_value"],
-            "source": f"dynamic:{scenario.benchmark_solver}",
+            "source": scenario.partner_benchmark_source,
+            "is_partner_benchmark": False,
         }
     return {
         "objective_function_value": float(scenario.partner_benchmark_objective_function_value),
@@ -118,6 +121,7 @@ def _objective_target(scenario: BenchmarkScenario, reference_summary: Dict[str, 
             else None
         ),
         "source": scenario.partner_benchmark_source,
+        "is_partner_benchmark": True,
     }
 
 
@@ -138,6 +142,10 @@ def _modeling_adjustments(failed_checks: Iterable[str]) -> List[str]:
     if "objective_vs_partner" in failed:
         adjustments.append(
             "Investigar diferenca de FO contra o benchmark do parceiro, incluindo coeficientes da FO e limites superiores."
+        )
+    if "objective_value_vs_partner" in failed:
+        adjustments.append(
+            "A rentabilidade esperada ficou abaixo do benchmark do parceiro; revisar coeficientes da funcao objetivo de negocio."
         )
     if "objective_vs_reference" in failed:
         adjustments.append(
@@ -181,19 +189,25 @@ def validate_benchmark_scenario(
     candidate_fo = candidate_summary["objective_function_value"]
     reference_fo = reference_summary["objective_function_value"]
     target_fo = float(target["objective_function_value"])
+    has_partner_benchmark = bool(target["is_partner_benchmark"])
+    partner_objective_value = target["objective_value"] if has_partner_benchmark else None
 
     failed_checks: List[str] = []
     if not candidate_summary["feasible"]:
         failed_checks.append("candidate_constraints")
     if not reference_summary["feasible"]:
         failed_checks.append("benchmark_constraints")
-    if candidate_fo + tolerance < target_fo:
+    if has_partner_benchmark and candidate_fo + tolerance < target_fo:
         failed_checks.append("objective_vs_partner")
+    if (
+        partner_objective_value is not None
+        and candidate_summary["objective_value"] + tolerance < float(partner_objective_value)
+    ):
+        failed_checks.append("objective_value_vs_partner")
     if candidate_fo + tolerance < reference_fo:
         failed_checks.append("objective_vs_reference")
-    if scenario.partner_benchmark_objective_function_value is not None:
-        if abs(reference_fo - target_fo) > tolerance:
-            failed_checks.append("reference_vs_partner")
+    if has_partner_benchmark and abs(reference_fo - target_fo) > tolerance:
+        failed_checks.append("reference_vs_partner")
 
     status = "PASSED" if not failed_checks else "FAILED"
     return {
@@ -249,6 +263,7 @@ def validate_essential_benchmarks(
     storage_dir: Optional[Path] = None,
     scenarios: Optional[List[BenchmarkScenario]] = None,
     save: bool = True,
+    requested_by: Optional[str] = None,
 ) -> Dict[str, Any]:
     selected = scenarios or default_essential_scenarios()
     if scenario_ids:
@@ -269,6 +284,7 @@ def validate_essential_benchmarks(
     report = {
         "validation_id": str(uuid.uuid4()),
         "created_at": _utc_now_iso(),
+        "requested_by": requested_by or "anonymous",
         "storage_path": None,
         "status": "PASSED" if not failed else "FAILED",
         "total_scenarios": len(results),
