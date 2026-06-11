@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 from time import perf_counter
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -70,6 +70,12 @@ _COLUNAS_OTIMIZACAO = [
     "token",
 ]
 _TIPOS_CSV_OTIMIZACAO = {c: _TIPOS_CSV_VALIDACAO[c] for c in _COLUNAS_OTIMIZACAO}
+
+# A comparação DW × HiGHS é uma checagem técnica de equivalência entre os solvers.
+# Em datasets de produção (milhões de linhas) ela rodaria sobre o arquivo inteiro e
+# travaria a página. Acima deste limite a comparação roda sobre uma amostra, mantendo
+# o carregamento abaixo de 15s; o payload sinaliza isso para o front rotular.
+COMPARISON_MAX_ROWS = 200_000
 
 
 class OptimizationService:
@@ -148,22 +154,39 @@ class OptimizationService:
             raise bad_request("Scenario dataset is invalid.")
         return scenario
 
-    def _dataset_rows(self, db: Session, dataset_id: int) -> List[Dict[str, Any]]:
-        """Lê o dataset do arquivo (fonte da verdade) como lista de dicts.
+    def _comparison_rows(
+        self, db: Session, dataset_id: int
+    ) -> Tuple[List[Dict[str, Any]], int, int, bool]:
+        """Lê o dataset para a comparação multi-solver como lista de dicts.
 
-        O fluxo de comparação multi-solver (DW × HiGHS) opera em memória sobre
-        ``dataset_rows`` e roda em datasets de benchmark — materializar os dicts é
-        viável. O arquivo é lido com as mesmas colunas/tipos do fluxo REST.
+        Devolve ``(rows, total_rows, sample_size, sampled)``. Acima de
+        ``COMPARISON_MAX_ROWS`` o corte é empurrado para o leitor (não materializa o
+        arquivo inteiro) e a comparação roda sobre uma amostra — o que mantém o
+        carregamento da página rápido mesmo em datasets de milhões de linhas.
         """
         dataset = simulation_repository.get_dataset(db, dataset_id)
         if not dataset or not dataset.file_path or not Path(dataset.file_path).is_file():
             raise ValueError("Dataset file not found for scenario.")
-        dataset_df = ler_dataset(
-            dataset.file_path,
-            _COLUNAS_OTIMIZACAO,
-            tipos_csv=_TIPOS_CSV_OTIMIZACAO,
-        )
-        return dataset_df.to_dict("records")
+
+        caminho = dataset.file_path
+        if Path(caminho).suffix.lower() == ".parquet":
+            import pyarrow.parquet as pq
+
+            total_rows = pq.ParquetFile(caminho).metadata.num_rows
+            limite = COMPARISON_MAX_ROWS if total_rows > COMPARISON_MAX_ROWS else None
+            dataset_df = ler_dataset(
+                caminho, _COLUNAS_OTIMIZACAO, tipos_csv=_TIPOS_CSV_OTIMIZACAO, limite=limite
+            )
+        else:
+            dataset_df = ler_dataset(
+                caminho, _COLUNAS_OTIMIZACAO, tipos_csv=_TIPOS_CSV_OTIMIZACAO
+            )
+            total_rows = len(dataset_df)
+            if total_rows > COMPARISON_MAX_ROWS:
+                dataset_df = dataset_df.head(COMPARISON_MAX_ROWS)
+
+        sample_size = len(dataset_df)
+        return dataset_df.to_dict("records"), total_rows, sample_size, sample_size < total_rows
 
     def _scenario_parameters(self, scenario: Any) -> Dict[str, Any]:
         return {
@@ -609,7 +632,7 @@ class OptimizationService:
         max_client_results: Optional[int] = None,
     ) -> Dict[str, Any]:
         scenario = self._scenario_or_404(db, scenario_id)
-        rows = self._dataset_rows(db, scenario.dataset_id)
+        rows, total_rows, sample_size, sampled = self._comparison_rows(db, scenario.dataset_id)
         parameters = self._scenario_parameters(scenario)
 
         dw_output = run_selected_solver(
@@ -623,27 +646,36 @@ class OptimizationService:
             parameters=parameters,
         )
 
-        full_payload = {
+        summary = self._comparison_summary(dw_output, highs_output)
+        summary.update(
+            {"total_rows": total_rows, "sample_size": sample_size, "sampled": sampled}
+        )
+
+        payload = {
             "comparison_id": str(uuid.uuid4()),
             "created_at": self._utc_now_iso(),
             "scenario_id": scenario.id,
             "dataset_id": scenario.dataset_id,
             "storage_path": None,
             "solvers": {
-                "dantzig_wolfe": self._comparison_solver_payload(
-                    dw_output,
-                ),
-                "highs": self._comparison_solver_payload(
-                    highs_output,
-                ),
+                "dantzig_wolfe": self._comparison_solver_payload(dw_output),
+                "highs": self._comparison_solver_payload(highs_output),
             },
-            "comparison": self._comparison_summary(dw_output, highs_output),
-            "client_comparisons": self._client_limit_comparisons(
-                dw_output,
-                highs_output,
+            "comparison": summary,
+            # Os resultados por-cliente (e os deltas por token) só são montados/persistidos
+            # quando pedidos. No caminho da página (include_client_results=false) seriam
+            # milhões de linhas em JSON jogadas fora — então persistimos só o agregado.
+            "client_comparisons": (
+                self._client_limit_comparisons(dw_output, highs_output)
+                if include_client_results
+                else None
             ),
         }
-        saved = self._save_comparison_payload(full_payload)
+        if not include_client_results:
+            for solver_payload in payload["solvers"].values():
+                solver_payload["client_results"] = None
+
+        saved = self._save_comparison_payload(payload)
         return self._filter_comparison_payload(
             saved,
             include_client_results=include_client_results,

@@ -39,12 +39,17 @@ def ler_dataset(
     caminho: str,
     colunas: list[str],
     tipos_csv: Optional[dict[str, str]] = None,
+    limite: Optional[int] = None,
 ) -> pd.DataFrame:
     """Lê `colunas` de um arquivo .csv ou .parquet e devolve um DataFrame.
 
     `tipos_csv` (opcional) fixa o tipo de colunas do CSV por nome, garantindo que
     colunas potencialmente 100% em branco virem NULL→NaN de forma determinística,
     sem depender da inferência heurística do leitor de CSV.
+
+    `limite` (opcional) lê no máximo essa quantidade de linhas, empurrando o corte
+    para o leitor (não materializa o arquivo inteiro): no parquet, lê só os
+    primeiros lotes via ``iter_batches``; no CSV, aplica ``LIMIT``.
     """
     p = Path(caminho)
     extensao = p.suffix.lower()
@@ -59,6 +64,15 @@ def ler_dataset(
         _validar_identificador(coluna)
 
     if extensao == ".parquet":
+        if limite is not None:
+            import pyarrow.parquet as pq
+
+            lote = next(
+                pq.ParquetFile(p).iter_batches(batch_size=limite, columns=colunas),
+                None,
+            )
+            if lote is not None:
+                return lote.to_pandas()[colunas]
         return pd.read_parquet(p, columns=colunas)[colunas]
 
     projecao = ", ".join(f'"{c}"' for c in colunas)
@@ -75,6 +89,8 @@ def ler_dataset(
             leitor += f", types = {{{', '.join(pares)}}}"
         leitor += ")"
         consulta = f"SELECT {projecao} FROM {leitor}"
+        if limite is not None:
+            consulta += f" LIMIT {int(limite)}"
         return conexao.execute(consulta, [str(p)]).df()
     finally:
         conexao.close()
