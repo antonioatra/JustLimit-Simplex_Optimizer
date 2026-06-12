@@ -197,14 +197,22 @@ def calcular_bases(
     }
 
 
-def pos_processar_limites(l_continuo: np.ndarray) -> np.ndarray:
+def pos_processar_limites(
+    l_continuo: np.ndarray,
+    multiplo_limite: float = MULTIPLO_LIMITE,
+    limite_minimo: float = LIMITE_MINIMO,
+) -> np.ndarray:
     """Converte os limites contínuos do LP em limites operacionais discretos.
 
     O LP resolve para valores contínuos (ex: R$1.247,83). Essa função aplica:
     1. Clipa negativos para zero (por segurança numérica)
-    2. Arredonda para o múltiplo de R$50 imediatamente INFERIOR
-       (ex: R$1.247 → R$1.200, R$1.250 → R$1.250)
-    3. Zera limites abaixo do piso de R$200 (descarte operacional)
+    2. Arredonda para o múltiplo de ``multiplo_limite`` imediatamente INFERIOR
+       (ex: com múltiplo R$50, R$1.247 → R$1.200, R$1.250 → R$1.250)
+    3. Zera limites abaixo do piso ``limite_minimo`` (descarte operacional)
+
+    O múltiplo e o piso vêm do cenário (default: as constantes R$50/R$200), de modo
+    que o grid usado aqui é o MESMO que a checagem de viabilidade valida — senão uma
+    solução válida do solver seria reprovada como inviável.
 
     Por que arredondar para baixo e não para o mais próximo?
     --------------------------------------------------------
@@ -215,14 +223,17 @@ def pos_processar_limites(l_continuo: np.ndarray) -> np.ndarray:
     Parâmetros
     ----------
     l_continuo : (n,) array de limites contínuos (saída do solver DW)
+    multiplo_limite : passo do grid operacional (R$). Default: MULTIPLO_LIMITE.
+    limite_minimo : piso operacional (R$); abaixo dele o limite é zerado.
+        Default: LIMITE_MINIMO.
 
     Retorno
     -------
-    (n,) array de limites discretizados (múltiplos de R$50 ou zero)
+    (n,) array de limites discretizados (múltiplos de ``multiplo_limite`` ou zero)
     """
     l = np.maximum(l_continuo, 0.0)
-    l = np.floor(l / MULTIPLO_LIMITE) * MULTIPLO_LIMITE
-    return np.where(l < LIMITE_MINIMO, 0.0, l)
+    l = np.floor(l / multiplo_limite) * multiplo_limite
+    return np.where(l < limite_minimo, 0.0, l)
 
 
 def calcular_inadimplencia_fisica(

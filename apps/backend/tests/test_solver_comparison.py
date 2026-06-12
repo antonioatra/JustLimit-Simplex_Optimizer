@@ -184,6 +184,33 @@ def test_post_processing_ok_respeita_multiplo_do_cenario():
     assert nok["post_processing_ok"] is False
 
 
+@pytest.mark.parametrize("solver_name", ["dantzig_wolfe", "highs"])
+def test_solver_discretiza_no_grid_do_cenario_nao_padrao(solver_name):
+    """O solver arredonda os limites para o multiplo/piso do cenario, nao para as
+    constantes 50/200. Com cenario nao-padrao a viabilidade tem de continuar True.
+
+    As capacidades sao escolhidas para que o teto continuo caia FORA do grid
+    do cenario quando arredondado a 50: u=1275 -> 1250 (multiplo de 50, nao de 100)
+    e u=420 -> 400 (acima do piso 200 antigo, abaixo do piso 500 do cenario).
+    """
+    pytest.importorskip("scipy")
+    rows = [
+        _row("g1", pd_produto=0.08, delta_capacidade_pagamento=425.0),
+        _row("g2", pd_produto=0.08, delta_capacidade_pagamento=140.0),
+        _row("g3", pd_produto=0.08, delta_capacidade_pagamento=2000.0),
+    ]
+    params = {**_PARAMS, "multiplo_limite": 100, "limite_minimo": 500.0}
+    output = run_selected_solver(solver_name, rows, params)
+
+    assert output.metadata["feasible"] is True
+    assert output.metadata["viability"]["post_processing_ok"] is True
+    for item in output.client_results:
+        limite = float(item["novo_limite"])
+        if limite > 0.0:
+            assert limite >= 500.0
+            assert limite % 100 == 0
+
+
 def test_dantzig_wolfe_and_highs_match_objective_function_on_same_dataset():
     pytest.importorskip("scipy")
     dw_output = run_selected_solver("dantzig_wolfe", _dataset(), _PARAMS)
