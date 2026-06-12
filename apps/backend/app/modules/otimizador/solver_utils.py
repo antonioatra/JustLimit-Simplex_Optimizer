@@ -207,11 +207,13 @@ def evaluate_solution_viability(
     financial_risk_ok = bool(financial_risk_lhs <= tolerance)
     physical_risk_ok = bool(inad_fisica <= base_inad_fisica + tolerance)
 
+    limite_minimo = as_float(parameters.get("limite_minimo", LIMITE_MINIMO))
+    multiplo_limite = as_float(parameters.get("multiplo_limite", MULTIPLO_LIMITE))
     post_processing_ok = all(
         limit == 0.0
         or (
-            limit >= LIMITE_MINIMO
-            and abs(limit % MULTIPLO_LIMITE) <= tolerance
+            limit >= limite_minimo
+            and abs(limit % multiplo_limite) <= tolerance
         )
         for limit in limits
     )

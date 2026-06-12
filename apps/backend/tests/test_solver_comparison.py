@@ -1,5 +1,7 @@
 import csv
 import io
+import os
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,13 +11,20 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-import app.modules.otimizador.models  # noqa: F401
-import app.modules.resultados.models  # noqa: F401
-import app.modules.simulacao.models  # noqa: F401
-from app.core.database import Base, get_db
-from app.main import app
-from app.modules.otimizador.solver_runner import run_selected_solver
-from app.shared.csv_parser import REQUIRED_COLUMNS
+# Aponta a engine global do app para um SQLite isolado ANTES de importar app.main:
+# sem isso, TestClient(app) dispara o on_startup contra o Postgres padrao e os
+# testes de endpoint falham com OperationalError quando a stack Docker nao esta no ar.
+_TEMP = Path(tempfile.mkdtemp(prefix="solver-comparison-"))
+os.environ.setdefault("DATABASE_URL", f"sqlite:///{_TEMP / 'b.db'}")
+os.environ.setdefault("STORAGE_DIR", str(_TEMP / "storage"))
+
+import app.modules.otimizador.models  # noqa: E402,F401
+import app.modules.resultados.models  # noqa: E402,F401
+import app.modules.simulacao.models  # noqa: E402,F401
+from app.core.database import Base, get_db  # noqa: E402
+from app.main import app  # noqa: E402
+from app.modules.otimizador.solver_runner import run_selected_solver  # noqa: E402
+from app.shared.csv_parser import REQUIRED_COLUMNS  # noqa: E402
 
 
 _PARAMS = {
@@ -151,6 +160,28 @@ def test_selected_solvers_return_standard_metrics_and_feasible_solution(solver_n
     assert viability["eligibility_ok"] is True
     assert viability["post_processing_ok"] is True
     assert len(output.client_results) == len(_dataset())
+
+
+def test_post_processing_ok_respeita_multiplo_do_cenario():
+    """Viabilidade usa multiplo_limite/limite_minimo do cenario, nao constantes fixas."""
+    from app.modules.otimizador.solver_utils import evaluate_solution_viability
+
+    dataset_rows = [{
+        "pd_produto": 0.05,
+        "delta_capacidade_pagamento": 50000.0,
+        "flag_filtros": 0,
+        "flag_contrato": 0,
+        "over30mob3": 0,
+        "limite_ofertado": 0,
+    }]
+    client_results = [{"novo_limite": 210.0}]
+    base = {"limite_maximo": 25000.0, "volume_max": 100000.0, "limite_minimo": 200.0}
+
+    # 210 e multiplo de 30 (param do cenario), mas nao de 50 (constante antiga hardcoded).
+    ok = evaluate_solution_viability(dataset_rows, client_results, {**base, "multiplo_limite": 30})
+    assert ok["post_processing_ok"] is True
+    nok = evaluate_solution_viability(dataset_rows, client_results, {**base, "multiplo_limite": 50})
+    assert nok["post_processing_ok"] is False
 
 
 def test_dantzig_wolfe_and_highs_match_objective_function_on_same_dataset():
