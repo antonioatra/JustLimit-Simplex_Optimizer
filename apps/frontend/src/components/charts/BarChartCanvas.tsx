@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import p5 from 'p5'
-import { brl, int, compact } from '../../services/format'
+import { brl, int, pct, compact } from '../../services/format'
 import type { DistributionBucket } from '../../services/types'
 
 type BarChartCanvasProps = {
@@ -105,6 +105,9 @@ export function BarChartCanvas({ buckets, height = 300 }: BarChartCanvasProps) {
       const drawTooltip = (i: number) => {
         const d = data[i]
         const lines = [d.label, `Clientes: ${int(d.count)}`, `Limite médio: ${brl(d.limite_medio)}`, `Receita: ${brl(d.receita)}`]
+        if (d.aprovados !== undefined) {
+          lines.splice(2, 0, `% aprovado pelo modelo: ${pct((d.aprovados / Math.max(d.count, 1)) * 100)}`)
+        }
         p.textSize(12)
         p.textStyle(p.NORMAL)
         const w = Math.max(...lines.map((l) => p.textWidth(l))) + 22

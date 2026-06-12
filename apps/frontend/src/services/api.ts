@@ -121,7 +121,10 @@ export const api = {
   getComparison: (runId: string) =>
     request<ComparisonResponse>(`/simulacoes/${runId}/comparison`),
 
-  getDistributions: (runId: string, by: 'renda' | 'risco' | 'safra' | 'decisao' = 'renda') =>
+  getDistributions: (
+    runId: string,
+    by: 'renda' | 'risco' | 'safra' | 'decisao' | 'limite_atual' | 'limite_novo' = 'renda',
+  ) =>
     request<DistributionResponse>(`/simulacoes/${runId}/distributions?by=${by}`),
 
   getRiskReturnCurve: (runId: string) =>

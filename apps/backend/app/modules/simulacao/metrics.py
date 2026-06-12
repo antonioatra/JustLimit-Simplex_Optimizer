@@ -139,34 +139,46 @@ def calculate_distributions(
     lgd: float,
     taxa_uso: float,
     tempo_medio_meses: int = 1,
+    limite_minimo: float = LIMITE_MINIMO,
 ) -> Dict[str, List[Dict[str, Any]]]:
     """Compute bucket distributions for each dimension."""
     renda = _coluna_float(dataset_df, "renda_estimada")
     pd_arr = _coluna_float(dataset_df, "pd_produto")
     limite_atual = _coluna_float(dataset_df, "limite_ofertado")
     novo_limite = _novo_limite_arr(dataset_df, novo_limite)
+    aprovado = (novo_limite >= limite_minimo).astype(np.float64)
 
-    def _build(codigos: np.ndarray, rotulos: List[str]) -> List[Dict[str, Any]]:
+    def _build(
+        codigos: np.ndarray,
+        rotulos: List[str],
+        valor_medio: np.ndarray = None,
+    ) -> List[Dict[str, Any]]:
         """Agrega por código inteiro com np.bincount (O(N), sem groupby de strings).
 
         ``np.bincount`` acumula os pesos na ordem crescente das linhas — idêntico ao
         ``groupby(...).sum()`` —, então as somas float batem bit a bit. Só entram os
         grupos não-vazios e a ordem final é por rótulo (igual a ``sort=True``).
+        ``valor_medio`` pondera o ``limite_medio`` (default = ``novo_limite``); a
+        ``receita`` segue sempre baseada em ``novo_limite``.
         """
+        if valor_medio is None:
+            valor_medio = novo_limite
         k = len(rotulos)
         counts = np.bincount(codigos, minlength=k)
-        somas = np.bincount(codigos, weights=novo_limite, minlength=k)
+        soma_valor = np.bincount(codigos, weights=valor_medio, minlength=k)
+        soma_receita = soma_valor if valor_medio is novo_limite else np.bincount(codigos, weights=novo_limite, minlength=k)
+        soma_aprov = np.bincount(codigos, weights=aprovado, minlength=k)
         buckets = []
         for code in range(k):
             count = int(counts[code])
             if count == 0:
                 continue
-            limite_sum = float(somas[code])
             buckets.append({
                 "label": rotulos[code],
                 "count": count,
-                "limite_medio": _safe_div(limite_sum, count),
-                "receita": limite_sum * taxa_uso * INTERCHANGE * tempo_medio_meses,
+                "aprovados": int(round(float(soma_aprov[code]))),
+                "limite_medio": _safe_div(float(soma_valor[code]), count),
+                "receita": float(soma_receita[code]) * taxa_uso * INTERCHANGE * tempo_medio_meses,
             })
         buckets.sort(key=lambda b: b["label"])
         return buckets
@@ -178,6 +190,11 @@ def calculate_distributions(
     decisao_cod = np.where(
         novo_limite > limite_atual, 0, np.where(novo_limite < limite_atual, 1, 2)
     ).astype(np.intp)
+
+    edges_limite = [200.0, 500.0, 1000.0, 2000.0, 5000.0]
+    rotulos_limite = ["0–200", "200–500", "500–1k", "1k–2k", "2k–5k", ">5k"]
+    limite_atual_cod = np.digitize(limite_atual, edges_limite, right=False).astype(np.intp)
+    limite_novo_cod = np.digitize(novo_limite, edges_limite, right=False).astype(np.intp)
 
     if "safra_ref_uso" in dataset_df.columns:
         serie = dataset_df["safra_ref_uso"]
@@ -194,6 +211,8 @@ def calculate_distributions(
         "decisao": _build(
             decisao_cod, ["AUMENTAR_LIMITE", "REDUZIR_LIMITE", "MANTER_LIMITE"]
         ),
+        "limite_atual": _build(limite_atual_cod, rotulos_limite, valor_medio=limite_atual),
+        "limite_novo": _build(limite_novo_cod, rotulos_limite),
     }
 
 
