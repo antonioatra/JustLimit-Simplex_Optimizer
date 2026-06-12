@@ -1,8 +1,11 @@
 import type {
+  BenchmarkValidationRequest, BenchmarkValidationResponse,
   AuditLogResponse, ClientDetailResponse, ClientResultsPage, ClusterImpactResponse,
   ComparisonResponse, DatasetUploadResponse, DatasetValidationResponse, DistributionResponse,
-  ExportResponse, HistoryItem, OptimizationRunResponse, OptimizationStatusResponse,
-  RetryResponse, RiskReturnCurveResponse, ScenarioResponse, SimulationParametersInput, SimulationSummaryResponse,
+  ExportResponse, HistoryItem, OptimizationCompareRequest, OptimizationCompareResponse,
+  OptimizationCreateRequest, OptimizationRunResponse, OptimizationStatusResponse,
+  RetryResponse, RiskReturnCurveResponse, ScenarioResponse, SimulationParametersInput,
+  SimulationSummaryResponse, SolverChoice,
 } from './types'
 
 const ENV_BASE_URL = import.meta.env.VITE_API_BASE_URL
@@ -60,11 +63,11 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  startOptimization: (scenarioId: number) =>
+  startOptimization: (scenarioId: number, solver: SolverChoice = 'dantzig_wolfe') =>
     request<OptimizationRunResponse>('/otimizacoes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scenario_id: scenarioId }),
+      body: JSON.stringify({ scenario_id: scenarioId, solver } satisfies OptimizationCreateRequest),
     }),
 
   getOptimizationStatus: (runId: string) =>
@@ -79,13 +82,49 @@ export const api = {
   retryOptimization: (runId: string) =>
     request<RetryResponse>(`/otimizacoes/${runId}/retry`, { method: 'POST' }),
 
+  compareSolvers: (payload: OptimizationCompareRequest) =>
+    request<OptimizationCompareResponse>('/otimizacoes/comparar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  getSolverComparison: (
+    scenarioId: number | string,
+    params: { comparison_id?: string; include_client_results?: boolean; max_client_results?: number } = {},
+  ) => {
+    const q = new URLSearchParams()
+    if (params.comparison_id) q.set('comparison_id', params.comparison_id)
+    if (params.include_client_results !== undefined) {
+      q.set('include_client_results', String(params.include_client_results))
+    }
+    if (params.max_client_results !== undefined) {
+      q.set('max_client_results', String(params.max_client_results))
+    }
+    const suffix = q.toString() ? `?${q.toString()}` : ''
+    return request<OptimizationCompareResponse>(`/otimizacoes/comparar/${scenarioId}${suffix}`)
+  },
+
+  validateBenchmarks: (payload: BenchmarkValidationRequest = {}) =>
+    request<BenchmarkValidationResponse>('/otimizacoes/benchmark/validar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  getBenchmarkValidation: (validationId = 'latest') =>
+    request<BenchmarkValidationResponse>(`/otimizacoes/benchmark/validacoes/${validationId}`),
+
   getSummary: (runId: string) =>
     request<SimulationSummaryResponse>(`/simulacoes/${runId}/summary`),
 
   getComparison: (runId: string) =>
     request<ComparisonResponse>(`/simulacoes/${runId}/comparison`),
 
-  getDistributions: (runId: string, by: 'renda' | 'risco' | 'safra' | 'decisao' = 'renda') =>
+  getDistributions: (
+    runId: string,
+    by: 'renda' | 'risco' | 'safra' | 'decisao' | 'limite_atual' | 'limite_novo' = 'renda',
+  ) =>
     request<DistributionResponse>(`/simulacoes/${runId}/distributions?by=${by}`),
 
   getRiskReturnCurve: (runId: string) =>

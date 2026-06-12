@@ -38,8 +38,25 @@ def _ensure_schema_updates() -> None:
 
     scenario_columns = {column["name"] for column in inspector.get_columns("scenarios")}
     statements = []
+
+    if "datasets" in inspector.get_table_names():
+        dataset_columns = {c["name"] for c in inspector.get_columns("datasets")}
+        if "file_path" not in dataset_columns:
+            statements.append("ALTER TABLE datasets ADD COLUMN file_path VARCHAR(500)")
+
     if "volume_max" not in scenario_columns:
         statements.append("ALTER TABLE scenarios ADD COLUMN volume_max FLOAT")
+
+    if "optimization_runs" in inspector.get_table_names():
+        run_columns = {c["name"] for c in inspector.get_columns("optimization_runs")}
+        if "results_prefix" not in run_columns:
+            statements.append(
+                "ALTER TABLE optimization_runs ADD COLUMN results_prefix VARCHAR(500)"
+            )
+        if "results_ready" not in run_columns:
+            statements.append(
+                "ALTER TABLE optimization_runs ADD COLUMN results_ready BOOLEAN NOT NULL DEFAULT false"
+            )
 
     if not statements:
         return

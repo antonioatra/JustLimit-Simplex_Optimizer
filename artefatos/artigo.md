@@ -2,20 +2,23 @@
 
 **Autores:** Antônio Augusto Tavares Ribeiro André, Caroline Moraes Paz, João Vitor Furtado de Freitas, Leunam Sousa de Jesus, Marco Ruas Sales Peixoto, Nicole Riedla Paiva Neves e Rafael Ryu Tati Nakahara.
 
-##  1. Resumo
-##  2. Introdução
+## 1. Resumo
+
+&emsp; Este trabalho propõe um modelo de Programação Linear para recomendar limites pré-aprovados de cartão de crédito, problema relevante para instituições financeiras que precisam equilibrar retorno esperado, risco de inadimplência e capacidade de pagamento em carteiras massificadas. O modelo utiliza variáveis de risco, propensão de contratação, capacidade de pagamento e elegibilidade como entradas, formulando o limite de cada cliente como variável de decisão. A função objetivo maximiza o retorno líquido esperado, combinando receita de interchange, propensão de contratação e perda esperada, sujeita a restrições de volume global, inadimplência financeira, capacidade de pagamento e regras operacionais. A metodologia compreende pré-processamento, implementação do método Simplex validado contra o solver HiGHS, decomposição de Dantzig-Wolfe para escalabilidade, pós-processamento e validação cruzada. Os experimentos foram conduzidos em amostras pareadas de 150.000 clientes das safras M1 e M2. Os resultados mostraram que a restrição de volume foi o principal gargalo, com preços-sombra positivos em todos os cenários. O valor final foi 20,64% maior em M2 do que em M1, e os cenários com maior orçamento apresentaram ganhos superiores a 43%. Conclui-se que a formulação permite estruturar a política de concessão como um procedimento algorítmico explícito, com diagnóstico quantitativo das restrições ativas e compatível com exigências de explicabilidade regulatória.
+
+## 2. Introdução
 
 &emsp; A definição de limites pré-aprovados de cartão de crédito representa uma decisão estratégica para instituições financeiras, pois envolve o equilíbrio entre dois objetivos frequentemente conflitantes: ampliar o potencial de retorno da carteira e controlar a exposição à inadimplência. Em operações de crédito massificado, essa decisão precisa ser tomada para grandes bases de clientes, considerando perfis distintos de renda, comportamento financeiro, propensão de contratação e capacidade de pagamento. No contexto brasileiro, a relevância desse problema é reforçada pela expansão do mercado de cartões: segundo o Banco Central do Brasil, em junho de 2022 havia 84,7 milhões de clientes com saldo devedor em cartões de crédito, número 30,9% superior ao observado em junho de 2019 (AGÊNCIA BRASIL, 2023). Esse crescimento do mercado, combinado ao aumento da inadimplência no crédito livre destinado às famílias, evidencia a necessidade de decisões de concessão e ajuste de limites mais precisas e orientadas por dados.
 
-&emsp; Apesar dessa relevância, a definição de limites em larga escala ainda tende a ser conduzida, em muitos casos, por regras fixas de política ou por critérios empíricos apoiados na experiência das equipes de crédito. Segundo Thomas, Crook e Edelman (2017), em obra de referência consolidada sobre credit scoring e ainda amplamente citada na literatura de risco de crédito, decisões de concessão em instituições financeiras frequentemente combinam modelos estatísticos com políticas internas e regras de negócio definidas pelas áreas de risco e crédito, especialmente em operações massificadas. Embora tais práticas sejam operacionalmente simples, elas podem não explicitar uma função objetivo capaz de integrar, de forma sistemática, as variáveis que afetam simultaneamente risco e retorno. Em uma mesma carteira, clientes com bom potencial de contratação podem receber limites inferiores ao ideal, reduzindo a receita transacional esperada, enquanto clientes com maior exposição ao risco podem receber limites excessivos, ampliando perdas potenciais.
+&emsp; Apesar dessa relevância, a definição de limites em larga escala já conta, em muitas instituições, com o suporte de modelos estatísticos de scoring e políticas de concessão orientadas por dados. Segundo Thomas, Crook e Edelman (2017), em obra de referência consolidada sobre credit scoring e ainda amplamente citada na literatura de risco de crédito, decisões de concessão em instituições financeiras frequentemente combinam modelos estatísticos com políticas internas e regras de negócio definidas pelas áreas de risco e crédito, especialmente em operações massificadas. Embora tais abordagens permitam incorporar indicadores individuais de risco, elas tipicamente não estruturam uma função objetivo explícita que integre, de forma conjunta e auditável, variáveis de risco e retorno sob restrições globais de carteira — o que limita a análise quantitativa do custo de oportunidade associado às políticas de concessão. Em uma mesma carteira, clientes com bom potencial de contratação podem receber limites inferiores ao ideal, reduzindo a receita transacional esperada, enquanto clientes com maior exposição ao risco podem receber limites excessivos, ampliando perdas potenciais.
 
-&emsp; Nesse cenário, a Pesquisa Operacional oferece um caminho adequado para estruturar o problema como uma decisão de alocação ótima sob restrições. A Programação Linear permite representar o limite concedido a cada cliente como variável de decisão, associando-o a uma função objetivo voltada à maximização do retorno líquido esperado da carteira e a restrições relacionadas à capacidade de pagamento, elegibilidade, exposição ao risco e regras operacionais de negócio. Essa abordagem é adequada porque transforma critérios de política de crédito em restrições explícitas, permitindo otimizar simultaneamente risco e retorno.
+&emsp; Nesse cenário, a Pesquisa Operacional oferece um caminho adequado para estruturar o problema como uma decisão de alocação ótima sob restrições. A Programação Linear, em particular, permite representar o limite concedido a cada cliente como variável de decisão, associando-o a uma função objetivo voltada à maximização do retorno líquido esperado da carteira e a restrições relacionadas à capacidade de pagamento, elegibilidade, exposição ao risco e regras operacionais de negócio. A escolha da formulação linear é motivada por três razões: a relação entre limite concedido e retorno esperado é linearizável sob hipóteses operacionais razoáveis; a formulação preserva a interpretabilidade direta dos multiplicadores das restrições ativas como preços-sombra, que quantificam o custo de oportunidade de cada política; e o método Simplex produz soluções exatas e replicáveis, compatíveis com exigências de transparência em decisões automatizadas de crédito. Essa abordagem transforma critérios de política de crédito em restrições explícitas, possibilitando otimizar simultaneamente risco e retorno.
 
 &emsp; A lacuna aplicada que motiva este trabalho está na formulação de um modelo interpretável e reproduzível para apoiar a definição de limites pré-aprovados, conectando explicitamente risco, retorno e restrições de política em uma única estrutura matemática. Diferentemente de abordagens preditivas voltadas à construção de scores de crédito, este estudo assume que variáveis como probabilidade de inadimplência, propensão de contratação e capacidade de pagamento já estão disponíveis como parâmetros de entrada. Assim, o foco não está em prever o comportamento do cliente, mas em utilizar essas informações para recomendar limites individualizados de forma otimizada.
 
-&emsp; Com base nesse contexto, este trabalho propõe um modelo de otimização linear, resolvido pelo método Simplex, para apoiar a definição de limites pré-aprovados de cartão de crédito em uma base de clientes elegíveis. O modelo busca maximizar o retorno líquido esperado da carteira, considerando a receita transacional potencial, a propensão de contratação e a perda esperada por inadimplência, sem violar restrições de capacidade de pagamento, elegibilidade e controle de risco. Dessa forma, a proposta transforma uma decisão tradicionalmente apoiada em regras fixas em um procedimento algorítmico, estruturado e auditável, capaz de apoiar a análise de cenários e a calibração de políticas de crédito.
+&emsp; Com base nesse contexto, este trabalho propõe um modelo de otimização linear, resolvido pelo método Simplex, para apoiar a definição de limites pré-aprovados de cartão de crédito em uma base de clientes elegíveis. O modelo busca maximizar o retorno líquido esperado da carteira, considerando a receita transacional potencial, a propensão de contratação e a perda esperada por inadimplência, sem violar restrições de capacidade de pagamento, elegibilidade e controle de risco. Dessa forma, a proposta complementa as abordagens existentes de scoring e política de crédito ao introduzir uma função objetivo explícita de otimização, estruturada e auditável, capaz de apoiar a análise de cenários e a calibração quantitativa de políticas de concessão.
 
-##  3. Materiais e Métodos
+## 3. Materiais e Métodos
 
 Esta seção descreve os procedimentos adotados para o desenvolvimento e validação de um modelo de Programação Linear aplicado à recomendação de limites pré-aprovados de cartão de crédito. A metodologia foi organizada em oito etapas: (1) caracterização dos dados de entrada (Seção 3.1); (2) pré-processamento e definição da população elegível (Seção 3.2); (3) formulação matemática do problema (Seção 3.3); (4) implementação dos algoritmos de otimização, incluindo o método Simplex manual e a decomposição de Dantzig-Wolfe para escalabilidade (Seção 3.4); (5) pós-processamento das recomendações (Seção 3.5); (6) segmentação dos clientes para análise dos resultados (Seção 3.6); (7) arquitetura de implementação e infraestrutura de execução (Seção 3.7); e (8) validação algorítmica por testes unitários, cenários controlados e comparação com solver de referência (Seção 3.8).
 
@@ -34,7 +37,7 @@ Esta seção descreve os procedimentos adotados para o desenvolvimento e valida�
 
 ### 3.1. Contextualização e Origem dos Dados
 
-O estudo foi desenvolvido no contexto de um banco de varejo brasileiro com atuação em crédito massificado para pessoas físicas. A decisão modelada consiste em determinar o limite de crédito pré-aprovado a ser ofertado a clientes elegíveis ao produto cartão, considerando simultaneamente retorno esperado, risco de inadimplência, capacidade de pagamento e regras operacionais de concessão. A base de dados contém informações de diferentes safras de clientes correntistas elegíveis ao cartão de crédito, assumindo-se ausência de correlação entre clientes de safras distintas para fins de modelagem. Na análise exploratória, uma safra de referência apresentou 13.808.309 registros totais antes da seleção da amostra experimental, entretanto, o período calendário correspondente à safra não foi disponibilizado.
+O estudo foi desenvolvido no contexto de um banco de varejo brasileiro com atuação em crédito massificado para pessoas físicas. A decisão modelada consiste em determinar o limite de crédito pré-aprovado a ser ofertado a clientes elegíveis ao produto cartão, considerando simultaneamente retorno esperado, risco de inadimplência, capacidade de pagamento e regras operacionais de concessão. A base de dados contém informações de diferentes safras de clientes correntistas elegíveis ao cartão de crédito, assumindo-se ausência de correlação entre clientes de safras distintas para fins de modelagem. Na análise exploratória, uma safra de referência apresentou 13.808.309 registros totais antes da seleção da amostra experimental; entretanto, o período calendário correspondente à safra não foi disponibilizado.
 
 **Tabela 1: Variáveis utilizadas na modelagem**
 
@@ -252,9 +255,11 @@ A validação realizada nesta etapa deve ser interpretada como prova de conceito
 
 ## 4. Trabalhos Relacionados
 
-### 4.1. Trabalhos
+&emsp; Esta seção apresenta os trabalhos identificados como mais relevantes para o problema de otimização de limites de crédito. Foram selecionados estudos que formulam explicitamente o problema de definição de limite como uma decisão de otimização, incorporam métricas de risco de inadimplência e foram publicados em periódicos de impacto reconhecido em Pesquisa Operacional ou Finanças Quantitativas. A estratégia de busca bibliográfica está detalhada na Seção 4.3. A Seção 4.1 analisa os três estudos selecionados e a Seção 4.2 apresenta uma tabela comparativa com os critérios que distinguem cada abordagem.
 
-### Managing Credit Lines and Prices for Bank One Credit Cards
+### 4.1. Estudos analisados
+
+#### Managing Credit Lines and Prices for Bank One Credit Cards
 
 &emsp; Entre os trabalhos de maior impacto e recorrência de citações na literatura de
 otimização de limite de crédito com validação em ambiente real, destaca-se o
@@ -272,7 +277,7 @@ influenciam o uso do cartão e a lucratividade da instituição financeira
 utiliza processos de decisão de Markov (MDP) para selecionar limites de crédito
 e pontos de precificação para cada portador de cartão, com o objetivo de maximizar
 o valor presente líquido (NPV) da carteira, empregando informações históricas em
-nível de conta como, compras, pagamentos, lucratividade e risco de inadimplência,
+nível de conta, como compras, pagamentos, lucratividade e risco de inadimplência,
 para determinar as mudanças de limite e precificação (TRENCH et al., 2003).
 Em testes de benchmark competitivos realizados ao longo de mais de um ano, o
 modelo PORTICO superou o método vigente do banco, demonstrando potencial para
@@ -280,10 +285,12 @@ incremento de mais de 75 milhões de dólares anuais em lucro (TRENCH et al., 20
 
 &emsp; A semelhança com o projeto desenvolvido reside na estrutura central do problema:
 decisões de limite são tomadas de forma otimizada, balanceando retorno esperado
-e exposição ao risco de inadimplência (TRENCH et al., 2003). Diferentemente do
-presente projeto, Trench et al. (2003) não explicitam a formação do tableau de
-otimização nem permitem auditoria das etapas algorítmicas, uma vez que o PORTICO
-opera como sistema proprietário integrado a mecanismos externos de otimização.
+e exposição ao risco de inadimplência (TRENCH et al., 2003). A diferença central
+de abordagem reside no tipo de modelo adotado: o PORTICO emprega um MDP que
+captura a evolução dinâmica do comportamento do cliente ao longo do tempo, enquanto
+o presente projeto opta por uma formulação linear estática que produz soluções exatas
+com interpretação direta dos coeficientes e preços-sombra das restrições ativas
+a cada ciclo de execução.
 
 **Contribuições**
 
@@ -297,24 +304,24 @@ relevância prática.
 **Limitações**
 
 Entre as principais limitações identificadas, destacam-se: (1) a complexidade
-crescente com o número de estados, tipos de consumidores e períodos de tempo.
-Problema conhecido como "maldição da dimensionalidade"; (2) a exigência de grande
+crescente com o número de estados, tipos de consumidores e períodos de tempo,
+problema conhecido como "maldição da dimensionalidade"; (2) a exigência de grande
 volume de dados históricos para estimação confiável das probabilidades de
-transição entre estados; (3) a baixa transparência algorítmica do processo
-interno de otimização, não auditável por equipes operacionais; e (4) a
-dependência de mecanismos externos de otimização, sem implementação manual
-auditável do algoritmo (TRENCH et al., 2003).
+transição entre estados; (3) a operação como sistema proprietário, sem descrição
+explícita do processo interno de otimização na publicação; e (4) a dependência
+de mecanismos externos de otimização, cujos passos de resolução não são
+detalhados (TRENCH et al., 2003).
 
-### Optimization Strategy of Credit Line Management for Credit Card Business
+#### Optimization Strategy of Credit Line Management for Credit Card Business
 
 &emsp; Publicado na *Computers and Operations Research*, o trabalho de Sohn, Lim e Ju
 (2014) aborda diretamente o problema de definição ótima de limites de crédito
 visando a maximização do lucro líquido em operações de cartão de crédito. Sua
 inclusão se justifica por ser o trabalho mais diretamente comparável ao presente
-projeto em termos de formulação com uma incorporação explícita de probabilidade de
-inadimplência na função objetivo de otimização de limite, não tendo sido
-identificado na literatura recente trabalho de escopo equivalente publicado em
-periódico de igual impacto. Os autores aplicam modelos de regressão para estimar
+projeto em termos de formulação, por incorporar explicitamente a probabilidade de
+inadimplência na função objetivo de otimização de limite. Na literatura recente, não foi
+identificado trabalho de escopo equivalente publicado em periódico de igual impacto.
+Os autores aplicam modelos de regressão para estimar
 a probabilidade de inadimplência do cliente e o saldo atual como função do limite
 de crédito, utilizam uma árvore de regressão para identificar grupos de clientes
 com o mesmo limite atribuído e um algoritmo genético para encontrar o limite ótimo
@@ -325,11 +332,10 @@ de decisão representam limites por segmento de clientes, a função objetivo é
 baseada em lucro esperado e a probabilidade de inadimplência entra diretamente
 no modelo (SOHN; LIM; JU, 2014). Contudo, Sohn, Lim e Ju (2014) adotam
 metaheurística para explorar o espaço de solução, enquanto o presente projeto
-formula o problema como programação linear e implementa o método Simplex de
-forma manual e rastreável. O custo operacional de cada iteração do tableau no
-presente projeto cresce aproximadamente com o produto entre o número de
-restrições e o número de variáveis de decisão, o que representa comportamento
-computacional previsível e controlável para o porte da carteira modelada.
+formula o problema como programação linear e o resolve pelo método Simplex,
+obtendo soluções exatas e determinísticas. O custo computacional do método por
+iteração cresce com o produto entre o número de restrições e o número de variáveis
+de decisão, comportamento previsível e controlável para instâncias de médio porte.
 
 &emsp; O processo proposto pelos autores requer intervenções manuais e a estimação de
 custos ignora a perda esperada total decorrente da natureza rotativa do produto
@@ -356,16 +362,16 @@ automação; (3) o modelo ignora perdas esperadas pelo caráter rotativo da dív
 otimização torna o processo de resolução não integralmente rastreável
 (SOHN; LIM; JU, 2014).
 
-### Optimizing Credit Limit Adjustments Under Adversarial Goals Using Reinforcement Learning
+#### Optimizing Credit Limit Adjustments Under Adversarial Goals Using Reinforcement Learning
 
 &emsp; Publicado no *European Journal of Operational Research*, o trabalho de
 Alfonso-Sánchez et al. (2024) representa o estado da arte em gestão automatizada
 de limites de crédito. Os autores formulam o problema de ajuste de limite como
 um problema de otimização em que o lucro esperado é maximizado, equilibrando
 dois objetivos conflitantes: maximizar a receita da carteira e minimizar as
-provisões decorrentes de inadimplência. Pararesolver o problema, adotam 
+provisões decorrentes de inadimplência. Para resolver o problema, adotam 
 técnicas de aprendizado por reforço (RL) com estratégia de aprendizado 
-offline, treinada sobre dadoshistóricos de uma super-app latino-americana 
+offline, treinada sobre dados históricos de uma super-app latino-americana 
 que oferece produtos financeiros.
 
 &emsp; A formulação do problema é estruturalmente próxima à do presente projeto:
@@ -373,10 +379,10 @@ em ambos os casos, o objetivo é maximizar o resultado esperado da carteira
 sujeito a restrições de risco de inadimplência, e as decisões são tomadas em
 nível individual de cliente (ALFONSO-SÁNCHEZ et al., 2024). A diferença central
 está na abordagem de solução: Alfonso-Sánchez
-et al. (2024) adotam um agentede RL que aprende a política ótima por interação 
-com um simulador do ambiente,enquanto o presente projeto adota formulação 
-linear estática resolvida pelométodo Simplex implementado manualmente,
-priorizando rastreabilidade e auditabilidade sobre capacidade adaptativa dinâmica.
+et al. (2024) adotam um agente de RL que aprende a política ótima por interação 
+com um simulador do ambiente, enquanto o presente projeto adota formulação 
+linear estática resolvida pelo método Simplex, priorizando a interpretabilidade
+direta dos coeficientes e das restrições ativas sobre a capacidade adaptativa dinâmica.
 
 &emsp; O trabalho também evidencia uma lacuna relevante na literatura: a maioria dos
 estudos anteriores negligencia a natureza rotativa das exposições de cartão de
@@ -397,7 +403,7 @@ de super-app latino-americana.
 **Limitações**
 
 Entre as principais limitações identificadas, destacam-se: (1) a política de
-RL é aprendida por interação com um simulador, qualquer viés na construção
+RL é aprendida por interação com um simulador; assim, qualquer viés na construção
 do simulador propaga-se para a política resultante; (2) o processo de aprendizado
 não é diretamente auditável ou interpretável por equipes operacionais não
 especializadas em RL; (3) a abordagem requer infraestrutura computacional
@@ -410,18 +416,17 @@ da política para outros contextos ou carteiras exige retreinamento completo
 | Critério | Trench et al. (2003) | Sohn, Lim e Ju (2014) | Alfonso-Sánchez et al. (2024) | Projeto desenvolvido |
 |:---|:---:|:---:|:---:|:---:|
 | Objetivo | Maximizar NPV da carteira | Maximizar lucro líquido por grupo | Maximizar lucro esperado com controle de provisão | Maximizar resultado esperado do limite |
-| Método de otimização | MDP | Algoritmo Genético + Regressão | Aprendizado por Reforço (*offline*) | Programação Linear — Simplex manual |
+| Método de otimização | MDP | Algoritmo Genético + Regressão | Aprendizado por Reforço (*offline*) | Programação Linear (Simplex) |
 | Complexidade computacional | Alta | Média | Alta (treinamento de agente) | Proporcional ao produto restrições × variáveis por iteração |
 | Horizonte temporal | Dinâmico | Estático | Dinâmico | Estático |
 | Controle de risco | APR + inadimplência | PD por grupo | Provisão IFRS 9 + inadimplência | PD individual ponderada por taxa média histórica de inadimplência |
-| Solver manual implementado | Não | Não | Não | Sim |
-| Transparência algorítmica | Baixa | Média | Baixa | Alta |
-| Rastreabilidade do tableau | Não aplicável | Não aplicável | Não aplicável | Sim — pivôs auditáveis |
+| Solução exata e determinística | Sim (MDP) | Não (metaheurística) | Não (política RL) | Sim (Simplex) |
+| Algoritmo de resolução descrito na publicação | Não | Parcial | Não | Sim |
+| Decisão em nível individual por cliente | Sim | Não (por grupo) | Sim | Sim |
+| Preços-sombra das restrições reportados | Não | Não | Não | Sim |
 | Dependência de mecanismo externo | Sim | Sim | Sim | Parcial (validação via HiGHS) |
 | Pós-processamento operacional | Parcial | Não | Não | Sim |
 | Validação cruzada | Benchmark interno | Não descrito | Dados reais de super-app | Sim (scipy / HiGHS) |
-| Interpretabilidade operacional | Baixa | Média | Baixa | Alta |
-| Reprodutibilidade acadêmica | Baixa | Média | Baixa | Alta |
 | Escala de aplicação | Carteira real de banco | Grupos simulados | Dados reais de super-app | Carteira real de parceiro institucional |
 
 ### 4.3. Estratégia de Busca Bibliográfica
@@ -447,8 +452,117 @@ ScienceDirect, SpringerLink, INFORMS PubsOnline e ResearchGate.
 *"credit line management Markov decision process"*.
 
 ## 5. Resultados
+
+&emsp; Esta seção apresenta os resultados obtidos com a aplicação do modelo de otimização sobre duas safras de clientes, organizando a análise de acordo com dois objetivos experimentais: (i) verificar se a restrição global de volume de crédito, representada por `volume_max`, atua como fator limitante da solução; e (ii) observar como o modelo se comporta diante de dois tipos de variação, uma temporal, associada à mudança da safra M1 para a safra M2, e outra paramétrica, associada à alteração de premissas globais do cenário.
+
+&emsp; Antes da apresentação dos indicadores, é importante delimitar a escala do experimento. Os valores de `volume_max` utilizados nesta bateria são propositalmente restritivos: R$ 10.000 nos cenários base e R$ 15.000 nos cenários de sensibilidade para uma amostra pareada de 150.000 clientes. Isso equivale, respectivamente, a cerca de R$ 0,07 e R$ 0,10 de orçamento médio por cliente amostrado, valores incompatíveis com uma política operacional ampla de concessão. Portanto, os resultados desta seção devem ser interpretados principalmente como teste do comportamento do modelo sob escassez severa de orçamento, e não como simulação de uma régua real de aprovação em carteira massificada. Essa escolha explica, desde o início, por que todos os cenários aprovam apenas 2 clientes.
+
+&emsp; As safras M1 e M2 possuem 500.000 registros cada uma e compartilham os mesmos tokens de clientes. Para tornar a comparação entre períodos mais controlada, adotou-se uma amostragem pareada: foram sorteados 150.000 tokens comuns às duas safras, preservando o mesmo conjunto de clientes nas execuções. A partir dessa amostra, o **recorte A** corresponde às observações da safra M1, enquanto o **recorte B** corresponde às observações da safra M2. Dessa forma, a comparação A versus B isola, dentro dos limites dos dados disponíveis, o efeito da mudança de safra, pois a composição da amostra permanece constante.
+
+&emsp; Inicialmente, o modelo foi executado nos recortes A e B mantendo os parâmetros globais de referência: LGD igual a 0,80, `volume_max` igual a R$ 10.000, taxa de uso igual a 0,75, taxa de interchange igual a 0,0175, tempo médio igual a 22 meses e limite máximo individual igual a R$ 25.000. Em seguida, foram definidos dois cenários de sensibilidade. O cenário **A2** utiliza a mesma safra do recorte A, mas com LGD igual a 0,90 e `volume_max` igual a R$ 15.000. O cenário **B2** utiliza a mesma safra do recorte B com esses mesmos parâmetros alterados. Assim, A versus A2 mede a sensibilidade paramétrica na safra M1, B versus B2 mede a sensibilidade paramétrica na safra M2, e a comparação entre os incrementos A2 - A e B2 - B indica se o efeito da mudança de parâmetros é consistente entre as safras.
+
+&emsp; A escolha de alterar `volume_max` foi orientada pela análise dos preços-sombra dos cenários base. Nos dois recortes, a restrição de volume total permaneceu ativa após o pós-processamento, com preço-sombra de 0,132992 no cenário A e 0,160496 no cenário B. Em contrapartida, a restrição de inadimplência financeira apresentou preço-sombra igual a zero nos dois casos. Esse resultado indica que, sob os parâmetros base, o principal limitador da solução ótima foi o orçamento global de crédito, e não a restrição financeira de risco. Por esse motivo, os cenários alternativos aumentaram `volume_max` em 50%, de R$ 10.000 para R$ 15.000, combinando essa expansão com um estresse conservador de LGD, de 0,80 para 0,90.
+
+**Tabela 4: Resultados agregados dos cenários de otimização**
+
+| Cenário | Safra | LGD | `volume_max` | Elegíveis | Aprovados | Volume final | Valor final | Inadimplência física | Preço-sombra de `volume_max` |
+|:---|:---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A_base_M1 | M1 | 0,80 | R$ 10.000,00 | 34.382 | 2 | R$ 9.950,00 | R$ 1.354,45 | 2,2375% | 0,132992 |
+| B_base_M2 | M2 | 0,80 | R$ 10.000,00 | 41.816 | 2 | R$ 9.950,00 | R$ 1.633,97 | 2,0375% | 0,160496 |
+| A2_sens_M1 | M1 | 0,90 | R$ 15.000,00 | 34.382 | 2 | R$ 14.950,00 | R$ 1.938,18 | 2,2375% | 0,127871 |
+| B2_sens_M2 | M2 | 0,90 | R$ 15.000,00 | 41.816 | 2 | R$ 14.950,00 | R$ 2.350,87 | 2,0375% | 0,153832 |
+
+<div align="center"> <sup>Fonte: elaborado pelos autores a partir dos resultados agregados dos cenários A, B, A2 e B2.</sup> </div>
+
+![Figura 1: Resultados dos cenários de otimização](../assets/artigo/resultados_cenarios_otimizacao.png)
+
+<div align="center"> <sup>Figura 1: Comparação entre volume aprovado, valor final da função objetivo, clientes elegíveis, clientes aprovados e preço-sombra da restrição de volume.</sup> </div>
+
+&emsp; A Tabela 4 e a Figura 1 mostram que a restrição de volume global foi praticamente consumida em todos os cenários. Nos cenários base, o volume final aprovado foi de R$ 9.950, frente a um `volume_max` de R$ 10.000. Nos cenários de sensibilidade, o volume final foi de R$ 14.950, frente a um `volume_max` de R$ 15.000. A diferença residual de R$ 50 decorre da regra operacional de arredondamento dos limites em múltiplos de R$ 50 e reforça que a solução ficou encostada no teto global disponível. Esse comportamento é compatível com os preços-sombra positivos da restrição de volume, pois um preço-sombra positivo indica que a ampliação marginal do orçamento de crédito tenderia a aumentar o valor da função objetivo.
+
+&emsp; Na comparação **A versus B**, os parâmetros globais são mantidos constantes e a diferença observada decorre da mudança de safra. O recorte B apresentou 41.816 clientes elegíveis, contra 34.382 no recorte A, uma diferença de 7.434 clientes, equivalente a 21,62% a mais. Apesar disso, ambos os cenários aprovaram apenas 2 clientes e consumiram o mesmo volume final de R$ 9.950. O valor final da função objetivo, entretanto, foi maior em B: R$ 1.633,97 contra R$ 1.354,45 em A, aumento de R$ 279,52, ou 20,64%. Além disso, a inadimplência física final foi menor em B, com 2,0375% contra 2,2375% em A. Em termos econômicos, isso indica que, para o mesmo conjunto de clientes e sob as mesmas regras, a safra M2 apresentou uma combinação mais favorável de elegibilidade, risco e retorno esperado entre os poucos clientes selecionados pelo orçamento disponível.
+
+&emsp; A comparação **A versus A2** avalia a sensibilidade do modelo na safra M1 quando se aumenta `volume_max` e, simultaneamente, se aplica um LGD mais conservador. O número de elegíveis permaneceu em 34.382, pois a população de entrada e as regras de elegibilidade não foram alteradas. O número de aprovados também permaneceu em 2, mas o volume final aumentou de R$ 9.950 para R$ 14.950. O valor final da função objetivo passou de R$ 1.354,45 para R$ 1.938,18, crescimento de R$ 583,73, ou 43,10%. Como a LGD maior reduz a rentabilidade unitária esperada dos clientes, o aumento do resultado não decorre de uma premissa econômica mais favorável, mas da liberação de orçamento global adicional. Ainda assim, o preço-sombra de `volume_max` permaneceu positivo, embora tenha caído de 0,132992 para 0,127871, redução de 3,85%, indicando que a restrição de volume continuou ativa mesmo após a expansão do teto.
+
+&emsp; A comparação **B versus B2** apresenta comportamento semelhante na safra M2. O número de elegíveis permaneceu em 41.816 e o número de aprovados continuou igual a 2, enquanto o volume final aumentou de R$ 9.950 para R$ 14.950. O valor final da função objetivo cresceu de R$ 1.633,97 para R$ 2.350,87, acréscimo de R$ 716,91, ou 43,88%. O preço-sombra de `volume_max` diminuiu de 0,160496 para 0,153832, queda de 4,15%, mas permaneceu acima de zero. Portanto, mesmo com o aumento de 50% no orçamento global e com a LGD mais severa, a safra M2 continuou limitada pela disponibilidade de volume, e não pela restrição financeira de inadimplência.
+
+&emsp; A inadimplência física permanece idêntica entre A e A2 e entre B e B2 porque a composição da carteira aprovada não muda: em cada safra, os mesmos 2 clientes continuam sendo selecionados, apenas com limites maiores após a expansão de `volume_max`. Como a métrica física é calculada pela média de $PD_i$ dos clientes aprovados multiplicada por $\rho$, alterações de LGD afetam a função objetivo e a perda esperada, mas não alteram essa taxa enquanto o conjunto de clientes aprovados permanecer constante.
+
+**Tabela 5: Incrementos dos cenários de sensibilidade em relação aos cenários base**
+
+| Comparação | Variação de `volume_max` | Variação do volume final | Variação do valor final | Crescimento do valor final | Variação do preço-sombra |
+|:---|---:|---:|---:|---:|---:|
+| A2 - A (M1) | +R$ 5.000,00 | +R$ 5.000,00 | +R$ 583,73 | +43,10% | -3,85% |
+| B2 - B (M2) | +R$ 5.000,00 | +R$ 5.000,00 | +R$ 716,91 | +43,88% | -4,15% |
+
+<div align="center"> <sup>Fonte: elaborado pelos autores a partir dos resultados agregados dos cenários A, B, A2 e B2.</sup> </div>
+
+![Figura 2: Incrementos dos cenários de sensibilidade](../assets/artigo/incrementos_sensibilidade_otimizacao.png)
+
+<div align="center"> <sup>Figura 2: Comparação do ganho incremental de valor final entre as safras M1 e M2 após a expansão de `volume_max` e o aumento de LGD.</sup> </div>
+
+&emsp; A Tabela 5 e a Figura 2 evidenciam a consistência do efeito paramétrico entre safras. Em ambos os casos, a alteração dos parâmetros elevou o volume final em R$ 5.000 e preservou o número de aprovados. Entretanto, o ganho de valor final foi maior na safra M2: B2 - B resultou em R$ 716,91, enquanto A2 - A resultou em R$ 583,73. A diferença de R$ 133,18 indica que o mesmo aumento de orçamento gerou retorno incremental 22,81% maior em M2 do que em M1. Essa diferença é coerente com a comparação base A versus B, na qual M2 já apresentava maior valor objetivo e maior preço-sombra da restrição de volume.
+
+&emsp; O módulo de segmentação descrito na Seção 3.6 foi concebido como etapa de pós-processamento analítico, isto é, ele não participa da otimização nem altera a solução do Dantzig-Wolfe. Nesta bateria específica, contudo, a segmentação por score, renda e faixa etária não foi reportada como tabela de resultados, pois cada cenário aprovou apenas 2 clientes. Uma desagregação por segmento nesse contexto produziria células praticamente unitárias e não permitiria inferência operacional sobre perfis de carteira. Assim, a ausência de tabela segmentada deve ser interpretada como limitação desta execução restritiva, e não como limitação estrutural do módulo. Para uma avaliação empírica da segmentação, seria necessário executar cenários com `volume_max` compatível com aprovações em maior escala.
+
+&emsp; É válido ressaltar que M1 e M2 foram executadas separadamente, sem empilhamento no mesmo run REST, para evitar distorções decorrentes de tokens repetidos nas métricas agregadas. O uso do mesmo conjunto de 150.000 tokens em todas as execuções reduz o ruído amostral e torna as comparações pareadas mais defensáveis.
+
+&emsp; Em síntese, os resultados estão alinhados aos objetivos do experimento. Primeiro, a restrição `volume_max` mostrou-se efetivamente restritiva: o volume aprovado ficou praticamente igual ao teto global nos quatro cenários, e o preço-sombra da restrição de volume permaneceu positivo em todas as execuções. Segundo, a comparação temporal entre A e B mostrou que a mudança de safra altera o potencial de retorno do modelo mesmo com os mesmos clientes e os mesmos parâmetros globais. Terceiro, a comparação paramétrica entre A/A2 e B/B2 mostrou que a expansão do orçamento aumenta o valor final da solução, mesmo quando combinada a uma LGD mais conservadora. A manutenção de apenas 2 clientes aprovados em todos os cenários reforça que os valores de `volume_max` analisados são mais adequados para demonstrar o comportamento restritivo do modelo do que para representar uma política operacional ampla de concessão.
+
 ## 6. Análise e discussão
-## 7. Conclusão 
+
+### 6.1. Resultados em relação aos objetivos do trabalho
+
+&emsp; O objetivo central deste trabalho foi estruturar a decisão de concessão de limites pré-aprovados como um problema de otimização linear explícito, capaz de integrar risco, retorno e restrições de política em uma única formulação matemática e produzir diagnósticos quantitativos sobre o custo de cada restrição ativa. Os resultados obtidos permitem avaliar em que medida esse objetivo foi atingido e quais aspectos da solução merecem aprofundamento.
+
+&emsp; O comportamento do preço-sombra da restrição de volume total (`volume_max`) é o resultado mais diretamente alinhado ao objetivo declarado. Nos cenários base, os preços-sombra foram de 0,132992 para a safra M1 e de 0,160496 para a safra M2. Esses valores têm interpretação operacional direta: cada R$ 1,00 adicional no orçamento global de crédito tenderia a gerar, respectivamente, R$ 0,13 e R$ 0,16 de acréscimo no retorno esperado da carteira. Esse tipo de informação quantitativa sobre o custo marginal de cada restrição de política não é produzido por abordagens que aplicam modelos preditivos de scoring sem uma etapa explícita de otimização — nestas, o resultado esperado da carteira não vem acompanhado de diagnóstico sobre o custo de cada restrição ativa. A decisão de expandir ou reduzir o orçamento global passa a ter uma métrica associada, auditável e reproduzível a cada ciclo de execução.
+
+&emsp; A restrição de inadimplência financeira, por sua vez, apresentou preço-sombra igual a zero em todos os cenários, indicando que essa restrição não se tornou ativa sob os parâmetros testados. Esse resultado não representa uma falha do modelo, mas revela uma característica do experimento: o orçamento global foi exaurido antes que qualquer composição de portfólio violasse o teto de risco financeiro. Na prática, o risco foi controlado passivamente pela escassez de volume, e não pela restrição de inadimplência. Em um cenário com `volume_max` suficientemente amplo para acomodar toda a população elegível, a restrição de inadimplência poderia se tornar ativa e o preço-sombra correspondente se tornaria positivo. Esse comportamento latente da restrição de risco é relevante para a calibração operacional do modelo, pois indica que o controle explícito de inadimplência só se torna determinante quando o orçamento deixa de ser o principal fator limitante.
+
+&emsp; A comparação temporal entre os recortes A e B demonstra que o modelo captura diferenças de potencial de carteira entre safras mesmo quando o conjunto de clientes e os parâmetros globais são mantidos constantes. O valor final da função objetivo foi R$ 279,52, ou 20,64%, maior em M2 do que em M1. Como detalhado na Seção 5, essa diferença reflete uma combinação mais favorável de elegibilidade, risco e retorno esperado na safra M2: maior número de clientes elegíveis (41.816 contra 34.382) e menor taxa de inadimplência física (2,04% contra 2,24%), o que permitiu ao solver selecionar clientes com retorno esperado superior sob o mesmo orçamento. Essa sensibilidade à safra é coerente com o objetivo de apoiar a calibração de políticas de crédito ao longo do tempo: executado a cada ciclo, o modelo oferece uma medida comparável do potencial de retorno da base, sem depender de julgamento subjetivo.
+
+&emsp; A análise de sensibilidade paramétrica, por sua vez, revelou consistência entre safras. O incremento de retorno gerado pela expansão de `volume_max` de R$ 10.000 para R$ 15.000, combinada ao aumento de LGD de 0,80 para 0,90, foi de R$ 583,73 em M1 e de R$ 716,91 em M2. A diferença de R$ 133,18 entre os incrementos é coerente com a diferença de preço-sombra observada nos cenários base: como M2 apresentava maior preço-sombra desde o início, era esperado que a expansão do orçamento gerasse retorno incremental maior nessa safra. Essa consistência interna reforça a confiabilidade do comportamento do solver entre execuções.
+
+&emsp; Em conjunto, esses resultados indicam que o objetivo central foi atingido: o modelo integra risco, retorno e restrições de política em uma única formulação matemática, produzindo preços-sombra operacionalmente interpretáveis e comportamento consistente entre safras e cenários. A demonstração empírica ampliada — em particular a análise segmentada prevista na Seção 3.6 — permanece como extensão a ser realizada, condicionada à calibração do orçamento para um volume de aprovações representativo da base elegível.
+
+### 6.2. Comparação com trabalhos relacionados
+
+&emsp; A tabela comparativa da Seção 4.2 sintetiza as dimensões comparativas entre o presente trabalho e as três referências selecionadas. A análise a seguir discute os pontos de convergência e divergência mais relevantes.
+
+&emsp; Em relação a Trench et al. (2003), a diferença fundamental está no horizonte temporal. O modelo de Markov adotado pelos autores captura a evolução dinâmica do comportamento do cliente ao longo do tempo, permitindo decisões de ajuste de limite que consideram transições entre estados de risco. O presente trabalho adota horizonte estático, o que simplifica a formulação e reduz o custo computacional, mas limita a capacidade de modelar clientes que migram de perfil após a concessão inicial. Em contrapartida, a formulação de Programação Linear oferece interpretabilidade direta dos coeficientes da função objetivo e dos multiplicadores das restrições, característica ausente em modelos de decisão sequencial como o MDP.
+
+&emsp; A comparação com Sohn, Lim e Ju (2014) evidencia uma diferença de granularidade. Os autores operam sobre grupos de clientes com características semelhantes, maximizando o lucro líquido agregado por grupo. O presente trabalho resolve o problema no nível individual: cada cliente recebe uma variável de decisão própria, com limites superior e inferior derivados de suas características específicas. Essa granularidade tem implicação direta na interpretabilidade operacional da saída, pois a recomendação pode ser rastreada até os coeficientes individuais de risco e propensão de cada cliente. A desvantagem relativa está na ausência de modelagem de interações dentro de grupos, como efeitos de concentração de risco em segmentos específicos.
+
+&emsp; Do ponto de vista dos resultados empíricos, a diferença é ainda mais acentuada. Sohn, Lim e Ju (2014) conseguem demonstrar ganhos diferenciados por segmento de cliente porque operam com volume e base suficientes para que múltiplos grupos acumulem aprovações. No presente trabalho, o valor de `volume_max` adotado nos experimentos — entre R$ 10.000 e R$ 15.000 sobre uma amostra pareada de 150.000 clientes — resultou em apenas 2 clientes aprovados por safra, o que inviabiliza qualquer análise por segmento. Esse contraste não invalida a formulação, mas evidencia que a capacidade analítica do modelo só se realiza plenamente quando o orçamento é calibrado para gerar um volume de aprovações representativo da diversidade da base.
+
+&emsp; Em relação a Alfonso-Sánchez et al. (2024), a distinção mais relevante é a natureza do modelo de comportamento. O aprendizado por reforço adotado pelos autores trata explicitamente a adversarialidade: clientes podem reagir à política de limite, e o agente aprende uma política ótima considerando esse comportamento adaptativo. A formulação linear proposta não modela reação do cliente e assume que os parâmetros de entrada, probabilidade de inadimplência e propensão de contratação, são estáticos ao longo do ciclo de decisão. Essa hipótese é defensável em contextos de curto prazo, mas pode subestimar o risco em carteiras com alta rotatividade de comportamento. Em contrapartida, o modelo produz soluções exatas e determinísticas, com interpretação direta dos preços-sombra das restrições ativas e descrição explícita do processo de resolução — propriedades que a abordagem de aprendizado por reforço não oferece nativamente.
+
+&emsp; Em síntese, o presente trabalho não supera as referências em sofisticação do modelo de risco nem em capacidade de capturar dinâmicas temporais. Seu posicionamento diferenciado está na combinação de características que as três referências não reúnem simultaneamente: solução exata e determinística, descrição explícita do processo de resolução e pós-processamento operacional documentado — incluindo arredondamento de limites, verificação de regras de negócio, extração de preços-sombra e análise de sensibilidade paramétrica. Essas propriedades tornam a abordagem mais adequada a contextos em que a explicabilidade da decisão de crédito é uma exigência regulatória ou institucional, mesmo que o modelo de risco subjacente seja mais simples do que os adotados nos trabalhos comparados. Em termos de resultado empírico, o presente trabalho ainda é mais limitado que as referências, mas avança na interpretação quantitativa das restrições de política via preços-sombra — dimensão que os trabalhos comparados não exploram com o mesmo nível de detalhe operacional.
+
+### 6.3. Discussão e possíveis aplicações
+
+&emsp; O cenário de aplicação mais imediato do modelo proposto não é a substituição direta da decisão de concessão, mas o apoio à calibração de política de crédito antes da execução de uma safra. Os preços-sombra produzidos pelo solver fornecem à equipe de risco uma medida quantitativa do custo de oportunidade associado ao orçamento global: reduzir `volume_max` em R$ 1.000 implica uma perda previsível de retorno esperado proporcional ao preço-sombra vigente. Essa informação é produzida automaticamente a cada execução e pode orientar decisões de alocação de orçamento entre produtos ou segmentos de carteira sem exigir reexecução manual de cenários.
+
+&emsp; Uma segunda aplicação relevante está na auditabilidade regulatória das decisões de crédito. O tableau do Simplex é auditável pivô a pivô, e cada recomendação de limite pode ser rastreada até os coeficientes da função objetivo e os valores das restrições ativas. Em um ambiente regulatório que exige explicabilidade das decisões automatizadas de crédito, essa propriedade representa uma vantagem estrutural sobre modelos baseados em aprendizado de máquina, cujas decisões são difíceis de justificar individualmente.
+
+&emsp; Quanto às limitações que devem ser consideradas em qualquer extensão do modelo, destacam-se cinco. As três primeiras são estruturais e independem dos parâmetros experimentais adotados. A primeira é o horizonte estático: o modelo não captura a evolução do comportamento do cliente após a concessão e, portanto, não reage a mudanças de risco ao longo do ciclo de crédito. A segunda é a hipótese de independência entre clientes: a formulação não modela correlação de portfólio, de modo que inadimplências simultâneas em clientes de mesmo segmento podem gerar perdas maiores do que as previstas pela perda esperada individual. A terceira é a dependência da qualidade dos parâmetros de entrada: a solução ótima é tão confiável quanto os scores de probabilidade de inadimplência e de propensão de contratação fornecidos como parâmetros; o modelo não estima essas variáveis e assume que estão disponíveis com precisão suficiente.
+
+&emsp; As duas limitações restantes são diretamente relacionadas entre si e emergem da configuração experimental adotada. A quarta é a sensibilidade ao valor de `volume_max`: orçamentos muito restritivos em relação à base elegível produzem soluções degeneradas, nas quais poucos clientes concentram todo o volume disponível, limitando a utilidade analítica dos resultados. Essa limitação é, por sua vez, a causa direta da quinta: a ausência de validação segmentada. Embora a formulação permita a segmentação da base por perfil de cliente — como proposto na Seção 3.6 —, os experimentos realizados não apresentam resultados desagregados por segmento, uma vez que o volume de aprovações obtido nos cenários testados é insuficiente para tornar essa análise estatisticamente significativa. Em conjunto, essas duas limitações apontam para o mesmo ponto de melhoria prioritário: a calibração do orçamento para um nível compatível com a diversidade da base elegível.
+
+&emsp; As extensões mais naturais do trabalho apontam em quatro direções. A primeira, de curto prazo e diretamente motivada pela quinta limitação, é a execução de cenários com `volume_max` significativamente maior — da ordem de R$ 1 milhão a R$ 5 milhões —, o que geraria aprovações suficientes para viabilizar a análise segmentada prometida na Seção 3.6 e não demonstrada na Seção 5. A segunda é a incorporação de horizonte dinâmico, seguindo a linha de Trench et al. (2003), para modelar a evolução do portfólio ao longo de múltiplos ciclos de safra. A terceira é a integração com um módulo de estimação de probabilidade de inadimplência e de propensão de contratação, fechando o pipeline de ponta a ponta e eliminando a dependência de scores externos. A quarta, de caráter mais próximo da implantação do que do desenvolvimento algorítmico, é a validação empírica posterior: comparar os limites recomendados pelo modelo com a inadimplência e a contratação efetivamente observadas em safras subsequentes, avaliando o desempenho da carteira otimizada fora da amostra de calibração. Essas extensões preservariam a estrutura de Programação Linear e a interpretabilidade dos resultados, adicionando progressivamente capacidade analítica e preditiva sem abrir mão da explicabilidade que caracteriza a abordagem proposta.
+
+## 7. Conclusão
+
+&emsp; Este trabalho propôs e implementou um modelo de Programação Linear, resolvido pelo método Simplex com extensão via decomposição de Dantzig-Wolfe para escalabilidade, voltado à recomendação de limites pré-aprovados de cartão de crédito. A contribuição central foi formular o problema de concessão como uma decisão de alocação ótima sob restrições explícitas, complementando abordagens existentes de scoring ao introduzir uma função objetivo que integra risco e retorno de forma conjunta, e produzindo preços-sombra que quantificam o custo marginal de cada restrição de política.
+
+&emsp; Os resultados obtidos confirmam o comportamento esperado da abordagem em duas dimensões. Algoritmicamente, o método Simplex convergiu para soluções equivalentes ao solver de referência HiGHS sob tolerância de $10^{-6}$, e a decomposição de Dantzig-Wolfe viabilizou a execução sobre bases na ordem de $10^6$ clientes. Experimentalmente, sobre amostras pareadas de 150.000 clientes em duas safras, o valor da função objetivo foi 20,64% maior em M2 do que em M1 sob os mesmos parâmetros, com preços-sombra de 0,132992 e 0,160496 para a restrição de volume. Em todos os cenários, apenas 2 clientes foram aprovados e o volume final ficou encostado no teto global: R$ 9.950 dos R$ 10.000 disponíveis nos cenários base e R$ 14.950 dos R$ 15.000 nos cenários de sensibilidade. A análise de sensibilidade demonstrou ganhos de 43,10% em M1 e 43,88% em M2 com a expansão do orçamento global, com o incremento 22,81% maior na safra de maior potencial — comportamento internamente consistente com os preços-sombra dos cenários base. Esses números evidenciam que `volume_max` foi o gargalo principal em todas as execuções e que os experimentos realizados têm caráter demonstrativo do comportamento do modelo sob condições restritivas, não representando uma política operacional ampla de concessão de crédito.
+
+&emsp; As implicações desses resultados para aplicação prática e o posicionamento do trabalho frente à literatura foram discutidos na Seção 6. Em síntese, a abordagem não rivaliza com referências de maior sofisticação dinâmica, como MDP ou aprendizado por reforço, mas ocupa um nicho específico: solução exata e determinística com interpretabilidade direta das restrições via preços-sombra, propriedades relevantes em contextos de explicabilidade regulatória das decisões de crédito.
+
+&emsp; Para trabalhos futuros, quatro extensões são prioritárias: a validação empírica posterior, comparando os limites recomendados pelo modelo com a inadimplência e a contratação efetivamente observadas em safras subsequentes, de modo a verificar se a carteira recomendada apresenta desempenho fora da amostra experimental conforme o esperado; a execução de experimentos com `volume_max` calibrado para escala operacional real, viabilizando a análise segmentada e avaliando o potencial de carteira em condições próximas ao ambiente produtivo; a incorporação de horizonte dinâmico via processo de decisão de Markov para capturar a evolução do comportamento do cliente ao longo do ciclo de crédito; e a integração de um módulo de estimação de probabilidade de inadimplência e propensão de contratação, eliminando a dependência de scores externos.
+
+&emsp; Em sua forma atual, o trabalho estabelece que é possível estruturar a política de concessão de limites como um procedimento algorítmico com função objetivo explícita, cujos parâmetros de restrição têm interpretação operacional direta via preços-sombra. Essa propriedade, que complementa abordagens de scoring sem substituí-las, e que contrasta com modelos de caixa-preta por oferecer diagnóstico quantitativo de cada restrição ativa, representa a contribuição central do trabalho e o ponto de partida para as extensões que ampliarão sua aplicabilidade prática.
+
 ## 8. Referências
 
 AGÊNCIA BRASIL. *Mercado de cartão de crédito cresce 30,9% entre 2019 e 2022*. Brasília, 28 maio 2023. Disponível em: https://agenciabrasil.ebc.com.br/economia/noticia/2023-05/mercado-de-cartao-de-credito-cresce-309-entre-2019-e-2022. Acesso em: 26 maio 2026.
@@ -458,17 +572,17 @@ goals using reinforcement learning. *European Journal of Operational Research*,
 Amsterdam, v. 315, n. 2, p. 802–817, 2024.
 DOI: 10.1016/j.ejor.2023.12.025.
 
-BLAND, Robert G. New finite pivoting rules for the simplex method. *Mathematics of Operations Research*, v. 2, n. 2, p. 103-107, 1977. DOI 10.1287/moor.2.2.103.
+BLAND, Robert G. New finite pivoting rules for the simplex method. *Mathematics of Operations Research*, v. 2, n. 2, p. 103-107, 1977. DOI: 10.1287/moor.2.2.103.
 
-DANTZIG, George B. *Linear Programming and Extensions*. Princeton: Princeton University Press, 1963. DOI 10.7249/R366.
+DANTZIG, George B. *Linear Programming and Extensions*. Princeton: Princeton University Press, 1963. DOI: 10.7249/R366.
 
-DANTZIG, George B.; WOLFE, Philip. Decomposition principle for linear programs. *Operations Research*, v. 8, n. 1, p. 101-111, 1960. DOI 10.1287/opre.8.1.101.
+DANTZIG, George B.; WOLFE, Philip. Decomposition principle for linear programs. *Operations Research*, v. 8, n. 1, p. 101-111, 1960. DOI: 10.1287/opre.8.1.101.
 
-GOLUB, Gene H.; VAN LOAN, Charles F. *Matrix Computations*. 4. ed. Baltimore: Johns Hopkins University Press, 2013. DOI 10.56021/9781421407944.
+GOLUB, Gene H.; VAN LOAN, Charles F. *Matrix Computations*. 4. ed. Baltimore: Johns Hopkins University Press, 2013. DOI: 10.56021/9781421407944.
 
-LÜBBECKE, Marco E.; DESROSIERS, Jacques. Selected topics in column generation. *Operations Research*, v. 53, n. 6, p. 1007-1023, 2005. DOI 10.1287/opre.1050.0234.
+LÜBBECKE, Marco E.; DESROSIERS, Jacques. Selected topics in column generation. *Operations Research*, v. 53, n. 6, p. 1007-1023, 2005. DOI: 10.1287/opre.1050.0234.
 
-THOMAS, Lyn C.; CROOK, Jonathan; EDELMAN, David. *Credit Scoring and Its Applications*. 2. ed. Philadelphia: SIAM, 2017. DOI 10.1137/1.9781611974560.
+THOMAS, Lyn C.; CROOK, Jonathan; EDELMAN, David. *Credit Scoring and Its Applications*. 2. ed. Philadelphia: SIAM, 2017. DOI: 10.1137/1.9781611974560.
 
 TRENCH, M. S. et al. Managing credit lines and prices for Bank One credit cards.
 *Interfaces*, Hanover, v. 33, n. 5, p. 4–21, 2003.
@@ -477,4 +591,3 @@ DOI: 10.1287/inte.33.5.4.19245.
 SOHN, S. Y.; LIM, K. T.; JU, Y. Optimization strategy of credit line management
 for credit card business. *Computers and Operations Research*, Oxford, v. 48,
 p. 81–88, 2014. DOI: 10.1016/j.cor.2014.02.021.
-

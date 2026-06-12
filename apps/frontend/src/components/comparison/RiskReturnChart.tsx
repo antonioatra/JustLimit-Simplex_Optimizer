@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import { ScatterChart, Scatter, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { api, ApiError } from '../../services/api'
 import { getCurrentRunId } from '../../services/session'
 import type { RiskReturnPoint } from '../../services/types'
+import { RiskReturnCanvas } from './RiskReturnCanvas'
 
 export function RiskReturnChart() {
   const [points, setPoints] = useState<RiskReturnPoint[]>([])
   const [loading, setLoading] = useState(true)
   const [aguardando, setAguardando] = useState(false)
+  const [fetchError, setFetchError] = useState(false)
 
   useEffect(() => {
     const fetchData = async () => {
@@ -25,6 +26,7 @@ export function RiskReturnChart() {
           setAguardando(true)
         } else {
           console.error(err)
+          setFetchError(true)
         }
       } finally {
         setLoading(false)
@@ -35,32 +37,39 @@ export function RiskReturnChart() {
 
   return (
     <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col min-h-[350px]">
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-5">
         <h3 className="font-bold text-gray-800 text-[15px]">Curva Risco vs. Retorno</h3>
-        <button className="text-gray-400 hover:text-gray-600">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-        </button>
+        <p className="mt-1 text-[12px] text-gray-500">
+          Cada ponto é um grupo de clientes (decil). Da esquerda para a direita, o risco aumenta;
+          a altura mostra o retorno esperado.
+        </p>
       </div>
 
       <div className="flex-1">
         {loading ? (
-          <div className="text-center text-gray-500 py-10">Carregando dados do gráfico...</div>
+          <div className="text-center text-gray-500 py-10">Carregando…</div>
+        ) : fetchError ? (
+          <div className="py-10 text-center text-sm text-danger">Não foi possível carregar os dados.</div>
         ) : aguardando ? (
           <div className="text-center text-gray-400 py-10 text-sm">Aguardando resultados</div>
         ) : points.length > 0 ? (
-          <ResponsiveContainer width="100%" height={320}>
-            <ScatterChart>
-              <XAxis type="number" dataKey="pd_medio" name="PD" />
-              <YAxis type="number" dataKey="rentabilidade" name="Rentabilidade" />
-              <Tooltip cursor={{ strokeDasharray: '3 3' }} />
-              <Scatter
-                data={[...points].sort((a, b) => a.pd_medio - b.pd_medio)}
-                fill="#0070f3"
-                line={{ stroke: '#0070f3', strokeWidth: 2 }}
-                lineType="joint"
-              />
-            </ScatterChart>
-          </ResponsiveContainer>
+          <>
+            <RiskReturnCanvas points={points} height={320} />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="flex items-center gap-2 text-[12px] font-medium text-gray-600">
+                <span>Menor risco</span>
+                <span
+                  className="h-2.5 w-24 rounded-full"
+                  style={{ background: 'linear-gradient(90deg, #00aeef, #ff4757)' }}
+                  aria-hidden="true"
+                />
+                <span>Maior risco</span>
+              </div>
+              <p className="text-[11px] text-gray-400">
+                Passe o cursor sobre um ponto para ver os detalhes; clique para fixá-lo.
+              </p>
+            </div>
+          </>
         ) : (
           <div className="text-center text-gray-500 py-10">Sem dados para exibir.</div>
         )}

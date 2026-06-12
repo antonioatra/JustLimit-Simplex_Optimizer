@@ -1,7 +1,8 @@
-import type { SimulationParametersInput } from './types'
+import type { NormalizedSolver, SimulationParametersInput } from './types'
 
 /** Valores como o formulário os mantém (strings BR: "45.5", "15.000,00", "50,00"). */
 export interface ParametersForm {
+  solver?: NormalizedSolver
   lgd: string
   taxaUso: string
   multiplos: string

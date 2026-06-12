@@ -14,6 +14,7 @@ os.environ["STORAGE_DIR"] = str(_TEMP_ROOT / "storage")
 os.environ.setdefault("CELERY_BROKER_URL", "memory://")
 os.environ.setdefault("CELERY_RESULT_BACKEND", "cache+memory://")
 
+import pyarrow as pa
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -21,11 +22,13 @@ from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 
 import app.modules.resultados.models  # noqa: F401 — registers models with Base
+import app.modules.simulacao.models  # noqa: F401 — alvos das FKs (scenarios/datasets)
 from app.core.database import Base, get_db
 from app.main import app
-from app.modules.resultados.models import OptimizationClientResult
+from app.modules.otimizador.models import OptimizationRun
 from app.modules.resultados.repository import results_repository
 from app.modules.resultados.service import results_service
+from app.shared.storage import caminho_resultados, escrever_resultados
 
 
 
@@ -64,22 +67,43 @@ def client(session_factory):
 
 
 def _seed_client_result(sf, run_id: str) -> None:
-    """Insere um resultado de cliente para o run, usando a mesma sessão do get_db."""
+    """Grava o parquet de resultados e o run que o referencia (via results_prefix)."""
+    caminho = caminho_resultados(run_id)
+    escrever_resultados(
+        caminho,
+        pa.Table.from_pylist(
+            [
+                {
+                    "token": "TK-1",
+                    "safra_ref_uso": "M1",
+                    "score_interno": 800,
+                    "pd_produto": 0.08,
+                    "renda_estimada": 5000.0,
+                    "delta_capacidade_pagamento": 2000.0,
+                    "limite_atual": 1000.0,
+                    "novo_limite": 1500.0,
+                    "variacao_absoluta": 500.0,
+                    "variacao_percentual": 0.5,
+                    "decil_risco": "D1",
+                    "perfil_risco": "baixo",
+                    "decisao": "aumento",
+                    "receita_esperada": 100.0,
+                    "perda_esperada": 20.0,
+                    "rentabilidade_esperada": 80.0,
+                }
+            ]
+        ),
+    )
     db = sf()
     try:
         db.add(
-            OptimizationClientResult(
-                run_id=run_id,
-                token="TK-1",
-                limite_atual=1000.0,
-                novo_limite=1500.0,
-                variacao_absoluta=500.0,
-                variacao_percentual=0.5,
-                decisao="aumento",
-                receita_esperada=100.0,
-                perda_esperada=20.0,
-                rentabilidade_esperada=80.0,
-                raw_data={},
+            OptimizationRun(
+                id=run_id,
+                job_id=f"job-{run_id}",
+                scenario_id=1,
+                dataset_id=1,
+                status="COMPLETED",
+                results_prefix=caminho,
             )
         )
         db.commit()

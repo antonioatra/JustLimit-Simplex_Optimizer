@@ -42,7 +42,22 @@ export function CustomerDetailPage() {
         const res = await api.getClienteDetalhe(runId, customerToken)
         setData(res)
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Erro ao carregar dados do cliente.')
+        if (err instanceof ApiError && err.status === 404) {
+          // 404 logo após o run pode significar que o detalhe por-cliente ainda
+          // está sendo gravado em background; distingue isso de "não encontrado".
+          try {
+            const status = await api.getOptimizationStatus(runId)
+            setError(
+              status.results_ready === false
+                ? 'Resultados individuais ainda sendo processados. Tente novamente em instantes.'
+                : 'Cliente não encontrado para este run.',
+            )
+          } catch {
+            setError('Cliente não encontrado para este run.')
+          }
+        } else {
+          setError(err instanceof ApiError ? err.message : 'Erro ao carregar dados do cliente.')
+        }
       } finally {
         setLoading(false)
       }
@@ -52,15 +67,15 @@ export function CustomerDetailPage() {
 
   if (loading) return (
     <PageShell eyebrow="Histórico > Detalhe do Cliente" title={`Token: ${customerToken}`}>
-      <div className="text-gray-500 py-10 text-center">Carregando dados...</div>
+      <div className="text-gray-500 py-10 text-center">Carregando…</div>
     </PageShell>
   )
 
   if (error) return (
     <PageShell eyebrow="Histórico > Detalhe do Cliente" title={`Token: ${customerToken}`}>
-      <div className="text-red-600 py-10 text-center text-sm">{error}</div>
+      <div className="text-danger py-10 text-center text-sm">{error}</div>
       <div className="mt-4 text-center">
-        <Link to="/historico" className="text-[#00a8ff] font-bold hover:underline text-sm">
+        <Link to="/historico" className="text-brand font-bold hover:underline text-sm">
           ← Voltar para a Tabela de Histórico
         </Link>
       </div>
@@ -81,7 +96,7 @@ export function CustomerDetailPage() {
           <div>
             <h3 className="text-gray-500 text-sm font-medium mb-1">Perfil de Risco Atual</h3>
             <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-[#00a8ff]"></div>
+              <div className="w-3 h-3 rounded-full bg-brand"></div>
               <span className="font-bold text-gray-800 text-lg">{data.perfil_risco ?? '-'}</span>
             </div>
           </div>
@@ -104,9 +119,9 @@ export function CustomerDetailPage() {
             <div className="text-gray-500 text-[13px] font-medium mb-1">Limite Atual</div>
             <div className="font-bold text-2xl text-gray-800">{brl(data.limite_atual)}</div>
           </div>
-          <div className="bg-[#00a8ff]/5 rounded-xl p-5 shadow-sm border border-[#00a8ff]/20 flex flex-col justify-center">
-            <div className="text-[#00a8ff] font-bold text-[13px] mb-1">Novo Limite Sugerido</div>
-            <div className="font-bold text-2xl text-[#00a8ff]">{brl(data.novo_limite)}</div>
+          <div className="bg-brand/5 rounded-xl p-5 shadow-sm border border-brand/20 flex flex-col justify-center">
+            <div className="text-brand font-bold text-[13px] mb-1">Novo Limite Sugerido</div>
+            <div className="font-bold text-2xl text-brand">{brl(data.novo_limite)}</div>
           </div>
           <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col justify-center">
             <div className="text-gray-500 text-[13px] font-medium mb-1">Score Interno</div>
@@ -116,7 +131,7 @@ export function CustomerDetailPage() {
           </div>
           <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col justify-center">
             <div className="text-gray-500 text-[13px] font-medium mb-1">Delta Cap. Pagamento</div>
-            <div className={`font-bold text-2xl ${typeof data.delta_capacidade_pagamento === 'number' && data.delta_capacidade_pagamento < 0 ? 'text-red-600' : 'text-gray-800'}`}>
+            <div className={`font-bold text-2xl ${typeof data.delta_capacidade_pagamento === 'number' && data.delta_capacidade_pagamento < 0 ? 'text-danger' : 'text-gray-800'}`}>
               {brl(data.delta_capacidade_pagamento)}
             </div>
           </div>
@@ -160,7 +175,7 @@ export function CustomerDetailPage() {
         </section>
 
         <div className="mt-2">
-          <Link to="/historico" className="text-[#00a8ff] font-bold hover:underline text-sm flex items-center gap-2 inline-flex">
+          <Link to="/historico" className="text-brand font-bold hover:underline text-sm flex items-center gap-2 inline-flex">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
             Voltar para a Tabela de Histórico
           </Link>

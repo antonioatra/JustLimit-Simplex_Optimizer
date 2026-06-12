@@ -54,10 +54,29 @@ export interface ScenarioResponse {
   created_at: string
 }
 
+export type SolverChoice =
+  | 'dantzig_wolfe'
+  | 'dw'
+  | 'dantzig-wolfe'
+  | 'simplex'
+  | 'highs'
+  | 'scipy_highs'
+  | 'scipy-highs'
+  | 'referencia'
+  | 'reference'
+
+export type NormalizedSolver = 'dantzig_wolfe' | 'highs'
+
 export type OptimizationStatus =
   | 'PENDING' | 'QUEUED' | 'VALIDATING_DATASET' | 'RUNNING_OPTIMIZATION'
   | 'SAVING_RESULTS' | 'CALCULATING_METRICS' | 'MATERIALIZING_RESULTS'
   | 'COMPLETED' | 'FAILED' | 'CANCELED'
+
+export interface OptimizationCreateRequest {
+  scenario_id: number
+  user_id?: string | null
+  solver?: SolverChoice
+}
 
 export interface OptimizationRunResponse {
   run_id: string
@@ -67,7 +86,13 @@ export interface OptimizationRunResponse {
   status: OptimizationStatus
   solver_name?: string | null
   objective_value?: number | null
+  requested_solver?: NormalizedSolver | null
+  execution_time_ms?: number | null
+  feasible?: boolean | null
   error_message?: string | null
+  // false enquanto a tabela de resultados por-cliente ainda está sendo gravada
+  // (a run já pode estar COMPLETED com sumário/métricas disponíveis).
+  results_ready?: boolean
   metadata: Record<string, unknown>
 }
 
@@ -76,6 +101,7 @@ export interface OptimizationStatusResponse {
   job_id: string
   status: OptimizationStatus
   error_message?: string | null
+  results_ready?: boolean
 }
 
 export interface RetryResponse {
@@ -83,6 +109,93 @@ export interface RetryResponse {
   job_id: string
   status: OptimizationStatus
   celery_task_id: string
+}
+
+export interface OptimizationCompareRequest {
+  scenario_id: number
+  include_client_results?: boolean
+  max_client_results?: number | null
+}
+
+export interface SolverComparisonResult {
+  solver: NormalizedSolver
+  solver_name: string
+  objective_value: number
+  objective_function_value: number
+  execution_time_ms: number
+  feasible: boolean
+  volume_total: number
+  approved_clients: number
+  client_count: number
+  metadata: Record<string, unknown>
+  client_results?: ClientResultResponse[] | null
+}
+
+export interface ClientLimitComparison {
+  token: string
+  dantzig_wolfe_novo_limite: number
+  highs_novo_limite: number
+  delta_novo_limite: number
+  dantzig_wolfe_decisao?: string | null
+  highs_decisao?: string | null
+}
+
+export interface SolverComparisonSummary {
+  objective_value_delta: number
+  objective_function_value_delta: number
+  execution_time_ms_delta: number
+  volume_total_delta: number
+  approved_clients_delta: number
+  common_clients: number
+  clients_with_different_limits: number
+  max_abs_limit_delta: number
+  avg_abs_limit_delta: number
+  both_feasible: boolean
+  total_rows?: number
+  sample_size?: number
+  sampled?: boolean
+}
+
+export interface OptimizationCompareResponse {
+  comparison_id: string
+  created_at: string
+  scenario_id: number
+  dataset_id: number
+  storage_path?: string | null
+  solvers: Record<NormalizedSolver, SolverComparisonResult>
+  comparison: SolverComparisonSummary
+  client_comparisons?: ClientLimitComparison[] | null
+}
+
+export interface BenchmarkValidationRequest {
+  scenario_ids?: string[] | null
+  objective_tolerance?: number | null
+}
+
+export interface BenchmarkScenarioValidationResult {
+  scenario_id: string
+  description: string
+  dataset_path: string
+  row_count: number
+  status: 'PASSED' | 'FAILED'
+  failed_checks: string[]
+  modeling_adjustments: string[]
+  parameters: Record<string, unknown>
+  objective_tolerance: number
+  benchmark: Record<string, unknown>
+  solvers: Record<string, Record<string, unknown>>
+  comparison: Record<string, unknown>
+}
+
+export interface BenchmarkValidationResponse {
+  validation_id: string
+  created_at: string
+  storage_path?: string | null
+  status: 'PASSED' | 'FAILED'
+  total_scenarios: number
+  passed_scenarios: number
+  failed_scenarios: number
+  scenarios: BenchmarkScenarioValidationResult[]
 }
 
 export interface SummaryCard {
@@ -124,6 +237,7 @@ export interface ComparisonResponse {
 export interface DistributionBucket {
   label: string
   count: number
+  aprovados?: number
   limite_medio: number
   receita: number
 }

@@ -25,19 +25,16 @@ from app.modules.simulacao.schemas import (
     BaselineMetrics,
     OptimizedMetrics,
 )
-import io
+import shutil
+from pathlib import Path
 from typing import BinaryIO, Union
 
+import duckdb
+
+from app.core.config import get_settings
 from app.modules.simulacao.validators import assert_dataset_valid
-from app.shared.csv_parser import (
-    DEFAULT_MAX_STORED_ISSUES,
-    ParseResult,
-    iter_validated_rows,
-)
+from app.shared.dataset_validation import validar_dataset
 from app.shared.money import round_money
-
-
-ROW_INSERT_BATCH_SIZE = 10_000
 
 
 def upload_dataset(
@@ -45,48 +42,47 @@ def upload_dataset(
     source: Union[bytes, bytearray, BinaryIO],
     filename: str,
 ) -> DatasetUploadResponse:
-    """Import a CSV into a new dataset, streaming rows in batches so files of
-    arbitrary size never need to be fully materialized in memory.
+    """Salva o arquivo enviado no storage e valida-o de forma vetorizada.
 
-    ``source`` may be raw bytes (kept for in-memory callers/tests) or a binary
-    stream. Some test/runtime file objects expose ``read`` but not the full
-    ``IOBase`` API expected by ``TextIOWrapper``; those are normalized to BytesIO.
+    O arquivo passa a ser a fonte da verdade: não materializamos linhas no banco.
+    ``source`` pode ser bytes crus (chamadores em memória/testes) ou um stream
+    binário com ``read``.
     """
-    if isinstance(source, (bytes, bytearray)):
-        binary: BinaryIO = io.BytesIO(source)
-    elif hasattr(source, "readable"):
-        binary = source
-    else:
-        binary = io.BytesIO(source.read())
-    text = io.TextIOWrapper(binary, encoding="utf-8-sig", newline="")
-
-    dataset = repo.save_dataset(db, filename=filename, row_count=0, error_count=0, warning_count=0)
-    result = ParseResult(max_stored_issues=DEFAULT_MAX_STORED_ISSUES)
-
-    batch: List[Dict[str, Any]] = []
-    next_row_number = 1
-    try:
-        for normalized in iter_validated_rows(text, result):
-            batch.append(normalized)
-            if len(batch) >= ROW_INSERT_BATCH_SIZE:
-                repo.save_dataset_rows(db, dataset.id, batch, start_row_number=next_row_number)
-                next_row_number += len(batch)
-                batch = []
-        if batch:
-            repo.save_dataset_rows(db, dataset.id, batch, start_row_number=next_row_number)
-    except UnicodeDecodeError:
-        db.rollback()
-        dataset = repo.save_dataset(db, filename=filename, row_count=0, error_count=1, warning_count=0)
+    ext = Path(filename).suffix.lower()
+    if ext not in {".csv", ".parquet"}:
+        dataset = repo.save_dataset(
+            db, filename=filename, row_count=0, error_count=1, warning_count=0
+        )
         repo.save_validation_issues(
             db,
             dataset.id,
-            [{"row": 0, "field": "file", "message": "Arquivo não é um CSV de texto UTF-8 válido."}],
+            [{"row": 0, "field": "file", "message": "Extensão não suportada. Use .csv ou .parquet."}],
             [],
         )
         db.commit()
         db.refresh(dataset)
         return DatasetUploadResponse.model_validate(dataset)
 
+    dataset = repo.save_dataset(db, filename=filename, row_count=0, error_count=0, warning_count=0)
+
+    diretorio = get_settings().storage_dir / "datasets"
+    diretorio.mkdir(parents=True, exist_ok=True)
+    caminho = diretorio / f"{dataset.id}{ext}"
+
+    if isinstance(source, (bytes, bytearray)):
+        caminho.write_bytes(bytes(source))
+    else:
+        # Escreve em streaming (blocos de 1 MB) direto no disco, sem carregar o
+        # arquivo inteiro na RAM — evita o pico de memória (e swap) em uploads grandes.
+        try:
+            source.seek(0)
+        except (AttributeError, OSError):
+            pass
+        with caminho.open("wb") as destino:
+            shutil.copyfileobj(source, destino, length=1024 * 1024)
+    dataset.file_path = str(caminho)
+
+    result = validar_dataset(str(caminho))
     repo.finalize_dataset(
         db,
         dataset,
@@ -111,14 +107,70 @@ def get_dataset_preview(
     if dataset is None:
         raise not_found("Dataset not found.")
 
-    db_rows = repo.get_dataset_rows(db, dataset_id, limit=limit, offset=offset)
-    preview = [DatasetRowPreview.model_validate(r) for r in db_rows]
+    preview = _ler_preview(dataset.file_path, limit=limit, offset=offset)
 
     return DatasetPreviewResponse(
         dataset_id=dataset_id,
         total_rows=dataset.row_count,
         preview_rows=preview,
     )
+
+
+_COLUNAS_PREVIEW = [
+    "token",
+    "safra_ref_uso",
+    "score_interno",
+    "pd_produto",
+    "capacidade_pagamento",
+    "delta_capacidade_pagamento",
+    "renda_estimada",
+    "limite_ofertado",
+    "flag_filtros",
+]
+
+
+def _ler_preview(file_path: Optional[str], limit: int, offset: int) -> List[DatasetRowPreview]:
+    if not file_path:
+        return []
+
+    leitor = "read_parquet(?)" if Path(file_path).suffix.lower() == ".parquet" else "read_csv(?, header = true)"
+    projecao = ", ".join(f'CAST("{c}" AS VARCHAR) AS {c}' for c in _COLUNAS_PREVIEW)
+    consulta = f"SELECT {projecao} FROM {leitor} LIMIT ? OFFSET ?"
+
+    conexao = duckdb.connect()
+    try:
+        linhas = conexao.execute(consulta, [file_path, limit, offset]).fetchall()
+    except duckdb.Error:
+        raise not_found("Dataset file not found.")
+    finally:
+        conexao.close()
+
+    def _f(v: Any) -> Optional[float]:
+        if v is None:
+            return None
+        return float(str(v).replace(",", "."))
+
+    def _i(v: Any) -> Optional[int]:
+        if v is None:
+            return None
+        return int(float(str(v)))
+
+    preview: List[DatasetRowPreview] = []
+    for i, linha in enumerate(linhas):
+        valores = dict(zip(_COLUNAS_PREVIEW, linha))
+        preview.append(DatasetRowPreview(
+            row_number=offset + i + 1,
+            token=valores["token"],
+            safra_ref_uso=valores["safra_ref_uso"],
+            score_interno=_i(valores["score_interno"]),
+            pd_produto=_f(valores["pd_produto"]),
+            capacidade_pagamento=_f(valores["capacidade_pagamento"]),
+            delta_capacidade_pagamento=_f(valores["delta_capacidade_pagamento"]),
+            renda_estimada=_f(valores["renda_estimada"]),
+            limite_ofertado=_f(valores["limite_ofertado"]),
+            flag_filtros=_i(valores["flag_filtros"]),
+        ))
+    return preview
 
 
 def get_dataset_validation(db: Session, dataset_id: int) -> DatasetValidationResponse:
@@ -237,7 +289,7 @@ def get_run_distributions(
     run_id: str,
     by: str = "renda",
 ) -> DistributionResponse:
-    allowed = {"renda", "risco", "safra", "decisao"}
+    allowed = {"renda", "risco", "safra", "decisao", "limite_atual", "limite_novo"}
     if by not in allowed:
         from fastapi import HTTPException, status
         raise HTTPException(
@@ -254,6 +306,7 @@ def get_run_distributions(
         DistributionBucket(
             label=b["label"],
             count=b["count"],
+            aprovados=b.get("aprovados", 0),
             limite_medio=round_money(b["limite_medio"]),
             receita=round_money(b["receita"]),
         )

@@ -1,5 +1,3 @@
-from typing import Optional
-
 from fastapi import APIRouter, Depends, File, Path as PathParam, Query, UploadFile
 from sqlalchemy.orm import Session
 
@@ -29,10 +27,10 @@ VALIDATION_ERROR_RESPONSE = {422: {"description": "Parâmetros inválidos ou pay
     "/datasets/upload",
     response_model=DatasetUploadResponse,
     status_code=201,
-    summary="Importar CSV e criar dataset",
+    summary="Importar CSV ou Parquet e criar dataset",
     description=(
-        "Recebe um arquivo CSV, valida colunas obrigatórias e regras básicas, "
-        "normaliza as linhas em `dataset_rows` e retorna o identificador do dataset."
+        "Recebe um arquivo CSV ou Parquet, salva-o no storage como fonte da verdade, "
+        "valida colunas obrigatórias e regras básicas, e retorna o identificador do dataset."
     ),
     response_description="Dataset criado com contagem de linhas, status e totais de validação.",
     responses={
@@ -41,7 +39,7 @@ VALIDATION_ERROR_RESPONSE = {422: {"description": "Parâmetros inválidos ou pay
     },
 )
 async def upload_dataset(
-    file: UploadFile = File(..., description="Arquivo CSV com as colunas obrigatórias do modelo."),
+    file: UploadFile = File(..., description="Arquivo CSV ou Parquet com as colunas obrigatórias do modelo."),
     db: Session = Depends(get_db),
 ) -> DatasetUploadResponse:
     return service.upload_dataset(db, file.file, file.filename or "upload.csv")

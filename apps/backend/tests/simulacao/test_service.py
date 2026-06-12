@@ -20,29 +20,13 @@ from tests.simulacao.helpers import default_row, make_csv
 
 
 def _create_valid_dataset(db):
-    dataset = repo.save_dataset(db, filename="test.csv", row_count=2, error_count=0, warning_count=0)
-    repo.save_dataset_rows(db, dataset.id, [
-        {
-            "token": "A", "pd_produto": 0.05, "limite_ofertado": 1000.0,
-            "renda_estimada": 5000.0, "safra_ref_uso": "2024-01",
-            "score_interno": 700, "score_generico_1": 600, "score_generico_2": 550,
-            "capacidade_pagamento": 3000.0, "delta_capacidade_pagamento": 100.0,
-            "flag_filtros": 0, "score_propensao_contrato": 0.8,
-            "score_credito_cross": 0.7, "fx_idade": "25-35",
-            "flag_contrato": 1, "flag_ativacao": 1, "over30mob3": 0.0,
-        },
-        {
-            "token": "B", "pd_produto": 0.10, "limite_ofertado": 2000.0,
-            "renda_estimada": 3000.0, "safra_ref_uso": "2024-01",
-            "score_interno": 600, "score_generico_1": 500, "score_generico_2": 480,
-            "capacidade_pagamento": 2000.0, "delta_capacidade_pagamento": 50.0,
-            "flag_filtros": 0, "score_propensao_contrato": 0.6,
-            "score_credito_cross": 0.5, "fx_idade": "35-45",
-            "flag_contrato": 1, "flag_ativacao": 1, "over30mob3": 0.02,
-        },
-    ])
-    db.commit()
-    db.refresh(dataset)
+    """Faz upload de um CSV válido de 2 linhas; o arquivo é a fonte da verdade."""
+    csv_bytes = make_csv(
+        default_row(token="A", pd_produto="0.05", limite_ofertado="1000.0", renda_estimada="5000.0"),
+        default_row(token="B", pd_produto="0.10", limite_ofertado="2000.0", renda_estimada="3000.0"),
+    )
+    result = service.upload_dataset(db, csv_bytes, "test.csv")
+    dataset = repo.get_dataset(db, result.dataset_id)
     return dataset
 
 

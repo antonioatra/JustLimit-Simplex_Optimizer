@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../../services/api'
 import type { ValidationIssue } from '../../services/types'
-import { validateCsvFile } from '../../services/csvValidation'
+import { validateDatasetFile } from '../../services/csvValidation'
 
 type CsvUploadDialogProps = {
   isOpen: boolean
@@ -37,7 +37,7 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
   const handleFileSelect = (selected: File | null) => {
     if (!selected) return
     resetValidationState()
-    const result = validateCsvFile(selected)
+    const result = validateDatasetFile(selected)
     if (!result.ok) {
       setValidationError(result.error)
       setFile(null)
@@ -95,12 +95,12 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
         className="bg-white rounded-xl w-full max-w-2xl p-10 flex flex-col items-center outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#00a8ff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mb-4">
+        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#00aeef" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mb-4">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="17 8 12 3 7 8"></polyline>
           <line x1="12" y1="3" x2="12" y2="15"></line>
         </svg>
-        <h2 id="csv-upload-title" className="text-3xl font-bold text-[#00a8ff] mb-8">Upload CSV</h2>
+        <h2 id="csv-upload-title" className="text-3xl font-bold text-brand mb-8">Upload de base (CSV ou Parquet)</h2>
 
         <div
           className="w-full border-2 border-dashed border-gray-400 rounded-lg py-16 flex flex-col items-center justify-center mb-8"
@@ -110,35 +110,35 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
           <p className="text-xl text-gray-700 mb-2">Arraste e solte o arquivo aqui</p>
           <p className="text-gray-500 mb-6">ou se preferir...</p>
           <button
-            className="bg-[#00a8ff] hover:bg-[#0097e6] text-white px-6 py-3 rounded-md font-medium transition-colors"
+            className="bg-brand hover:bg-brand-hover text-white px-5 py-2.5 rounded-lg font-semibold transition-colors"
             onClick={() => fileInputRef.current?.click()}
           >
             {file ? file.name : "Escolha um arquivo para fazer upload"}
           </button>
           <input
             type="file"
-            accept=".csv"
+            accept=".csv,.parquet"
             className="hidden"
             ref={fileInputRef}
             onChange={e => handleFileSelect(e.target.files?.[0] || null)}
           />
           {validationError && (
-            <p role="alert" className="mt-2 text-sm text-red-600">{validationError}</p>
+            <p role="alert" className="mt-2 text-sm text-danger">{validationError}</p>
           )}
         </div>
 
         {uploadValid === true && (
-          <div className="w-full mb-4 px-4 py-3 rounded-md bg-green-50 border border-green-200 text-green-800 text-sm font-medium">
-            CSV válido — {warningCount ?? 0} aviso(s)
+          <div className="w-full mb-4 px-4 py-3 rounded-lg bg-success/10 border border-success/30 text-success text-sm font-medium">
+            Arquivo válido — {warningCount ?? 0} aviso(s)
           </div>
         )}
         {uploadValid === false && (
           <div className="w-full mb-4">
-            <div className="px-4 py-3 rounded-md bg-red-50 border border-red-200 text-red-800 text-sm font-medium mb-2">
-              CSV inválido — {errorCount ?? 0} erro(s), {warningCount ?? 0} aviso(s)
+            <div className="px-4 py-3 rounded-lg bg-danger/10 border border-danger/30 text-danger text-sm font-medium mb-2">
+              Arquivo inválido — {errorCount ?? 0} erro(s), {warningCount ?? 0} aviso(s)
             </div>
             {issues.length > 0 && (
-              <ul className="text-sm text-red-700 pl-4 list-disc flex flex-col gap-1 max-h-40 overflow-y-auto">
+              <ul className="text-sm text-danger pl-4 list-disc flex flex-col gap-1 max-h-40 overflow-y-auto">
                 {issues.map((issue, idx) => (
                   <li key={idx}><strong>{issue.field}</strong>: {issue.message}</li>
                 ))}
@@ -147,20 +147,20 @@ export function CsvUploadDialog({ isOpen, onClose, onUploadSuccess }: CsvUploadD
           </div>
         )}
         {error && (
-          <div className="w-full mb-4 px-4 py-3 rounded-md bg-red-50 border border-red-200 text-red-800 text-sm">
+          <div className="w-full mb-4 px-4 py-3 rounded-lg bg-danger/10 border border-danger/30 text-danger text-sm">
             {error}
           </div>
         )}
 
-        <div className="flex gap-4">
+        <div className="flex gap-3">
           <button
-            className="bg-[#3b4754] hover:bg-[#2c3540] text-white px-8 py-3 rounded-md font-medium transition-colors"
+            className="rounded-lg border border-gray-200 bg-white px-5 py-2.5 font-semibold text-gray-700 transition-colors hover:bg-gray-50"
             onClick={onClose}
           >
             Cancelar
           </button>
           <button
-            className="bg-[#00a8ff] hover:bg-[#0097e6] text-white px-8 py-3 rounded-md font-medium transition-colors disabled:opacity-50"
+            className="rounded-lg bg-brand px-5 py-2.5 font-semibold text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
             onClick={handleUpload}
             disabled={!file || isUploading}
           >

@@ -1,0 +1,17 @@
+{
+  "baseline_inadimplencia_financeira": 0.35089209855564996,
+  "baseline_inadimplencia_fisica": 0.34328358208955223,
+  "baseline_limite_medio": 875.0,
+  "baseline_limite_total": 175000.0,
+  "baseline_perda": 76400.0,
+  "baseline_receita": 50531.25,
+  "inadimplencia_financeira": 0.04476950354609929,
+  "inadimplencia_fisica": 0.04828431372549019,
+  "limite_medio_atual": 875.0,
+  "limite_medio_novo": 691.1764705882352,
+  "limite_total": 35250.0,
+  "perda_esperada": 5050.0,
+  "publico_elegivel": 137,
+  "receita_projetada": 10178.437500000002,
+  "rentabilidade_esperada": 5128.437500000002
+}

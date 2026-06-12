@@ -17,37 +17,10 @@ class Dataset(Base):
     error_count = Column(Integer, nullable=False, default=0)
     warning_count = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    file_path = Column(String(500), nullable=True)
 
-    rows = relationship("DatasetRow", back_populates="dataset", cascade="all, delete-orphan")
     issues = relationship("DatasetValidationIssue", back_populates="dataset", cascade="all, delete-orphan")
     scenarios = relationship("Scenario", back_populates="dataset")
-
-
-class DatasetRow(Base):
-    __tablename__ = "dataset_rows"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    dataset_id = Column(Integer, ForeignKey("datasets.id"), nullable=False)
-    row_number = Column(Integer, nullable=False)
-    safra_ref_uso = Column(String(50))
-    score_interno = Column(Integer)
-    pd_produto = Column(Float)
-    score_generico_1 = Column(Integer)
-    score_generico_2 = Column(Integer)
-    capacidade_pagamento = Column(Float)
-    delta_capacidade_pagamento = Column(Float)
-    flag_filtros = Column(Integer)
-    score_propensao_contrato = Column(Float)
-    score_credito_cross = Column(Float)
-    renda_estimada = Column(Float)
-    fx_idade = Column(String(20))
-    limite_ofertado = Column(Float)
-    flag_contrato = Column(Integer)
-    flag_ativacao = Column(Integer)
-    over30mob3 = Column(Float)
-    token = Column(String(100))
-
-    dataset = relationship("Dataset", back_populates="rows")
 
 
 class DatasetValidationIssue(Base):

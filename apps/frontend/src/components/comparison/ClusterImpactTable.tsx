@@ -8,6 +8,7 @@ export function ClusterImpactTable() {
   const [clusters, setClusters] = useState<DecilImpact[]>([])
   const [loading, setLoading] = useState(true)
   const [aguardando, setAguardando] = useState(false)
+  const [fetchError, setFetchError] = useState(false)
 
   useEffect(() => {
     const fetchData = async () => {
@@ -25,6 +26,7 @@ export function ClusterImpactTable() {
           setAguardando(true)
         } else {
           console.error(err)
+          setFetchError(true)
         }
       } finally {
         setLoading(false)
@@ -34,30 +36,31 @@ export function ClusterImpactTable() {
   }, [])
 
   return (
-    <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col min-h-[300px]">
-      <div className="flex justify-between items-center mb-6">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm min-h-[300px]">
+      <div className="px-6 pt-5 pb-4">
         <h3 className="font-bold text-gray-800 text-[15px]">Impacto de Limite por Clusters de Risco</h3>
-        <button className="text-gray-400 hover:text-gray-600">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-        </button>
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-[13px] text-center">
-          <thead>
-            <tr className="text-gray-400 font-medium border-b border-gray-100">
-              <th className="pb-4 font-medium uppercase text-xs">Decil</th>
-              <th className="pb-4 font-medium uppercase text-xs">Clientes</th>
-              <th className="pb-4 font-medium uppercase text-xs">Limite Atual</th>
-              <th className="pb-4 font-medium uppercase text-xs">Novo Limite</th>
-              <th className="pb-4 font-medium uppercase text-xs">Variação (%)</th>
-              <th className="pb-4 font-medium uppercase text-xs">Inadimpl. Média</th>
+        <table className="w-full text-[13px] text-left">
+          <thead className="bg-ink text-white">
+            <tr>
+              <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Decil</th>
+              <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Clientes</th>
+              <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Limite Atual</th>
+              <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Novo Limite</th>
+              <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Variação (%)</th>
+              <th className="py-3 px-4 font-semibold text-xs whitespace-nowrap">Inadimpl. Média</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-gray-500">Carregando dados...</td>
+                <td colSpan={6} className="py-8 text-center text-gray-500">Carregando…</td>
+              </tr>
+            ) : fetchError ? (
+              <tr>
+                <td colSpan={6} className="py-10 text-center text-sm text-danger">Não foi possível carregar os dados.</td>
               </tr>
             ) : aguardando ? (
               <tr>
@@ -65,15 +68,15 @@ export function ClusterImpactTable() {
               </tr>
             ) : clusters.length > 0 ? (
               clusters.map((item) => (
-                <tr key={item.decil} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
-                  <td className="py-4 font-bold text-gray-700">{item.decil}</td>
-                  <td className="py-4 text-gray-500">{int(item.client_count)}</td>
-                  <td className="py-4 text-gray-500">{brl(item.limite_medio_atual)}</td>
-                  <td className="py-4 text-gray-500">{brl(item.limite_medio_novo)}</td>
-                  <td className={`py-4 font-medium ${item.variacao_percentual >= 0 ? 'text-[#00a8ff]' : 'text-[#ff4757]'}`}>
+                <tr key={item.decil} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                  <td className="py-3 px-4 font-bold text-gray-700">{item.decil}</td>
+                  <td className="py-3 px-4 text-gray-500">{int(item.client_count)}</td>
+                  <td className="py-3 px-4 text-gray-500">{brl(item.limite_medio_atual)}</td>
+                  <td className="py-3 px-4 text-gray-500">{brl(item.limite_medio_novo)}</td>
+                  <td className={`py-3 px-4 font-medium ${item.variacao_percentual >= 0 ? 'text-success' : 'text-danger'}`}>
                     {pctFromFraction(item.variacao_percentual)}
                   </td>
-                  <td className="py-4 text-gray-500">{pctFromFraction(item.inadimplencia_media)}</td>
+                  <td className="py-3 px-4 text-gray-500">{pctFromFraction(item.inadimplencia_media)}</td>
                 </tr>
               ))
             ) : (

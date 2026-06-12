@@ -40,6 +40,15 @@ class OptimizationRepository:
     def get_run(self, db: Session, run_id: str) -> Optional[OptimizationRun]:
         return db.query(OptimizationRun).filter(OptimizationRun.id == run_id).first()
 
+    def set_results_ready(self, db: Session, run_id: str) -> None:
+        """Marca que a tabela de resultados por-cliente terminou de ser gravada."""
+        run = self.get_run(db, run_id)
+        if run is not None:
+            run.results_ready = True
+            run.updated_at = _now()
+            db.add(run)
+            db.commit()
+
     def set_status(
         self,
         db: Session,
@@ -66,7 +75,10 @@ class OptimizationRepository:
     ) -> OptimizationRun:
         run.solver_name = solver_name
         run.objective_value = objective_value
-        run.solver_metadata = metadata
+        run.solver_metadata = {
+            **(run.solver_metadata or {}),
+            **metadata,
+        }
         return self.set_status(db, run, "COMPLETED", "Optimization completed.")
 
     def mark_failed(
