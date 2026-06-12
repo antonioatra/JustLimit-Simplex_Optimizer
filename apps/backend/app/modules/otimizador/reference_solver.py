@@ -18,6 +18,7 @@ import numpy as np
 
 from app.modules.otimizador.constraints import (
     LIMITE_MINIMO,
+    MULTIPLO_LIMITE,
     RHO_INADIMPLENCIA,
     as_float,
     as_int,
@@ -81,6 +82,8 @@ def executar_highs_com_controle_fisico(
     rho: float,
     base_inad_fisica: float,
     base_inad_financeira: float,
+    multiplo_limite: float = MULTIPLO_LIMITE,
+    limite_minimo: float = LIMITE_MINIMO,
 ) -> Tuple[np.ndarray, float, int, Dict[str, Any]]:
     passo = min(0.01, base_inad_financeira) if base_inad_financeira > 0 else 0.0
     rhs_inad_financeira_atual = base_inad_financeira
@@ -95,7 +98,7 @@ def executar_highs_com_controle_fisico(
             coef_risco,
             volume_max,
         )
-        l_final = pos_processar_limites(l_continuo)
+        l_final = pos_processar_limites(l_continuo, multiplo_limite, limite_minimo)
         inad_fis = calcular_inadimplencia_fisica(pd_elegiveis, l_final, rho)
 
         if inad_fis <= base_inad_fisica + 1e-12 or passo == 0.0 or rhs_inad_financeira_atual <= 0.0:
@@ -114,6 +117,8 @@ def run_highs_solver(
     taxa_interchange = as_float(parameters.get("taxa_interchange", 0.0175))
     tempo_medio_meses = int(parameters.get("tempo_medio_meses", 22))
     limite_maximo = as_float(parameters["limite_maximo"])
+    multiplo_limite = as_float(parameters.get("multiplo_limite", MULTIPLO_LIMITE))
+    limite_minimo = as_float(parameters.get("limite_minimo", LIMITE_MINIMO))
     receita_unitaria = taxa_uso * taxa_interchange * tempo_medio_meses
 
     n_total = len(dataset_rows)
@@ -179,6 +184,8 @@ def run_highs_solver(
                 rho=RHO_INADIMPLENCIA,
                 base_inad_fisica=base_inad_fisica,
                 base_inad_financeira=base_inad_financeira,
+                multiplo_limite=multiplo_limite,
+                limite_minimo=limite_minimo,
             )
             limits[idx] = l_e
 
@@ -197,7 +204,7 @@ def run_highs_solver(
         metadata={
             "source_rows": n_total,
             "n_elegiveis": int(idx.size),
-            "n_aprovados": int((limits >= LIMITE_MINIMO).sum()),
+            "n_aprovados": int((limits >= limite_minimo).sum()),
             "iteracoes_controle": int(tentativas_controle),
             "valor_otimo_lp": round(float(valor_otimo_lp), 2),
             "volume_max": float(volume_max),

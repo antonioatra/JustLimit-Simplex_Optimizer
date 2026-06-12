@@ -29,6 +29,7 @@ import pyarrow as pa
 
 from app.modules.otimizador.constraints import (
     LIMITE_MINIMO,
+    MULTIPLO_LIMITE,
     RHO_INADIMPLENCIA,
     as_float,
     calcular_bases,
@@ -100,6 +101,8 @@ def executar_dw_com_controle_fisico(
     rho: float,
     base_inad_fisica: float,
     base_inad_financeira: float,
+    multiplo_limite: float = MULTIPLO_LIMITE,
+    limite_minimo: float = LIMITE_MINIMO,
 ) -> Tuple[np.ndarray, float, int, int]:
     """Executa o DW com o laço externo de controle de inadimplência física.
 
@@ -144,8 +147,8 @@ def executar_dw_com_controle_fisico(
         coef_risco = rho * pd_elegiveis - rhs_inad_financeira_atual
         l_continuo, val_otimo, iters_dw = dw_resolver(c, u, coef_risco, volume_max)
 
-        # Pós-processamento: arredonda para múltiplos de R$50, zera abaixo de R$200
-        l_final = pos_processar_limites(l_continuo)
+        # Pós-processamento: arredonda para o grid do cenário (múltiplo/piso), zera abaixo do piso
+        l_final = pos_processar_limites(l_continuo, multiplo_limite, limite_minimo)
 
         inad_fis = calcular_inadimplencia_fisica(pd_elegiveis, l_final, rho)
 
@@ -246,6 +249,8 @@ def run_dw_solver(
     taxa_interchange = as_float(parameters.get("taxa_interchange", 0.0175))
     tempo_medio_meses = int(parameters.get("tempo_medio_meses", 22))
     limite_maximo = as_float(parameters["limite_maximo"])
+    multiplo_limite = as_float(parameters.get("multiplo_limite", MULTIPLO_LIMITE))
+    limite_minimo = as_float(parameters.get("limite_minimo", LIMITE_MINIMO))
     receita_unitaria = taxa_uso * taxa_interchange * tempo_medio_meses
 
     n_total = len(dataset_df)
@@ -315,6 +320,8 @@ def run_dw_solver(
                 rho=RHO_INADIMPLENCIA,
                 base_inad_fisica=base_inad_fisica,
                 base_inad_financeira=base_inad_financeira,
+                multiplo_limite=multiplo_limite,
+                limite_minimo=limite_minimo,
             )
             l_all[idx] = l_e
 
@@ -349,7 +356,7 @@ def run_dw_solver(
         metadata={
             "source_rows": n_total,
             "n_elegiveis": int(idx.size),
-            "n_aprovados": int((l_all >= LIMITE_MINIMO).sum()),
+            "n_aprovados": int((l_all >= limite_minimo).sum()),
             "n_iteracoes_dw": int(iters_dw),
             "iteracoes_controle": int(iters_controle),
             "valor_otimo_lp": round(float(val_otimo), 2),
