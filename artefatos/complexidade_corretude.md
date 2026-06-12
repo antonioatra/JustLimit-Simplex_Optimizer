@@ -137,18 +137,22 @@ ponto inicial do Simplex (a origem $x = 0$, com as folgas na base) **já é óti
 
 No domínio do problema isso é exatamente o cenário em que **nenhum cliente é
 economicamente rentável**: todo coeficiente objetivo
-$P\_contrato_i\,(T\,u\,r_{ic} - PD_i\,LGD) \le 0$ (por exemplo, todos com
-$PD_i \ge PD^* \approx 0{,}361$). Nesse caso `encontrar_coluna_pivo` devolve `None` já 
+$P\_contrato_i\,(T\,u\,r_{ic} - PD_i\,LGD) \le 0$, o que ocorre por dois caminhos: ou
+$PD_i \ge PD^* \approx 0{,}361$ (anulando o retorno líquido), ou $P\_contrato_i = 0$ (cliente
+no mínimo da escala de score). Nesse caso `encontrar_coluna_pivo` devolve `None` já 
 na primeira verificação e o laço executa $I = 0$ pivôs.
 
 > **Atenção — `baseline_zero` não é este caso.** O cenário `baseline_zero` (carteira com
 > `InadFin_base = 0`) mantém coeficientes
-> objetivos **positivos** ($c_i > 0$) e converge com **1 iteração**, não 0. Com
+> objetivos **positivos** ($c_i > 0$) e, ainda assim, tem a origem como ótimo — por
+> **degenerescência**, não porque $c \le 0$. Com
 > `InadFin_base = 0`, a restrição de risco fica $\rho\,PD_i - 0 > 0$ e qualquer $L_i > 0$
 > a violaria; o ótimo é a origem **por causa da restrição de risco**, não porque
-> $c \le 0$. O Simplex executa um **pivô degenerado** (pivota na linha de risco, que tem
+> $c \le 0$. O Simplex executa ao menos um **pivô degenerado** (pivota na linha de risco, que tem
 > $b = 0$, com valor objetivo $0 \to 0$) e só então detecta a otimalidade. Logo
-> `baseline_zero` ilustra **degenerescência** ($I = 1$), e não o melhor caso $I = 0$.
+> `baseline_zero` ilustra **degenerescência** ($I \ge 1$ — o valor exato depende da
+> instância: $1$ no fixture canônico, $2$ medido numa carteira real M1 com
+> `InadFin_base = 0`), e não o melhor caso $I = 0$.
 
 Com $I = 0$, sobram apenas a montagem e a extração:
 
@@ -174,8 +178,9 @@ Para o método Simplex com a regra de Dantzig aplicado a **LPs arbitrários** (n
 necessariamente com a estrutura deste modelo), Klee e Minty (1972) construíram uma
 família de instâncias, os "cubos deformados de Klee-Minty", com $n$ variáveis e
 $m_{\text{KM}}$ restrições ($m_{\text{KM}} = \Theta(n)$ nessa família) em que a regra
-do coeficiente mais negativo visita **todos** os $2^n - 1$ vértices antes de chegar ao
-ótimo. Isso estabelece uma cota inferior sobre o número de pivôs para o método em geral:
+do coeficiente mais negativo visita **todos** os $2^n$ vértices antes de chegar ao
+ótimo, exigindo $2^n - 1$ pivôs (um por aresta percorrida). Isso estabelece uma cota
+inferior sobre o número de pivôs para o método em geral:
 
 $$
 I_{\text{pior, geral}} \ge 2^n - 1 = \Theta(2^n).
@@ -201,8 +206,9 @@ mais as duas restrições agregadas). Para essa família específica:
 - **Não há prova de cota inferior super-polinomial:** não existe demonstração de que
   as restrições deste modelo (caixa + volume + risco) realizem instâncias do tipo
   Klee-Minty ou forcem um número de pivôs super-polinomial.
-- **A evidência empírica aponta para $I = O(1)$:** nas medições da §4, o número de
-  pivôs ficou entre 2 e 5 mesmo com $n$ variando de 10 a 800 (fator $80\times$) em
+- **A evidência empírica aponta para $I = O(1)$:** nas medições da §4, o número médio de
+  pivôs por célula ficou entre 2 e 5,2 (com máximos individuais de até 11) mesmo com $n$
+  variando de 10 a 800 (fator $80\times$) em
   três bases reais independentes. As restrições agregadas (volume e risco) saturam a
   solução em poucos vértices, deixando o comportamento observado muito distante do pior
   caso teórico do método.
@@ -248,7 +254,7 @@ T_{\text{típico}}(n) = O\big(m \cdot m(n+m)\big) = O\big(m^2(n+m)\big)
 $$
 
 Isso vale como **teto típico**, não como o comportamento medido: na base real deste
-projeto (seção 4) o número de pivôs ficou **quase constante** ($\approx 3$–$5$ mesmo
+projeto (seção 4) o número de pivôs ficou **quase constante** ($\approx 2$–$5$ em média mesmo
 com $n$ até $800$), bem abaixo de $O(m)$, deixando o tempo observado mais próximo de
 $\Theta(n^2)$.
 
@@ -301,7 +307,8 @@ politopo `caixa+volume+risco`, para o qual não há cota inferior super-polinomi
 conhecida e a evidência empírica aponta $I = O(1)$ (§4).
 
 **Cota justa ($\Theta$) por regime.** Não existe um $\Theta$ único válido para toda
-entrada (o intervalo entre $\Omega(n^2)$ e $O(2^n n^2)$ é grande para LPs arbitrários).
+entrada (a distância entre o piso $\Omega(n^2)$ e a cota inferior exponencial
+$\Omega(2^n n^2)$ do método é grande para LPs arbitrários).
 O $\Theta$ existe **condicionado ao número de pivôs**:
 
 $$
@@ -316,7 +323,8 @@ $$
 
 > **Observação sobre tamanho fixo.** No produto entregue, $n = 10$ e $m = 12$ são
 > **constantes**. Logo o tempo de execução da aplicação é $O(1)$, independe da
-> entrada (todos os CSVs montam o mesmo modelo $10 \times 12$). A análise
+> entrada (todos os CSVs montam um modelo de mesma **dimensão** $10 \times 12$; as
+> instâncias $A,b,c$ diferem — ver §4.1). A análise
 > assintótica acima só tem significado quando se **relaxa** `QTD_CLIENTES`, tratando
 > $n$ como variável, é assim que ela deve ser lida.
 
@@ -368,8 +376,10 @@ reais), e medimos pivôs e tempo de
 
 **Leitura dos dados (consistente nas 3 safras):**
 
-- **Nº de pivôs não cresce com $n$:** fica na faixa de **2 a 5** em todas as bases,
-  mesmo com $n$ indo de 10 a 800 ($80\times$). Empiricamente $I = O(1)$ nas instâncias
+- **Nº de pivôs não cresce com $n$:** a média por célula fica entre **2 e 5,2** em todas
+  as bases (máximo individual observado: **11** pivôs — M1 com $n=100$ e M3 com $n=50$),
+  mesmo com $n$ indo de 10 a 800 ($80\times$), sempre ordens de grandeza abaixo do cap
+  $K=1000$. Empiricamente $I = O(1)$ nas instâncias
   reais, o regime exponencial do pior caso do método (Klee-Minty) **não** aparece, e
   é coerente com a ausência de cota inferior super-polinomial conhecida para esta
   família de politopos (`caixa+volume+risco`). As restrições agregadas saturam a
@@ -412,9 +422,11 @@ solução extraída ao final é viável no problema original:
 > **Invariante $\mathcal{I}$:** Ao início de cada iteração $i \ge 0$, o `tableau` corrente
 > satisfaz simultaneamente:
 >
-> **(C1) Equivalência de linha:** o `tableau` é linha-equivalente a $[A \mid I \mid b]$,
-> isto é, representa o mesmo sistema linear que o tableau inicial, obtido apenas por
-> operações elementares de linha (escalonamento e eliminação de Gauss-Jordan).
+> **(C1) Equivalência de linha:** o **bloco de restrições** do `tableau` (as $m$ primeiras
+> linhas, `tableau[:-1]`) é linha-equivalente a $[A \mid I \mid b]$, isto é, representa o
+> mesmo sistema linear que o tableau inicial, obtido apenas por operações elementares de
+> linha (escalonamento e eliminação de Gauss-Jordan). A linha objetivo (a $(m+1)$-ésima)
+> também é transformada pelo pivoteamento, mas sua evolução é tratada à parte na §6.4.
 >
 > **(C2) Viabilidade primal:** para todo índice de restrição $j$, o valor do termo
 > independente satisfaz $b_j \ge 0$.
@@ -431,7 +443,10 @@ cada SBV visitada pelo algoritmo é viável para $\{x \mid Ax \le b,\ x \ge 0\}$
 > por identificação das colunas unitárias, usando `math.isclose` para tolerância
 > numérica. A validade desta leitura decorre diretamente de (C1): como o tableau é
 > linha-equivalente ao sistema original, as colunas unitárias identificam corretamente
-> as variáveis básicas e seus valores.
+> as variáveis básicas e seus valores. A prova de (C2) a seguir é conduzida em
+> **aritmética exata**; em ponto flutuante, $b_j$ pode surgir como um pequeno negativo da
+> ordem do erro de arredondamento ($\sim 10^{-15}$), coberto pela mesma tolerância
+> `math.isclose` (`abs_tol=1e-9`) usada na leitura.
 
 ### 5.3 Justificativa Detalhada
  
@@ -462,9 +477,15 @@ Suponha que, ao início de uma iteração arbitrária $i$, o invariante $\mathca
 seja válido, isto é, (C1) e (C2) valem para o tableau corrente. Precisamos mostrar
 que ambas as cláusulas continuam válidas após a execução do corpo do laço.
  
+O corpo só produz um tableau na iteração $i+1$ quando **há pivoteamento** — isto é,
+quando `coluna_pivo is not None` (caso contrário o laço sai por otimalidade) e
+`linha_pivo is not None` (caso contrário levanta `ValueError`, LP ilimitado, que não
+ocorre aqui — §6.4). A manutenção abaixo trata exatamente esse ramo; os demais encerram
+o laço sem gerar novo tableau.
+ 
 A iteração realiza três operações encadeadas:
  
-1. **Seleção da coluna pivô** $k$: identificada pelo menor (mais negativo) coeficiente na linha da função objetivo, segundo a **Regra de Dantzig**. Essa escolha corresponde à variável com maior **melhoria marginal imediata** (maior taxa de crescimento do objetivo por unidade da variável entrante), não necessariamente ao maior ganho total, que dependeria também do passo $b_r / a_{rk}$. A melhoria efetiva é **não-decrescente**, e **estrita apenas quando $b_r > 0$**; sob degenerescência ($b_r = 0$, presente neste modelo, pois a restrição de risco e os clientes inelegíveis têm $b = 0$), o pivô pode ser **degenerado** e manter o valor objetivo inalterado.
+1. **Seleção da coluna pivô** $k$: identificada pelo menor (mais negativo) coeficiente na linha da função objetivo, segundo a **Regra de Dantzig**. Essa escolha corresponde à variável com maior **melhoria marginal imediata** (maior taxa de crescimento do objetivo por unidade da variável entrante), não necessariamente ao maior ganho total, que dependeria também do passo $b_r / a_{rk}$. A melhoria efetiva é **não-decrescente**, e **estrita apenas quando $b_r > 0$**; sob degenerescência ($b_r = 0$, presente neste modelo: a restrição de risco tem $b = 0$ em toda instância, e clientes inelegíveis, quando há, acrescentam tetos $b = 0$), o pivô pode ser **degenerado** e manter o valor objetivo inalterado.
 2. **Seleção da linha pivô** $r$: determinada pelo **teste da razão mínima**:
 $$r = \arg\min_{\substack{i \\ a_{ik} > 0}} \frac{b_i}{a_{ik}}$$
 Apenas linhas com $a_{ik} > 0$ participam do teste, pois essas são as únicas que impõem restrição ao crescimento de $x_k$. A linha $r$ corresponde à variável básica que se tornaria nula (e portanto deixaria a base) primeiro conforme $x_k$ cresce.
@@ -633,7 +654,7 @@ $$z^{(i+1)} = z^{(i)} + |\bar{c}_k| \cdot \frac{b_r}{a_{rk}} \ge z^{(i)},$$
  
 com **desigualdade estrita quando $b_r > 0$**. Em instâncias **não-degeneradas** ($b_r > 0$ para todo $r$ candidato), o objetivo cresce estritamente a cada pivô; como o número de bases distintas é finito ($\binom{n+m}{m}$), nenhuma base se repete e o algoritmo termina em tempo finito pela condição de otimalidade.
 
-**Este modelo, porém, é degenerado.** A restrição de risco tem RHS nulo ([`algoritmo_simplex.py:268`](../apps/algoritmo_simplex/algoritmo_simplex.py#L268)) e cada cliente inelegível gera um teto nulo $b_i = 0$ ([`:250`](../apps/algoritmo_simplex/algoritmo_simplex.py#L250), [`:258`](../apps/algoritmo_simplex/algoritmo_simplex.py#L258)), de modo que a própria BFV inicial já tem $b_r = 0$ em várias linhas. Sob degenerescência, pivôs de valor constante ($z^{(i+1)} = z^{(i)}$) são possíveis e, em tese, podem ciclar.
+**Este modelo, porém, é degenerado.** A restrição de risco tem RHS nulo ([`algoritmo_simplex.py:268`](../apps/algoritmo_simplex/algoritmo_simplex.py#L268)) em **toda** instância, e clientes inelegíveis — quando presentes na carteira — acrescentam tetos nulos $b_i = 0$ ([`:250`](../apps/algoritmo_simplex/algoritmo_simplex.py#L250), [`:258`](../apps/algoritmo_simplex/algoritmo_simplex.py#L258)). Nas instâncias entregues e medidas (§4) a seleção pega sempre 10 elegíveis, então a única linha nula é a de risco — mas já basta: a BFV inicial tem $b_r = 0$, e sob degenerescência pivôs de valor constante ($z^{(i+1)} = z^{(i)}$) são possíveis e, em tese, podem ciclar.
 
 A literatura resolve isso com **Regra de Bland** ou perturbação lexicográfica — mas **nenhuma das duas está implementada** neste código (verificável em [`simplex`](../apps/algoritmo_simplex/algoritmo_simplex.py#L481-L507): o único mecanismo de parada extra é `max_iteracoes`). Portanto, para este modelo degenerado, a terminação pela condição de otimalidade **não é garantida pela teoria**; o que assegura a parada é o **cap** $K$ — e estourá-lo levanta `RuntimeError`, que **não é uma resposta correta** (ver §6.6 e §7).
  
@@ -658,7 +679,7 @@ A análise conduzida estabelece três propriedades fundamentais do algoritmo:
    original: o algoritmo permanece dentro da região factível $\mathcal{P}$ em toda sua
    execução.
 
-2. **Progresso garantido (instâncias não-degeneradas):** A Regra de Dantzig seleciona a variável com maior **melhoria marginal imediata** (maior custo reduzido em módulo), assegurando que cada pivoteamento não-degenerado ($b_r > 0$) aumenta estritamente o valor da função objetivo. Este modelo é degenerado a restrição de risco e os tetos de clientes inelegíveis têm RHS nulo, de modo que pivôs degenerados são possíveis e a terminação pela condição de otimalidade **não está garantida pela teoria**; a parada de pior caso vem do cap $K$.
+2. **Progresso garantido (instâncias não-degeneradas):** A Regra de Dantzig seleciona a variável com maior **melhoria marginal imediata** (maior custo reduzido em módulo), assegurando que cada pivoteamento não-degenerado ($b_r > 0$) aumenta estritamente o valor da função objetivo. Este modelo é degenerado: a restrição de risco tem RHS nulo em toda instância (e tetos de clientes inelegíveis, quando há, somam outras linhas nulas), de modo que pivôs degenerados são possíveis e a terminação pela condição de otimalidade **não está garantida pela teoria**; a parada de pior caso vem do cap $K$.
 
 3. **Certificado de otimalidade:** A terminação por `coluna_pivo is None` fornece um
    **certificado de folga complementar**: as duas condições de CS (folga primal–dual e
@@ -669,4 +690,4 @@ A análise conduzida estabelece três propriedades fundamentais do algoritmo:
    invocar o Teorema Forte da Dualidade como hipótese independente nem enumerar todas as
    soluções básicas.
 
-**Alcance da prova — corretude parcial.** O que se demonstra é uma **corretude parcial**: *se* o laço sai pela condição `coluna_pivo is None`, *então* a solução entregue é viável (no problema original, pela cláusula (C1) do invariante) e ótima. A **corretude total** (terminar sempre, e sempre com a resposta certa) **não** está estabelecida para esta implementação: o modelo é degenerado e o código não usa anti-ciclagem (Bland/lexicográfica), de modo que a terminação pela condição de otimalidade não é garantida pela teoria; a parada de pior caso vem do cap $K$, que levanta `RuntimeError`, uma falha controlada, não uma resposta. Na prática, a medição empírica (§4) mostra convergência em $\le 5$ pivôs nas instâncias reais, muito antes do cap, e o poliedro limitado garante que o ótimo sempre existe, mas isso é evidência empírica e de existência, não uma prova de terminação para toda entrada. Vale ressaltar que o pior caso exponencial $\Omega(2^n)$ é uma propriedade do **método Simplex+Dantzig sobre LPs gerais** (família de Klee-Minty); não há demonstração de que este politopo específico (`caixa+volume+risco`) o realize, e a evidência empírica com $I = O(1)$ sugere o contrário.
+**Alcance da prova — corretude parcial.** O que se demonstra é uma **corretude parcial**: *se* o laço sai pela condição `coluna_pivo is None`, *então* a solução entregue é viável (no problema original, pela cláusula (C1) do invariante) e ótima. A **corretude total** (terminar sempre, e sempre com a resposta certa) **não** está estabelecida para esta implementação: o modelo é degenerado e o código não usa anti-ciclagem (Bland/lexicográfica), de modo que a terminação pela condição de otimalidade não é garantida pela teoria; a parada de pior caso vem do cap $K$, que levanta `RuntimeError`, uma falha controlada, não uma resposta. Na prática, a medição empírica (§4) mostra convergência em poucos pivôs nas instâncias reais (média de 2 a 5 por célula, máximo individual 11), muito antes do cap, e o poliedro limitado garante que o ótimo sempre existe, mas isso é evidência empírica e de existência, não uma prova de terminação para toda entrada. Vale ressaltar que o pior caso exponencial $\Omega(2^n)$ é uma propriedade do **método Simplex+Dantzig sobre LPs gerais** (família de Klee-Minty); não há demonstração de que este politopo específico (`caixa+volume+risco`) o realize, e a evidência empírica com $I = O(1)$ sugere o contrário.

@@ -124,6 +124,8 @@ apps/
     └── vite.config.ts
 ```
 
+> A árvore acima destaca os **principais** arquivos. O módulo `otimizador` contém ainda `clustering.py`, `constraints.py`, `consumers.py`, `jobs.py`, `models.py`, `objective.py`, `solver.py` e `solver_runner.py`; o backend tem também as pastas `Context/` e `storage/` (volume de storage versionado com `.gitkeep`).
+
 Além de `apps`, a pasta `artefatos` contém a documentação formal entregue ao Banco PAN, incluindo este arquivo:
 
 ```text
@@ -306,8 +308,7 @@ Principais métricas retornadas:
 
 A aplicação persiste:
 
-- datasets importados;
-- linhas normalizadas do dataset;
+- metadados dos datasets importados (as linhas normalizadas **não** ficam no banco: permanecem no arquivo CSV/Parquet referenciado e são lidas sob demanda — padrão "arquivo como fonte da verdade");
 - erros e avisos de validação;
 - cenários;
 - runs de otimização;
@@ -316,7 +317,7 @@ A aplicação persiste:
 - métricas agregadas;
 - distribuições;
 - clusters;
-- histórico;
+- histórico (visão derivada sobre os runs, sem tabela própria);
 - auditoria;
 - exportações;
 - comparações entre solvers em JSON;
@@ -430,6 +431,7 @@ Resposta:
   "scenario_id": 12,
   "dataset_id": 10,
   "status": "QUEUED",
+  "results_ready": false,
   "solver_name": null,
   "objective_value": null,
   "requested_solver": "highs",
@@ -579,8 +581,8 @@ A comparação técnica entre solvers usa `objective_function_value`, que repres
 
 | Cenário | Dataset | Benchmark | Resultado observado | Status |
 | --- | --- | --- | --- | --- |
-| `modelagem_csv_teste` | `apps/backend/app/modules/otimizador/benchmarks/csv_teste.csv` | `Z* = 2521.4531` | DW `2521.45`, HiGHS `2521.45`, dentro da tolerância `0.01` | `PASSED` |
-| `base_ref_M1_v2_amostra` | `apps/backend/app/modules/otimizador/benchmarks/base_ref_M1_v2_amostra.csv` | FO `14606.42`, rentabilidade final `97039.52` | DW `14606.42`, HiGHS `14606.42`, rentabilidade final `97039.52` | `PASSED` |
+| `modelagem_csv_teste` | `apps/backend/app/modules/otimizador/benchmarks/csv_teste.csv` | `Z* = 2521.4531` (benchmark do parceiro) | ótimo real `2521.453125` (= `Z*`) atingido por DW e HiGHS; FO reportada arred. a 2 casas (`2521.45`) | `PASSED` |
+| `base_ref_M1_v2_amostra` | `apps/backend/app/modules/otimizador/benchmarks/base_ref_M1_v2_amostra.csv` | **sem benchmark do parceiro** — validado por equivalência DW↔HiGHS (`is_partner_benchmark=false`) | DW `14606.42`, HiGHS `14606.42`, rentabilidade final `97039.52`, FO idêntica | `PASSED` |
 
 As bases Parquet completas M1, M2 e M3 estão disponíveis em `apps` e possuem cerca de 14 milhões de linhas cada. Como o repositório recebido não continha um manifesto com benchmark numérico explícito para as bases completas, a entrega versiona os cenários essenciais disponíveis com benchmark conhecido e permite incluir novos cenários por manifesto externo no script:
 
@@ -613,6 +615,8 @@ Nenhum ajuste de modelagem necessario.
 
 As execuções abaixo foram realizadas pela equipe em 11/06/2026 para comprovar o funcionamento da aplicação entregue ao Banco PAN.
 
+> **Banco nos testes.** Cada arquivo de teste de endpoint aponta `DATABASE_URL` para um SQLite em processo **antes** de importar o app, então as suítes rodam standalone com `uv run pytest` — sem Docker nem configuração extra. A stack Docker (§5.1) é necessária apenas para a API/worker em runtime (§9.7).
+
 ### 9.1 Testes automatizados da API back-end
 
 Comando:
@@ -625,10 +629,10 @@ uv run --with pytest python -m pytest -q
 Resultado:
 
 ```text
-294 passed, 2 warnings
+303 passed
 ```
 
-Os dois warnings são de depreciação do FastAPI para `on_event`, já existentes e sem falha funcional.
+Os warnings restantes são apenas de depreciação (FastAPI `on_event` e `datetime.utcnow` do SQLAlchemy sob SQLite), sem falha funcional.
 
 Cobertura relevante:
 
@@ -663,7 +667,7 @@ uv run --with pytest python -m pytest -q \
 Resultado:
 
 ```text
-27 passed, 2 warnings
+28 passed
 ```
 
 Essa bateria valida:
@@ -779,7 +783,7 @@ Resultado observado:
 | `modelagem_csv_teste` | `10` | `2521.45` | `2521.45` | `2521.4531` | `true` nos dois solvers |
 | `base_ref_M1_v2_amostra` | `1000` | `14606.42` | `14606.42` | FO `14606.42`, rentabilidade `97039.52` | `true` nos dois solvers |
 
-No cenário `modelagem_csv_teste`, a diferença em relação ao benchmark é de aproximadamente `-0.0031`, dentro da tolerância absoluta `0.01`. No cenário `base_ref_M1_v2_amostra`, a diferença entre Dantzig-Wolfe, HiGHS e benchmark foi `0.0` para a FO técnica.
+No cenário `modelagem_csv_teste`, o ótimo contínuo real é `2521.453125` (= `Z*` da análise de sensibilidade), atingido tanto pelo Dantzig-Wolfe quanto pelo HiGHS. A FO é reportada arredondada a 2 casas (`2521.45`), o que gera uma diferença **aparente** de `-0.0031` para o benchmark de 4 casas (`2521.4531`) — artefato de arredondamento da FO reportada, dentro da tolerância `0.01`. Sem o arredondamento, o candidato **iguala** o benchmark (critério "igual ou melhor" satisfeito). No cenário `base_ref_M1_v2_amostra`, a diferença entre Dantzig-Wolfe, HiGHS e benchmark foi `0.0` para a FO técnica.
 
 ### 9.6 Validação de escala com Parquet completo
 
@@ -889,7 +893,7 @@ O build executou `tsc -b` e `vite build`, validando também os tipos TypeScript 
 | Visualização da solução | Interface web com simulador, comparação, clusters, risco-retorno, resultados individuais e detalhe por cliente. |
 | Validação de restrições | `evaluate_solution_viability` aplicado aos dois solvers. |
 | Benchmarks essenciais | `POST /otimizacoes/benchmark/validar` e script `validate_partner_benchmarks.py`. |
-| Testes automatizados | `294 passed` na API back-end, `27 passed` na bateria focada em solvers, `47 passed` no Simplex standalone e `30 passed` na interface web. |
+| Testes automatizados | `303 passed` na API back-end, `28 passed` na bateria focada em solvers, `47 passed` no Simplex standalone e `30 passed` na interface web. |
 | Segurança de dependências da interface | `npm audit --audit-level=critical` retornou `found 0 vulnerabilities`. |
 | Documentação de integração | `apps/frontend/docs/integracao-otimizador-solvers.md`. |
 
