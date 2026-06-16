@@ -1,14 +1,5 @@
 # Interpretação Econômica
 
-> Este documento avalia o modelo de otimização de limite de crédito do Banco Pan
-> do ponto de vista **econômico** — o que o modelo "faz" em termos de decisão, e
-> não como ele funciona matematicamente. Esta entrega cobre, dentro da **Parte 1**
-> (Função Objetivo), a tarefa **"Definir o que a função objetivo representa
-> economicamente"**: mapear cada termo da FO a um conceito financeiro, identificar
-> o proxy escolhido e responder se o modelo maximiza valor ou minimiza risco.
-> A *lógica de geração de valor* e as *distorções econômicas* da FO são tratadas
-> em entregas próprias.
-
 ## 1. Interpretação Econômica da Função Objetivo
 
 ### 1.1. A função objetivo do modelo
@@ -105,10 +96,69 @@ ao risco sujeito a um orçamento de risco* — o risco **não** é o objetivo:
   — o controle de risco só morde se as restrições forem calibradas para isso; a FO,
   sozinha, busca lucro esperado.
 
-### 1.5. Síntese
+### 1.5. A lógica de geração de valor: margem, volume ou risco-retorno?
+
+**Resposta direta: maximização de margem (ajustada ao risco esperado).** O valor é
+gerado *por R$ de limite*, e o modelo aloca o orçamento escasso de crédito aos
+reais de maior margem unitária `c_i`. **Não** é maximização de volume, nem um
+equilíbrio risco-retorno no sentido de Markowitz.
+
+- **Margem, não volume.** O volume total (Σ `L_i`) é um **teto** (o orçamento
+  `volume_max`), não o alvo. A prova está no corte embutido na FO: se `c_i < 0`
+  (PD > 36,1%), o modelo prefere **não emprestar** a encher volume — ele recusa
+  volume que não paga. E o preço-sombra do orçamento (≈ R$ 0,13–0,21 por R$, §1.4)
+  é o *ganho de margem* do próximo real, não uma meta de crescimento. Uma lógica de
+  volume emprestaria até o teto independentemente de `c_i`.
+
+- **Margem ajustada ao risco esperado, não equilíbrio risco-retorno.** O risco
+  entra **subtraindo** a perda esperada (`PD·LGD`) dentro de `c_i` e como restrições
+  (R2–R4) — mas a FO é **neutra ao risco** (linear, sem termo de variância, de perda
+  inesperada ou de aversão). Não há fronteira eficiente nem penalização de
+  concentração. É, portanto, uma maximização de **retorno esperado líquido da perda
+  esperada**, e não uma otimização média-variância.
+
+- **Assinatura observável.** Por ser linear, o ótimo é "tudo ou nada"
+  (*bang-bang*): concentra o orçamento em pouquíssimos clientes de maior `c_i`
+  (nos cenários, **2 aprovados em 150 mil**). Concentrar em alta margem em vez de
+  pulverizar por volume é a marca de uma lógica de **margem pura**. (As consequências
+  críticas dessa concentração ficam para a entrega de *distorções*.)
+
+#### Conexão com métricas do banco
+
+| Métrica | Como a lógica do modelo se relaciona | O que captura / o que falta |
+|---|---|---|
+| **Inadimplência esperada** (*Expected Loss* = Σ `L·PD·LGD`) | **Explícita e central**: subtraída na FO (`PD·LGD`) e limitada por R3/R4 ao baseline histórico. | Captura bem a perda *esperada*; não modela perda *inesperada* (cauda). |
+| **NIM** (margem por ativo) | `c_i` é uma **margem por R$ de exposição**, no espírito do NIM, mas sobre receita de *interchange* (tarifa), não de juros, e **bruta de funding**. Maximiza a **margem total** (≈ NIM × ativos), não o *índice* NIM. | Margem unitária sim; linha de receita de tarifa (não juros); ignora custo de captação. |
+| **ROE / RAROC** (retorno sobre capital) | A FO alimenta o **numerador** (receita − perda esperada), mas **não divide pelo capital** alocado por risco. Maximiza contribuição absoluta de margem, não retorno sobre capital. | Não pondera consumo de capital regulatório — risco maior consome mais capital para a mesma margem. |
+
+Em termos de painel executivo, o modelo é um maximizador de **margem de contribuição
+esperada (pré-capital)**: puxa o componente *receita − inadimplência esperada* do
+resultado, mas não fecha o ciclo até o **ROE**, porque não internaliza capital,
+funding nem despesas operacionais.
+
+#### Score puro vs. otimização com FO explícita
+
+| Dimensão | Score puro | Otimização com FO explícita (este modelo) |
+|---|---|---|
+| **Critério de decisão** | Ordena/aprova por **risco** (PD ou score), com tabela de limite por faixa. | Ordena por **margem ajustada ao risco** `c_i` e **aloca** o orçamento de forma ótima. |
+| **Dimensões** | Univariada: risco. | Multivariada: risco × receita × propensão × capacidade. |
+| **Objetivo econômico** | Implícito: minimizar risco / seguir política; não otimiza valor. | Explícito: **maximizar lucro esperado** da carteira sob restrições. |
+| **Alocação do orçamento** | Faixas fixas; sem noção de orçamento marginal. | Alocação global com **preços-sombra** (valor marginal do orçamento e dos tetos). |
+| **Risco de cada um** | "Deixa dinheiro na mesa": dá limite a clientes seguros porém de baixo valor e sub-atende rentáveis de risco médio. | Persegue valor, mas tende a **concentrar** (bang-bang) e é sensível às premissas (ex.: interchange). |
+| **Governança** | Simples, transparente, fácil de explicar ao regulador. | Mais poderosa, porém menos transparente e dependente da calibragem de parâmetros. |
+
+No projeto, a visão de score ainda existe para **segmentação e relato** (decil de
+PD, `perfil_risco` Baixo/Médio/Alto), mas a **decisão de limite** é tomada pela FO.
+Ou seja, o modelo **acrescenta uma camada de otimização de valor** sobre o que uma
+política de score puro faria: em vez de "quanto a política manda dar para esta faixa
+de risco", responde "quanto vale a pena dar a este cliente, dados risco, receita,
+propensão e o orçamento disponível".
+
+### 1.6. Síntese
 
 | Pergunta da tarefa | Resposta |
 |---|---|
 | O que a FO representa economicamente? | O **lucro esperado agregado da carteira**: soma, por cliente, do limite alocado × (receita de *interchange* esperada − perda esperada de crédito), ponderado pela propensão a aceitar. |
 | Qual proxy financeiro foi escolhido? | **Margem líquida de risco esperada** (lucro esperado *estreito* = interchange − perda esperada). **Não** é receita bruta nem minimização de risco. |
 | Maximiza valor ou minimiza risco? | **Maximiza valor.** O risco é **precificado** em `c_i` e **restringido** por R2–R4, mas não é o objetivo — e nos cenários reais a restrição de risco nem estava ativa. |
+| Qual a lógica de geração de valor? | **Maximização de margem ajustada ao risco esperado** (não volume, não média-variância): aloca o orçamento aos maiores `c_i`. Alimenta inadimplência esperada e NIM (margem total), mas não fecha o ROE (sem capital/funding). Supera o **score puro** por ser multivariada e otimizar valor, ao custo de concentração e dependência de premissas. |
