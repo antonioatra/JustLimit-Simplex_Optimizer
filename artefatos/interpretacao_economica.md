@@ -2,157 +2,168 @@
 
 ## 1. Interpretação Econômica da Função Objetivo
 
-### 1.1. A função objetivo do modelo
+### 1.1. Formulação
 
-O problema linear resolvido pelo otimizador (Dantzig-Wolfe + Simplex) é:
+As variáveis de decisão são os limites de crédito `L_i ≥ 0` (em R$) de cada cliente
+elegível `i`. O otimizador (Decomposição de Dantzig-Wolfe + Simplex) maximiza o valor
+total da carteira:
 
 ```
-maximizar   Z = Σ_i  L_i · c_i
-
-com         c_i = P_contrato_i · ( T · u · r_ic  −  PD_i · LGD )
-                  └─────────────┘   └───────────┘   └─────────┘
-                    propensão        receita por     perda por
-                    a converter      R$ de limite    R$ de limite
+maximizar   Z = Σ_i  c_i · L_i
+sujeito a   restrições R2–R5 e ao orçamento  Σ_i L_i ≤ B
 ```
 
-onde, para cada cliente `i`:
+O coeficiente `c_i` é o valor esperado de conceder R$ 1 de limite ao cliente `i`:
 
-- `L_i` é o **limite de crédito concedido** (a variável de decisão, em R$);
-- `c_i` é o **retorno líquido esperado por R$1 de limite** concedido àquele cliente.
+```
+c_i = P_i · ( T · u · r_ic  −  PD_i · LGD )
+        │       └────────┘    └────────┘
+        │        receita        perda
+        │        esperada       esperada
+        └ propensão à contratação (0 a 1)
+```
 
-Os parâmetros (fixados pelo parceiro em [objective.py](../apps/backend/app/modules/otimizador/objective.py)):
-`T = 22` meses, `u = 0,75`, `r_ic = 1,75%`, `LGD = 0,80`, de onde
-`receita_unitária = T · u · r_ic = 0,28875`.
+onde:
 
-### 1.2. Mapeamento termo a termo: da matemática ao conceito econômico
+- **`P_i`** — propensão à contratação, levada ao intervalo [0, 1] por normalização
+  *min-max* do score (`P_i = 1` quando todos os clientes têm o mesmo score);
+- **`T · u · r_ic`** — receita de *interchange* esperada por R$ de limite ao longo do
+  horizonte `T`;
+- **`PD_i · LGD`** — perda esperada por R$ de limite. É a forma reduzida da perda
+  esperada de crédito, `EL = PD · LGD · EAD`, com a exposição tomada como o próprio
+  limite concedido.
 
-Cada termo da FO corresponde a um conceito financeiro concreto:
+Parâmetros definidos pelo parceiro
+([objective.py](../apps/backend/app/modules/otimizador/objective.py)): `T = 22` meses,
+`u = 0,75`, `r_ic = 1,75%`, `LGD = 0,80`, de onde `receita_unitária = T·u·r_ic = 0,28875`.
 
-| Termo matemático | Conceito econômico | O que mede, na prática |
+O sinal de `c_i` resume o regime de cada cliente: positivo, o modelo tende a conceder
+o limite máximo permitido; negativo, concede zero; nulo, é indiferente.
+
+### 1.2. Mapeamento termo a termo
+
+Cada termo da função objetivo corresponde a um conceito econômico:
+
+| Termo | Conceito econômico | O que representa |
 |---|---|---|
-| `L_i` (variável) | **Exposição / aposta de crédito** | Estoque de crédito renovável que o banco coloca à disposição do cliente. É "o tamanho da aposta". |
-| `T = 22 meses` | **Horizonte de vida (lifetime)** | Tempo médio que o cliente permanece no produto. Conecta a FO ao conceito de *Customer Lifetime Value* (LTV). |
-| `u = 0,75` | **Taxa de utilização** | Fração do limite que de fato vira saldo transacionado. Reconhece que limite concedido ≠ receita: só a parte usada gera faturamento. |
-| `r_ic = 1,75%` | **Taxa de interchange** | Receita que o banco emissor captura a cada R$ transacionado (parcela da MDR paga pelo lojista). É a **fonte de receita** modelada. |
-| `T · u · r_ic = 0,28875` | **Receita projetada por R$ de limite** | Receita bruta de *interchange* acumulada em 22 meses para cada R$1 de limite. É **receita de transação**, não margem cheia. |
-| `PD_i` | **Probabilidade de inadimplência** | Risco de crédito do cliente (*ever-default*) no horizonte. |
-| `LGD = 0,80` | **Perda dado o default** | Fração do crédito perdida quando o cliente quebra (80%). |
-| `PD_i · LGD` | **Perda esperada de crédito** (*Expected Loss*) | Perda esperada por R$ de limite. É o componente de risco precificado dentro do retorno. |
-| `(receita − PD_i·LGD)` | **Margem líquida de risco** | Spread por R$ de limite: receita projetada menos perda esperada. Retorno ajustado ao risco. |
-| `P_contrato_i ∈ [0,1]` | **Propensão a converter** | Probabilidade de o cliente aceitar a oferta. Converte "lucro **se** aceitar" em "lucro **esperado**". É um fator de conversão comercial. |
-| `c_i` | **Lucro esperado por R$ de limite** | Resultado da composição acima: margem líquida de risco ponderada pela chance de a oferta se concretizar. |
-| `Z = Σ L_i·c_i` | **Lucro esperado agregado da carteira** | Soma das margens líquidas de risco esperadas de todos os clientes, ponderadas pelo limite alocado a cada um. |
+| `L_i` | **Exposição de crédito** | Limite concedido ao cliente; é também a exposição usada no cálculo da perda esperada. |
+| `T = 22` | **Horizonte de apuração** | Janela em que se acumulam a receita e a probabilidade de inadimplência. Base do *Customer Lifetime Value*. |
+| `u = 0,75` | **Taxa de utilização** | Fração esperada do limite que vira saldo transacionado — limite concedido não é igual a faturamento. |
+| `r_ic = 1,75%` | **Taxa de interchange** | Receita do banco emissor por R$ transacionado (parcela da taxa paga pelo lojista). |
+| `T·u·r_ic = 0,28875` | **Receita unitária projetada** | Receita de *interchange* esperada por R$ de limite em `T` meses. É receita, não margem. |
+| `PD_i` | **Probabilidade de inadimplência** | Risco de o cliente entrar em *default* no horizonte. |
+| `LGD = 0,80` | **Perda dado o default** | Fração do crédito não recuperada em caso de inadimplência (recuperação implícita de 20%). |
+| `PD_i·LGD` | **Perda esperada de crédito** | Componente de risco, descontado da receita dentro do coeficiente. |
+| `T·u·r_ic − PD_i·LGD` | **Margem ajustada ao risco** | Receita projetada menos perda esperada, por R$ de exposição. |
+| `P_i` | **Probabilidade de conversão** | Converte a margem condicional ("se o cliente aceitar") em valor esperado. |
+| `c_i` | **Valor esperado por R$ de limite** | Margem ajustada ao risco, ponderada pela propensão à contratação. |
+| `Z` | **Lucro esperado da carteira** | Soma do valor esperado de cada cliente, ponderada pelo limite concedido. |
 
-Em uma frase:
+Em resumo: **`c_i` = propensão à contratação × (receita de *interchange* esperada −
+perda esperada de crédito)**, por R$ de limite; e `Z` agrega esse valor ao longo de
+toda a carteira.
 
-> **`c_i` = (chance de o cliente aceitar) × (receita de interchange esperada − perda de crédito esperada), por R$ de limite.**
-> A função objetivo soma esse lucro unitário multiplicado pelo limite de cada cliente — ou seja, **maximiza o lucro esperado total da carteira**.
+### 1.3. Proxy financeiro escolhido
 
-### 1.3. Qual proxy financeiro foi escolhido?
+Há três especificações usuais para o coeficiente da função objetivo. O modelo adota
+a intermediária:
 
-Entre os candidatos usuais — **receita bruta**, **lucro esperado** ou **margem
-líquida de risco** —, o modelo escolheu a **margem líquida de risco esperada**:
+| Proxy | Coeficiente correspondente | É o do modelo? |
+|---|---|---|
+| Receita bruta | `P_i · T·u·r_ic` | Não |
+| **Margem líquida de risco** (lucro esperado parcial) | `P_i · (T·u·r_ic − PD_i·LGD)` | **Sim** |
+| Minimização de risco | `min Σ PD_i · L_i` | Não |
 
-```
-proxy = Receita de interchange esperada  −  Perda de crédito esperada
-        (ponderada pela propensão de conversão)
-```
-
-Não é **receita bruta** (a perda esperada é subtraída) nem um **lucro econômico
-completo**: a métrica é uma **margem de contribuição estreita**, restrita à
-receita de *interchange* menos a perda esperada de crédito. Outras linhas de
-receita (juros de rotativo/parcelado) e de custo (funding, capital regulatório,
-despesas operacionais, valor do dinheiro no tempo) **não entram** na conta — o que
-delimita o proxy como um lucro esperado *parcial*, e não o resultado econômico
-final do cliente.
+O proxy é a **margem líquida de risco esperada**: receita de *interchange* menos perda
+esperada, ponderada pela conversão. Trata-se de uma **margem de contribuição parcial** —
+ela exclui a receita de juros (rotativo e parcelado), o custo de captação (*funding*),
+o custo de capital regulatório, as despesas operacionais e o valor do dinheiro no tempo.
+Não é, portanto, um lucro econômico completo, mas um resultado líquido apenas da perda
+esperada.
 
 ### 1.4. O modelo maximiza valor ou minimiza risco?
 
-**Maximiza valor.** A arquitetura é a clássica de *maximização de retorno ajustado
-ao risco sujeito a um orçamento de risco* — o risco **não** é o objetivo:
+**Maximiza valor.** A função objetivo é o lucro esperado da carteira, e o risco não é
+minimizado: ele entra de duas formas — **precificado** como o termo `PD_i·LGD` subtraído
+em `c_i`, e **restringido** pelo teto individual (R2) e pelas regras de inadimplência
+(R3 e R4). O risco é, assim, um desconto no valor de cada cliente e um limite à
+concessão, não o objetivo.
 
-- **O risco não está na FO como algo a minimizar.** Ele aparece de duas formas:
-  (a) **precificado** dentro de `c_i`, como a parcela subtrativa `PD_i·LGD` (o
-  risco "encarece" o cliente, mas não é o alvo); e (b) como **restrições** externas
-  — teto individual (R2), inadimplência financeira (R3) e física (R4). O risco é,
-  portanto, um **limite** ao apetite por valor, não a função a otimizar.
+**Corte de rentabilidade embutido.** Como `c_i > 0` apenas quando `T·u·r_ic > PD_i·LGD`,
+existe uma probabilidade de inadimplência de equilíbrio:
 
-- **A FO tem um corte de crédito embutido.** Como `c_i > 0` apenas quando
-  `receita_unitária > PD_i·LGD`, existe um **PD de break-even**:
+```
+PD* = (T·u·r_ic) / LGD = 0,28875 / 0,80 ≈ 0,361   (36,1%)
+```
 
-  ```
-  PD* = receita_unitária / LGD = 0,28875 / 0,80 ≈ 0,361  (36,1%)
-  ```
+Clientes com `PD_i` acima de 36,1% têm coeficiente negativo e recebem limite zero por
+otimalidade — um corte de crédito que nasce da própria função objetivo, antes de
+qualquer restrição.
 
-  Clientes com `PD > 36,1%` têm coeficiente negativo e recebem limite zero
-  **automaticamente** — uma seleção de valor feita pela própria FO, antes de
-  qualquer restrição.
+**Corte efetivo quando o orçamento aperta.** Quando o orçamento é a restrição ativa, o
+modelo só concede limite a quem tem `c_i` acima do **preço-sombra do orçamento** (`λ`),
+isto é, o valor de uma unidade adicional de orçamento. Nos cenários executados, `λ` ficou
+entre **0,13 e 0,21**
+([tabela_resultados_artigo.md](../apps/backend/scripts/resultados_otimizacao/tabela_resultados_artigo.md)),
+bem acima de zero — ou seja, o corte efetivo é mais rígido que o break-even teórico.
 
-- **Evidência empírica.** Nos cenários executados
-  ([tabela_resultados_artigo.md](../apps/backend/scripts/resultados_otimizacao/tabela_resultados_artigo.md)),
-  o **preço-sombra da restrição de risco financeiro foi zero** (a restrição tinha
-  folga e nem estava ativa), enquanto o gargalo foi o **orçamento global de
-  crédito**. Ou seja, na configuração testada o modelo operou perseguindo **margem**
-  — o controle de risco só morde se as restrições forem calibradas para isso; a FO,
-  sozinha, busca lucro esperado.
+**Evidência empírica.** Nesses cenários, o preço-sombra da restrição de inadimplência
+financeira (R3) foi **zero** (a restrição tinha folga e não estava ativa), enquanto o
+gargalo era o orçamento. Sob a calibragem testada, o modelo operou perseguindo margem;
+o controle de risco só passa a pesar se R3 e R4 forem calibradas para isso.
 
-### 1.5. A lógica de geração de valor: margem, volume ou risco-retorno?
+### 1.5. Lógica de geração de valor: margem, volume ou risco-retorno?
 
-**Resposta direta: maximização de margem (ajustada ao risco esperado).** O valor é
-gerado *por R$ de limite*, e o modelo aloca o orçamento escasso de crédito aos
-reais de maior margem unitária `c_i`. **Não** é maximização de volume, nem um
-equilíbrio risco-retorno no sentido de Markowitz.
+A lógica é de **maximização de margem ajustada ao risco** — não de volume nem de
+equilíbrio risco-retorno.
 
-- **Margem, não volume.** O volume total (Σ `L_i`) é um **teto** (o orçamento
-  `volume_max`), não o alvo. A prova está no corte embutido na FO: se `c_i < 0`
-  (PD > 36,1%), o modelo prefere **não emprestar** a encher volume — ele recusa
-  volume que não paga. E o preço-sombra do orçamento (≈ R$ 0,13–0,21 por R$, §1.4)
-  é o *ganho de margem* do próximo real, não uma meta de crescimento. Uma lógica de
-  volume emprestaria até o teto independentemente de `c_i`.
+- **Margem, não volume.** O orçamento `Σ L_i ≤ B` é um teto, não um alvo: clientes cujo
+  `c_i` não supera o preço-sombra ficam de fora, ou seja, o modelo recusa volume que não
+  é rentável. O preço-sombra mede o ganho de margem de uma unidade adicional de orçamento,
+  não uma meta de crescimento. Uma lógica de volume emprestaria até o teto independentemente
+  de `c_i`.
 
-- **Margem ajustada ao risco esperado, não equilíbrio risco-retorno.** O risco
-  entra **subtraindo** a perda esperada (`PD·LGD`) dentro de `c_i` e como restrições
-  (R2–R4) — mas a FO é **neutra ao risco** (linear, sem termo de variância, de perda
-  inesperada ou de aversão). Não há fronteira eficiente nem penalização de
-  concentração. É, portanto, uma maximização de **retorno esperado líquido da perda
-  esperada**, e não uma otimização média-variância.
+- **Risco esperado, não risco-retorno.** A função objetivo usa apenas a perda *esperada*
+  (`PD·LGD`). Não há termo de variância, de perda inesperada ou de aversão ao risco — logo,
+  não se trata de uma otimização de média-variância (Markowitz), e sim de maximizar o
+  retorno esperado já líquido da perda esperada.
 
-- **Assinatura observável.** Por ser linear, o ótimo é "tudo ou nada"
-  (*bang-bang*): concentra o orçamento em pouquíssimos clientes de maior `c_i`
-  (nos cenários, **2 aprovados em 150 mil**). Concentrar em alta margem em vez de
-  pulverizar por volume é a marca de uma lógica de **margem pura**. (As consequências
-  críticas dessa concentração ficam para a entrega de *distorções*.)
+- **Solução de canto (concentração).** Como a função objetivo é linear e cada cliente tem
+  um teto, a solução ótima fica nos vértices da região viável: o modelo ordena os clientes
+  por `c_i` e concede o limite máximo aos melhores até esgotar o orçamento; no máximo um
+  cliente fica com limite parcial. Por isso a carteira ótima se concentra em poucos clientes
+  (nos testes, **2 aprovados em 150 mil**). Essa concentração é consequência estrutural da
+  linearidade, não um erro numérico; suas implicações estão em §1.6.
 
-#### Conexão com métricas do banco
+**Conexão com métricas do banco**
 
-| Métrica | Como a lógica do modelo se relaciona | O que captura / o que falta |
+| Métrica | Relação com o modelo | O que fica de fora |
 |---|---|---|
-| **Inadimplência esperada** (*Expected Loss* = Σ `L·PD·LGD`) | **Explícita e central**: subtraída na FO (`PD·LGD`) e limitada por R3/R4 ao baseline histórico. | Captura bem a perda *esperada*; não modela perda *inesperada* (cauda). |
-| **NIM** (margem por ativo) | `c_i` é uma **margem por R$ de exposição**, no espírito do NIM, mas sobre receita de *interchange* (tarifa), não de juros, e **bruta de funding**. Maximiza a **margem total** (≈ NIM × ativos), não o *índice* NIM. | Margem unitária sim; linha de receita de tarifa (não juros); ignora custo de captação. |
-| **ROE / RAROC** (retorno sobre capital) | A FO alimenta o **numerador** (receita − perda esperada), mas **não divide pelo capital** alocado por risco. Maximiza contribuição absoluta de margem, não retorno sobre capital. | Não pondera consumo de capital regulatório — risco maior consome mais capital para a mesma margem. |
+| **Inadimplência esperada** (`Σ L·PD·LGD`) | É o próprio termo de perda da função objetivo e a base das restrições R3 e R4. | Apenas a perda esperada; não a perda inesperada (cauda). |
+| **NIM** (margem financeira sobre ativos) | `c_i` é uma margem por R$ de exposição, no mesmo espírito, mas sobre receita de tarifa (*interchange*) e antes do custo de captação. O modelo maximiza a margem total, não o índice. | Receita de juros e custo de *funding*. |
+| **RAROC / ROE** (retorno sobre capital) | A função objetivo corresponde ao numerador (receita menos perda esperada), mas não divide pelo capital alocado ao risco. | Consumo de capital regulatório, que cresce com o risco. |
 
-Em termos de painel executivo, o modelo é um maximizador de **margem de contribuição
-esperada (pré-capital)**: puxa o componente *receita − inadimplência esperada* do
-resultado, mas não fecha o ciclo até o **ROE**, porque não internaliza capital,
-funding nem despesas operacionais.
+Em síntese, o modelo maximiza uma **margem de contribuição esperada antes do capital**:
+otimiza receita menos perda esperada, mas não chega até o ROE, porque não incorpora
+capital, captação nem despesas.
 
-#### Score puro vs. otimização com FO explícita
+**Score puro vs. otimização com função objetivo explícita**
 
-| Dimensão | Score puro | Otimização com FO explícita (este modelo) |
+| Dimensão | Score puro | Otimização com função objetivo explícita (este modelo) |
 |---|---|---|
-| **Critério de decisão** | Ordena/aprova por **risco** (PD ou score), com tabela de limite por faixa. | Ordena por **margem ajustada ao risco** `c_i` e **aloca** o orçamento de forma ótima. |
-| **Dimensões** | Univariada: risco. | Multivariada: risco × receita × propensão × capacidade. |
-| **Objetivo econômico** | Implícito: minimizar risco / seguir política; não otimiza valor. | Explícito: **maximizar lucro esperado** da carteira sob restrições. |
-| **Alocação do orçamento** | Faixas fixas; sem noção de orçamento marginal. | Alocação global com **preços-sombra** (valor marginal do orçamento e dos tetos). |
-| **Risco de cada um** | "Deixa dinheiro na mesa": dá limite a clientes seguros porém de baixo valor e sub-atende rentáveis de risco médio. | Persegue valor, mas tende a **concentrar** (bang-bang) e é sensível às premissas (ex.: interchange). |
-| **Governança** | Simples, transparente, fácil de explicar ao regulador. | Mais poderosa, porém menos transparente e dependente da calibragem de parâmetros. |
+| **Critério de decisão** | Ordena/aprova por risco (PD ou score), com tabela de limite por faixa. | Ordena por margem ajustada ao risco (`c_i`) e aloca o orçamento de forma ótima. |
+| **Dimensões** | Uma: risco. | Várias: risco, receita, propensão e capacidade de pagamento. |
+| **Objetivo** | Implícito: conter risco e seguir política; não otimiza valor. | Explícito: maximizar o lucro esperado sob restrições. |
+| **Alocação do orçamento** | Faixas fixas, sem noção de valor marginal. | Alocação global, com preços-sombra para o orçamento e os tetos. |
+| **Limitação** | Subutiliza a receita potencial: concede limite a clientes seguros de baixo valor e sub-atende rentáveis de risco médio. | Persegue valor, mas tende a concentrar a carteira e é sensível às premissas (sobretudo o *interchange*). |
+| **Governança** | Simples, transparente e auditável. | Mais poderosa, porém menos transparente e dependente da calibragem. |
 
-No projeto, a visão de score ainda existe para **segmentação e relato** (decil de
-PD, `perfil_risco` Baixo/Médio/Alto), mas a **decisão de limite** é tomada pela FO.
-Ou seja, o modelo **acrescenta uma camada de otimização de valor** sobre o que uma
-política de score puro faria: em vez de "quanto a política manda dar para esta faixa
-de risco", responde "quanto vale a pena dar a este cliente, dados risco, receita,
-propensão e o orçamento disponível".
+No projeto, a visão de score ainda existe para **segmentação e relatório** (decil de
+risco e perfil Baixo/Médio/Alto), mas a **decisão de limite** é da função objetivo. O
+modelo acrescenta, portanto, uma camada de otimização de valor sobre a política de
+score: em vez de "quanto a política manda conceder para esta faixa de risco", responde
+"quanto vale a pena conceder a este cliente, considerando risco, receita, propensão e o
+orçamento disponível".
 
 ### 1.6. Distorções econômicas da função objetivo
 
@@ -240,7 +251,8 @@ conforme a composição da base.
 
 | Pergunta da tarefa | Resposta |
 |---|---|
-| O que a FO representa economicamente? | O **lucro esperado agregado da carteira**: soma, por cliente, do limite alocado × (receita de *interchange* esperada − perda esperada de crédito), ponderado pela propensão a aceitar. |
-| Qual proxy financeiro foi escolhido? | **Margem líquida de risco esperada** (lucro esperado *estreito* = interchange − perda esperada). **Não** é receita bruta nem minimização de risco. |
-| Maximiza valor ou minimiza risco? | **Maximiza valor.** O risco é **precificado** em `c_i` e **restringido** por R2–R4, mas não é o objetivo — e nos cenários reais a restrição de risco nem estava ativa. |
-| Qual a lógica de geração de valor? | **Maximização de margem ajustada ao risco esperado** (não volume, não média-variância): aloca o orçamento aos maiores `c_i`. Alimenta inadimplência esperada e NIM (margem total), mas não fecha o ROE (sem capital/funding). Supera o **score puro** por ser multivariada e otimizar valor, ao custo de concentração e dependência de premissas. |
+| O que a FO representa economicamente? | O **lucro esperado da carteira**: para cada cliente, o limite concedido multiplicado pela receita de *interchange* esperada menos a perda esperada de crédito, ponderado pela propensão à contratação. |
+| Qual proxy financeiro foi escolhido? | **Margem líquida de risco esperada** (lucro esperado parcial = receita de *interchange* menos perda esperada). Não é receita bruta nem minimização de risco. |
+| Maximiza valor ou minimiza risco? | **Maximiza valor.** O risco é precificado (`PD·LGD`) e restringido (R2–R4), mas não é o objetivo; nos cenários, a restrição de risco financeiro nem estava ativa. |
+| Qual a lógica de geração de valor? | **Maximização de margem ajustada ao risco** (não volume nem média-variância). Alimenta a inadimplência esperada e a margem total (próxima do NIM), mas não chega ao ROE (sem capital e captação). Supera o score puro por ser multidimensional, ao custo de concentração e de dependência das premissas. |
+| Distorções e direção do viés? | **Pró-risco/otimista** (sem custo de capital e sem desconto temporal); **pró-cíclico** (PD e LGD fixos subestimam a perda em recessão); **contra clientes de juros** (receita só de *interchange*). O resultado é cerca de 8× mais sensível ao *interchange* do que à LGD. |
