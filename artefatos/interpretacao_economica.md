@@ -256,3 +256,166 @@ conforme a composição da base.
 | Maximiza valor ou minimiza risco? | **Maximiza valor.** O risco é precificado (`PD·LGD`) e restringido (R2–R4), mas não é o objetivo; nos cenários, a restrição de risco financeiro nem estava ativa. |
 | Qual a lógica de geração de valor? | **Maximização de margem ajustada ao risco** (não volume nem média-variância). Alimenta a inadimplência esperada e a margem total (próxima do NIM), mas não chega ao ROE (sem capital e captação). Supera o score puro por ser multidimensional, ao custo de concentração e de dependência das premissas. |
 | Distorções e direção do viés? | **Pró-risco/otimista** (sem custo de capital e sem desconto temporal); **pró-cíclico** (PD e LGD fixos subestimam a perda em recessão); **contra clientes de juros** (receita só de *interchange*). O resultado é cerca de 8× mais sensível ao *interchange* do que à LGD. |
+
+## 2. Interpretação das Restrições como Políticas de Negócio
+
+As restrições do modelo não são artifícios matemáticos: são a tradução, em álgebra
+linear, do arcabouço de governança de crédito do Banco Pan. Se a função objetivo é o
+**motor comercial** — ela "quer" emprestar o máximo a quem dá margem —, as restrições são
+o **compliance e o controle de risco embutidos no produto**: cada grupo representa uma
+política interna, controla um risco específico e tem um dono na estrutura do banco. Esta
+seção lê cada grupo como política, identifica o risco controlado e mostra o que acontece
+economicamente quando a régua é afrouxada ou apertada.
+
+
+### 2.1 Mapa executivo: restrição → política → dono
+
+| Restrição | Forma | Política interna equivalente | Risco controlado | Dono | Natureza | Ref. modelagem |
+|---|---|---|---|---|---|---|
+| **R1 — Pré-filtragem** | `L_i = 0` se `flag_filtro=1` ou `CP_i ≤ 0` | Política de Crédito + Conformidade Regulatória (elegibilidade) | Legal/regulatório e superendividamento agudo | Crédito + Compliance/Regulatório | Regulatória (*hard gate*) | R6 |
+| **R2 — Teto por renda** | `L_i ≤ L_máx,i` (padrão R$ 25.000) | Política de Crédito — exposição máxima individual | Concentração e exposição em um único nome (*single-name*) | Comitê de Crédito | Apetite/operacional | R3 |
+| **R5 — Alavancagem dinâmica** | `L_i ≤ α_i · CP_i`, α = 3×/2×/1× por faixa de PD | Política de Crédito Responsável — comprometimento de renda | Superendividamento e *affordability* | Comitê de Crédito + Risco | Apetite + Regulatória | R5 |
+| **R3 — Inadimplência financeira** | `Σ (ρ·PD_i − InadFin_base)·L_i ≤ 0` | Política de Apetite a Risco (RAS) — perda esperada da carteira | Deterioração da perda esperada em R$ (proxy de RWA) | Área de Risco (CRO) | Apetite | R2 |
+| **R4 — Inadimplência física** | `InadFis_result ≤ InadFis_base` (pós-processo) | Política de Apetite a Risco (RAS) — taxa de *default* | Piora da taxa de inadimplência da safra | Área de Risco (CRO) | Apetite | R1 |
+| **B — Orçamento / volume** | `Σ L_i ≤ B` | Planejamento de Capital e *Funding* (Basileia III — orçamento de RWA) | Consumo de capital, *funding* e meta de crescimento | Tesouraria/ALM + Comitê Executivo | Capital/estratégica | (ausente na modelagem) |
+| **Discretização e piso** | `L̃_i = 50·⌊L_i/50⌋`; descarte se `< R$ 200` | Padrão operacional de sistemas e ticket mínimo | Inviabilidade operacional e custo de servir | Operações/TI de Crédito | Operacional | R4 |
+
+**Leitura-chave do diagnóstico empírico.** Em todos os cenários executados, a restrição
+**ativa** foi o **orçamento `B`** (preço-sombra entre **0,13 e 0,21** por R$), enquanto as
+restrições de risco ficaram com **folga** (a financeira R3 teve preço-sombra **zero** e
+folga de **R$ 2.890** no caso de referência). Em linguagem executiva: **hoje a carteira é
+limitada por capital/funding, não por apetite a risco.** Essa constatação reordena as
+prioridades de gestão — afrouxar o risco não faz a carteira crescer; só mais orçamento faz.
+
+### 2.2 R1 — Pré-filtragem e elegibilidade
+
+- **Política representada.** Política de Crédito combinada com Conformidade Regulatória: o
+  banco não oferta a clientes vedados por norma (inadimplentes em outros produtos, em
+  renegociação, sem critérios regulatórios mínimos — `flag_filtro=1`) nem a quem está em
+  estresse de caixa de curto prazo (`delta_capacidade_pagamento ≤ 0`).
+- **Dono.** Áreas de Crédito e de Compliance/Regulatório. É a única régua que **não admite
+  exceção comercial** — opera como *hard gate* antes da otimização.
+- **Risco controlado.** Risco legal/regulatório e *affordability* aguda: emprestar a quem
+  já está acima da capacidade no horizonte de 30 dias agrava perda sem retorno.
+- **Se relaxar.** Entram no funil clientes com retorno esperado estruturalmente negativo;
+  além de perda de crédito, expõe o banco a sanção regulatória e a risco reputacional de
+  superendividamento — custo que o modelo nem chega a precificar, porque está fora da FO.
+- **Se apertar.** Reduz a base elegível (exclusão de perfis) e pode deixar dinheiro na
+  mesa, mas com risco marginal. Trade-off **escala vs. conformidade**: cada filtro adicional
+  encolhe o mercado endereçável em troca de carteira mais limpa.
+
+### 2.3 R2 — Teto de limite por perfil de renda
+
+- **Política representada.** Política de Crédito — limite máximo de exposição individual
+  (padrão R$ 25.000, escalonado por renda). É o teto de "quanto o banco aceita arriscar em
+  um único cliente".
+- **Dono.** Comitê de Crédito.
+- **Risco controlado.** Concentração e exposição *single-name*. Como a FO é linear e
+  produz **solução de canto** (§1.5), sem esse teto o modelo despejaria todo o orçamento
+  no cliente de maior `c_i`.
+- **Se relaxar.** Ganho marginal real, porém pequeno e concentrador: no caso de referência,
+  só o melhor cliente (9001) tinha o teto **ativo**, com preço-sombra de **R$ 0,046 por R$**
+  — subir o teto em R$ 1.000 rende ~**R$ 46** a mais, válido na faixa de RHS R$ 4.000–10.000.
+  O ganho vem **à custa de mais concentração** em um único nome.
+- **Se apertar.** Força a carteira a se espalhar por mais clientes (diversifica), ao custo
+  de trocar exposição rentável por exposição de menor `c_i`. Trade-off **rentabilidade vs.
+  concentração**.
+
+### 2.4 R5 — Alavancagem dinâmica por perfil de risco
+
+- **Política representada.** Política de Crédito Responsável: o limite é limitado a um
+  múltiplo da capacidade de pagamento líquida, `L_i ≤ α_i · CP_i`, com `α` **inversamente
+  proporcional ao risco** — 3× para PD ≤ 30%, 2× para PD ≤ 45%, 1× acima disso. Materializa
+  a regra "quanto pior o risco, menor a alavancagem permitida sobre a mesma renda".
+- **Dono.** Comitê de Crédito em conjunto com a Área de Risco; tangencia a regulação de
+  crédito responsável (prevenção ao superendividamento).
+- **Risco controlado.** *Affordability* — superendividamento do cliente. Diferente de R2
+  (teto absoluto), R5 amarra o limite à **realidade financeira individual**.
+- **Se relaxar** (subir `α`). Mais limite por cliente e mais receita potencial, mas eleva
+  o comprometimento de renda e, na prática, a PD futura (que o modelo trata como fixa —
+  distorção (b)/(c) da §1.6). É o trade-off **conversão/volume vs. inadimplência** em nível
+  de cliente.
+- **Se apertar** (baixar `α`). Carteira mais segura e aderente à capacidade real, ao preço
+  de tickets menores e menor receita de *interchange*. Para o perfil de PD alto, `α = 1×`
+  já é o freio que impede alavancar quem menos pode pagar.
+
+### 2.5 R3 — Controle de inadimplência financeira da carteira
+
+- **Política representada.** Política de Apetite a Risco (*Risk Appetite Statement*): a
+  **perda esperada em reais** da nova carteira não pode superar o baseline histórico. É a
+  régua que protege a qualidade financeira do *book* — proxy direta do que, em capital
+  regulatório, vira **RWA e provisão** (Basileia III / IFRS 9).
+- **Dono.** Área de Risco (CRO) / Comitê de Risco.
+- **Risco controlado.** Concentração de **volume** em poucos nomes de alto risco — o que o
+  controle físico (R4) não pega, pois R4 conta clientes e R3 pondera por R$ exposto.
+- **Se relaxar.** Permite carteira de perda esperada maior. **Mas, na calibragem testada,
+  isso não traria ganho**: R3 estava **não-ativa** (preço-sombra **zero**, folga de
+  R$ 2.890). O gargalo é o orçamento, não o risco.
+- **Se apertar.** Aqui está o achado mais acionável: como há folga de R$ 2.890, o banco pode
+  **endurecer o teto de perda esperada sem abrir mão de um real de receita** — conservadorismo
+  "de graça". Só passaria a custar retorno se o aperto consumisse toda a folga. Trade-off
+  **rentabilidade vs. inadimplência** que, neste ponto de operação, está **frouxo**.
+
+### 2.6 R4 — Controle de inadimplência física da carteira
+
+- **Política representada.** Política de Apetite a Risco na dimensão **taxa de *default***
+  (quantos clientes inadimplem, não quanto em R$). Garante que a safra otimizada não piore
+  o indicador de inadimplência que os *stakeholders* monitoram.
+- **Dono.** Área de Risco (CRO).
+- **Risco controlado.** Deterioração da **taxa** de inadimplência da carteira. Por depender
+  de contagem de clientes, é aplicada como **critério de aceitação em pós-processamento**:
+  se a carteira estoura o baseline, o modelo aperta R3 em passos de 1 p.p. e re-otimiza.
+- **Se relaxar.** Aceita safras com taxa de *default* maior; nos testes a inadimplência
+  física resultante (**2,0%–2,2%**) ficou **abaixo** do baseline, ou seja, a régua também
+  tem folga.
+- **Se apertar.** Reduz o tamanho admissível da carteira e exclui perfis de PD mais alta —
+  trade-off **escala vs. qualidade da safra**. É o controle que evita que a maximização de
+  margem se faça às custas do indicador público de inadimplência.
+
+### 2.7 Orçamento / volume total da carteira (`B`)
+
+- **Política representada.** Planejamento de Capital e *Funding* — o orçamento de crédito a
+  desembolsar no ciclo. Economicamente é onde entram **custo de capital, RWA e captação**
+  que a FO ignora (§1.6a): `B` é o racionamento que disciplina o crescimento do *book*.
+- **Dono.** Tesouraria/ALM e Comitê Executivo (apetite de crescimento e alocação de capital);
+  do ponto de vista de Basileia III, é o **orçamento de RWA** disponível.
+- **Risco controlado.** Sobre-extensão da carteira além do capital e do *funding*
+  disponíveis.
+- **Se relaxar.** É a **única alavanca de crescimento com retorno garantido** na calibragem
+  atual: cada R$ 1.000 adicionais de orçamento geram entre **R$ 133 e R$ 210** de valor
+  (preço-sombra 0,13–0,21), e a regra vale enquanto `B` ficar na faixa **R$ 9.000–15.000**;
+  acima disso a base ótima muda e o ganho marginal cai. Na produção, subir `B` de R$ 10 mil
+  para R$ 15 mil elevou o valor de R$ 1.354 → R$ 1.938 (M1) e R$ 1.634 → R$ 2.351 (M2).
+- **Se apertar.** Corte direto de receita à taxa do preço-sombra. É a restrição que **de
+  fato governa o resultado** hoje — daí o trade-off central ser **crescimento (capital) vs.
+  retorno**, e não risco vs. retorno.
+
+### 2.8 Discretização e piso operacional
+
+- **Política representada.** Padrão operacional dos sistemas (limites em múltiplos de R$ 50)
+  e **ticket mínimo** de R$ 200 — abaixo do qual a oferta não cobre o custo de servir.
+- **Dono.** Operações / TI de Crédito.
+- **Risco controlado.** Inviabilidade operacional e ofertas economicamente irrelevantes.
+- **Efeito econômico.** Marginal por desenho: o arredondamento para baixo custa no máximo
+  R$ 49 por cliente e o piso apenas materializa a decisão de **não ofertar** (substitui a
+  variável binária, mantendo o problema como LP puro — §1.5). Apertar o piso encolhe a base
+  atendida; afrouxá-lo admite ofertas que não se pagam.
+
+### 2.9 Trade-offs reais evidenciados pelo modelo
+
+| Trade-off | Onde aparece | O que o modelo mostra |
+|---|---|---|
+| **Rentabilidade × inadimplência** | R3, R4 vs. FO | Hoje **frouxo**: as réguas de risco têm folga (R3 com preço-sombra zero, R4 com inadimplência 2,0%–2,2% abaixo do baseline). Apertar o risco é quase de graça; afrouxá-lo não gera receita. |
+| **Conversão/volume × risco** | R5 e `P_contrato` na FO | A alavancagem por faixa de PD e a propensão multiplicativa empurram a oferta para baixo risco/baixa alavancagem; ganhar volume exige subir `α` e aceitar mais PD. |
+| **Escala × precisão (concentração)** | R2, B e linearidade da FO | A solução de canto concentra a carteira (**2 aprovados** em 34–42 mil elegíveis). R2 é o freio de concentração; relaxá-lo rende pouco (R$ 46/k) e concentra mais. |
+| **Crescimento (capital) × retorno** | Orçamento `B` | A restrição **ativa**. Crescer a carteira é uma decisão de **capital/funding** (subir `B`), não de apetite a risco — inversão importante para a leitura executiva. |
+
+### 2.10 Síntese
+
+| Pergunta da tarefa | Resposta |
+|---|---|
+| Quais políticas as restrições representam? | **Crédito** (teto por renda R2, alavancagem R5, piso/discretização), **Apetite a Risco/RAS** (inadimplência financeira R3 e física R4), **Conformidade Regulatória** (pré-filtragem R1) e **Planejamento de Capital/Funding — Basileia III** (orçamento `B`). |
+| Quais riscos são controlados? | Concentração *single-name* (R2), superendividamento/*affordability* (R5, R1), perda esperada e taxa de *default* da carteira (R3, R4), consumo de capital e *funding* (`B`), inviabilidade operacional (discretização). |
+| Quem é o dono de cada régua? | **Comitê de Crédito** (R2, R5, operacional), **Área de Risco/CRO** (R3, R4), **Compliance/Regulatório** (R1), **Tesouraria/ALM + Comitê Executivo** (`B`). |
+| O que muda ao relaxar/apertar? | A alavanca econômica relevante é o **orçamento `B`** (R$ 0,13–0,21 por R$, válido em R$ 9–15 mil): é a única régua **ativa**. As réguas de **risco têm folga** — podem ser apertadas sem custo de receita (R3: −R$ 2.890 sem perda) e afrouxá-las não cresce a carteira. O teto R2 só morde no melhor cliente, com ganho pequeno e concentrador. |
+| Qual o trade-off de fundo? | **Não é risco × retorno** (o risco não está ativo), e sim **capital/crescimento × retorno**: a carteira é limitada por orçamento, não por apetite a risco — o que move a decisão para o Comitê de Capital, não para o Comitê de Risco. |
