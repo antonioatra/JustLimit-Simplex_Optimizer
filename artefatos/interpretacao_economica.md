@@ -154,7 +154,89 @@ política de score puro faria: em vez de "quanto a política manda dar para esta
 de risco", responde "quanto vale a pena dar a este cliente, dados risco, receita,
 propensão e o orçamento disponível".
 
-### 1.6. Síntese
+### 1.6. Distorções econômicas da função objetivo
+
+Maximizar lucro esperado de forma linear é transparente, mas embute incentivos que
+enviesam as decisões. Cada distorção abaixo vem com a **direção do viés** — *otimista*
+(superestima a margem), *pró-risco*, *pró-cíclico* ou *contra* determinado perfil de
+cliente.
+
+**(a) Ausência de custo de capital e de captação.**
+A margem `c_i` desconta a perda esperada, mas não o custo de captar o dinheiro nem o
+custo de capital regulatório alocado ao risco. Como o capital exigido cresce com o risco,
+ignorá-lo torna os clientes arriscados artificialmente atraentes; medidos por RAROC ou
+EVA, alguns clientes com `c_i` positivo podem, na verdade, destruir valor.
+**Direção do viés:** otimista e pró-risco — superestima a rentabilidade, tanto mais
+quanto maior o risco.
+
+**(b) Miopia de curto prazo.**
+Dois fatores: o modelo soma receitas e perdas sem **desconto temporal**, embora a
+inadimplência tenda a ocorrer cedo e a receita se acumule ao longo do horizonte (descontar
+penalizaria mais a perda); e usa um **horizonte fixo** de 22 meses para todos, ignorando
+que clientes de baixo risco tendem a permanecer mais tempo e gerar mais valor.
+**Direção do viés:** otimista para clientes de risco alto e pessimista quanto à retenção
+dos bons clientes.
+
+**(c) Neutralidade ao risco e concentração.**
+A função objetivo considera apenas a perda esperada, sem nenhuma medida de variabilidade
+ou de perda extrema. Somada à regra que concede até **3× de alavancagem** sobre a
+capacidade aos clientes de menor risco e à solução de canto (§1.5), a carteira ótima se
+concentra em poucos clientes. Não há incentivo à diversificação.
+**Direção do viés:** pró-concentração — subestima o risco de a carteira depender de poucos
+clientes e de eventos extremos.
+
+**(d) Receita restrita ao interchange.**
+A receita modelada considera apenas o *interchange* e ignora os **juros de rotativo e
+parcelado**, principal fonte de receita de cartão no Brasil, que incide justamente sobre
+quem não paga à vista (em geral, clientes de risco médio a alto).
+**Direção do viés:** contra clientes que geram receita de juros — empurra a seleção para
+clientes de baixo risco e baixo valor. (Esse viés compensa parcialmente os itens (a) e (c).)
+
+**(e) Propensão como fator multiplicativo.**
+Como `c_i = P_i × margem`, a propensão e a margem se misturam: um cliente muito rentável,
+mas de baixa propensão, tem o coeficiente reduzido a quase zero — junta a decisão de
+crédito com a de marketing. Além disso, a normalização *min-max* depende da amostra e é
+sensível a valores extremos; o cliente de menor score recebe propensão zero, anulando seu
+coeficiente.
+**Direção do viés:** contra clientes rentáveis de baixa propensão; o ranking de valor muda
+conforme a composição da base.
+
+**Sensibilidade a cenários macroeconômicos**
+
+- **Alta de juros.** O custo real de captação sobe, mas o coeficiente não se altera (a
+  receita de *interchange* não depende da taxa básica e o *funding* não está no modelo).
+  A diferença entre a margem calculada e a margem econômica real aumenta com os juros.
+  *Viés: otimismo crescente com a alta de juros.*
+
+- **Recessão.** A PD e a LGD entram como valores fixos. Se foram estimados em um período
+  de economia aquecida, a inadimplência realizada supera a esperada justamente quando o
+  risco aumenta, e as recuperações caem (LGD real acima de 0,80). Além disso, as
+  restrições R3 e R4 se baseiam no histórico recente da carteira, e o corte de 36,1% é
+  fixo — então o modelo continua aprovando clientes que, na recessão, já seriam
+  deficitários. *Viés: pró-cíclico — subestima a perda e superestima a margem no pior
+  momento do ciclo.*
+
+- **Dependência da premissa comercial.** A análise de sensibilidade
+  ([analise_sensibilidade_numeros.md](../apps/algoritmo_simplex/analise_modelo/analise_sensibilidade_numeros.md))
+  mostra que o resultado varia **±11,4%** para uma variação de ±10% no *interchange*,
+  contra apenas **±1,4%** para ±10% na LGD — cerca de 8 vezes mais sensível à receita do
+  que ao risco. O resultado depende fortemente de um parâmetro comercial que o banco não
+  controla totalmente (sujeito às bandeiras e à regulação das tarifas). *Viés: vulnerável
+  a um corte regulatório do interchange e pouco reativo ao risco.*
+
+**Resumo das distorções**
+
+| Distorção | Mecanismo | Direção do viés |
+|---|---|---|
+| (a) Sem custo de capital/captação | A margem não desconta capital nem *funding* | Otimista, pró-risco |
+| (b) Miopia de curto prazo | Sem desconto temporal; horizonte fixo para todos | Otimista para risco alto; subvaloriza retenção |
+| (c) Neutralidade ao risco | Só perda esperada; até 3× de alavancagem | Pró-concentração |
+| (d) Só *interchange* | Ignora juros de rotativo/parcelado | Contra clientes de risco médio/alto |
+| (e) Propensão multiplicativa | `P_i × margem`; normalização dependente da amostra | Contra rentáveis de baixa propensão |
+| Macro: alta de juros | *Funding* fora do modelo | Otimismo cresce com a taxa |
+| Macro: recessão | PD e LGD fixos; histórico defasado | Pró-cíclico |
+
+### 1.7. Síntese
 
 | Pergunta da tarefa | Resposta |
 |---|---|
