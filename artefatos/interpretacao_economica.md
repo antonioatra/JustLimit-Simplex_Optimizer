@@ -131,9 +131,11 @@ equilíbrio risco-retorno.
 - **Solução de canto (concentração).** Como a função objetivo é linear e cada cliente tem
   um teto, a solução ótima fica nos vértices da região viável: o modelo ordena os clientes
   por `c_i` e concede o limite máximo aos melhores até esgotar o orçamento; no máximo um
-  cliente fica com limite parcial. Por isso a carteira ótima se concentra em poucos clientes
-  (nos testes, **2 aprovados em 150 mil**). Essa concentração é consequência estrutural da
-  linearidade, não um erro numérico; suas implicações estão em §1.6.
+  cliente fica com limite parcial. Por isso a carteira ótima tende a se concentrar em poucos
+  clientes (nos cenários restritivos de validação, com orçamento de R$ 10 mil, **2 aprovados
+  de ~34–42 mil elegíveis** por safra; sob orçamento realista, em execução de escala total, a
+  carteira não fica concentrada). Essa concentração é consequência estrutural da linearidade
+  combinada a um orçamento apertado, não um erro numérico; suas implicações estão em §1.6.
 
 **Conexão com métricas do banco**
 
@@ -444,16 +446,84 @@ modelo**.
 | **Concentração setorial/geográfica/safra** | Concentração | R2 é apenas *single-name*; não há limite por segmento ou região, e as safras são tratadas de forma independente. | R2 |
 | **Conduta / viés de seleção** | Regulatório/reputacional | Além do *hard gate* R1, nada restringe exclusão de perfis, viés ou seleção adversa. | §1.6d-e |
 
-### 2.11 Trade-offs reais evidenciados pelo modelo
+### 2.11 Trade-offs econômicos das restrições
 
-| Trade-off | Onde aparece | O que o modelo mostra |
-|---|---|---|
-| **Rentabilidade × inadimplência** | R3, R4 vs. FO | Hoje **frouxo**: as réguas de risco têm folga (R3 com preço-sombra zero, R4 com inadimplência 2,0%–2,2% abaixo do baseline). Apertar o risco é quase de graça; afrouxá-lo não gera receita. |
-| **Conversão/volume × risco** | R5 e `P_contrato` na FO | A alavancagem por faixa de PD e a propensão multiplicativa empurram a oferta para baixo risco/baixa alavancagem; ganhar volume exige subir `α` e aceitar mais PD. |
-| **Escala × precisão (concentração)** | R2, B e linearidade da FO | A solução de canto concentra a carteira (**2 aprovados** em 34–42 mil elegíveis). R2 é o freio de concentração; relaxá-lo rende pouco (R$ 46/k) e concentra mais. |
-| **Crescimento (capital) × retorno** | Orçamento `B` | A restrição **ativa**. Crescer a carteira é uma decisão de **capital/funding** (subir `B`), não de apetite a risco — inversão importante para a leitura executiva. |
+A §2.9 mostrou *quais* riscos cada restrição controla; esta lê os **trade-offs econômicos**
+que surgem ao mover cada régua. O pano de fundo é o diagnóstico empírico: a única restrição
+**ativa** é o orçamento `B` (preço-sombra R$ 0,13–0,21 por R$), enquanto as réguas de risco
+têm folga. Isso inverte o trade-off de fundo — **não é risco × retorno, e sim capital ×
+retorno** — e condiciona a leitura dos três trade-offs clássicos a seguir.
 
-### 2.12 Síntese
+#### (a) Rentabilidade × inadimplência — relaxar o risco aumenta a margem? a que custo de PDD?
+
+Na calibragem testada, **não**. A restrição de inadimplência financeira (R3) está
+**não-ativa** (preço-sombra zero, folga de R$ 2.890) e o gargalo é o orçamento `B`. Relaxar
+R3/R4 não adiciona um real de margem — só adicionaria se `B` também subisse.
+
+O custo em **PDD** (provisão para devedores duvidosos) mede o preço de afrouxar: a PDD
+equivale à perda esperada `Σ L_i·PD_i·LGD`, ou seja, `PD·LGD` por R$ concedido. Cada
+**ponto percentual de PD adicional** admitido custa `LGD × 1 p.p. = 0,8%` do limite em PDD.
+Como a margem líquida do cliente médio aprovado (`PD = 0,32`) é de apenas **+3,3%** do
+limite (`0,28875 − 0,256`), bastam **~4 p.p.** de PD a mais (`PD ≈ 0,36 = PD*`) para zerá-la.
+A janela para relaxar o risco mantendo margem positiva é, portanto, estreita — e já é
+capturada pelo corte `PD*` da própria função objetivo, não pelas réguas R3/R4. **A alavanca
+de margem não é afrouxar o risco**: o risco já está precificado na FO e ainda tem folga nas
+restrições.
+
+#### (b) Conversão × risco — afrouxar a elegibilidade aumenta o volume, mas qual o perfil marginal? há seleção adversa?
+
+Afrouxar R1 admite clientes com `flag_filtro = 1` ou `CP_i ≤ 0` — o **perfil marginal** é o
+cliente financeiramente estressado ou regulatoriamente vedado, isto é, o **pior crédito**,
+de retorno esperado estruturalmente negativo. O volume sobe, a qualidade despenca.
+
+Há **seleção adversa** em duas formas:
+
+1. **Propensão × risco.** Como `c_i = P_contrato_i × margem`, se quem mais deseja o cartão
+   (alta propensão) for também quem mais precisa de crédito (maior `PD`), o modelo
+   super-pondera o perfil ávido-e-arriscado.
+2. **Receita só de *interchange*.** A FO ignora os juros de rotativo e parcelado (§1.6d),
+   gerados justamente por quem não paga à vista (risco médio a alto). O modelo então
+   seleciona bons pagadores de baixo valor e **exclui o pagador de rotativo** — uma seleção
+   adversa *contra o próprio pool de lucro* do cartão no Brasil.
+
+Como `B` é o gargalo, o volume extra obtido afrouxando a elegibilidade apenas **deslocaria
+clientes melhores** dentro do mesmo orçamento. O trade-off conversão × risco, aqui, é
+desfavorável: ganha-se volume ruim e perde-se composição.
+
+#### (c) Escala × precisão — as restrições de concentração limitam o crescimento? como calibrar?
+
+A combinação de R2 (*single-name cap*) com a linearidade da FO produz uma **solução de
+canto** que concentra a carteira (**2 aprovados** em 34–42 mil elegíveis). R2 limita o
+crescimento por nome; relaxá-lo, porém, rende pouco — apenas **R$ 46 por R$ 1.000** de teto
+adicional no melhor cliente — e **concentra ainda mais**. A dimensão de *precisão* aparece no
+*pipeline* de produção: para escalar a ~1 milhão de clientes, a Decomposição de
+Dantzig-Wolfe agrupa a base em *clusters* (score, renda, idade); *clusters* mais grosseiros
+dão mais escala ao custo de precisão por cliente.
+
+A calibração recomendada decorre do diagnóstico: como o ganho de relaxar R2 é pequeno e
+concentrador, e como **não existe** uma régua de concentração de *carteira* (lacuna §2.10),
+o caminho não é afrouxar R2, e sim **adicionar** um teto de concentração por nome/segmento
+expresso como percentual de `B`.
+
+### 2.12 Recomendação de calibração para o Banco Pan
+
+O diagnóstico empírico — carteira **limitada por capital, não por apetite a risco** —
+inverte a ordem natural das alavancas. A recomendação de calibração segue essa inversão:
+
+| Alavanca | Recomendação | Justificativa econômica | Dono |
+|---|---|---|---|
+| **Orçamento `B`** | Calibrar ao apetite de crescimento e ao orçamento de capital/RWA; é a alavanca de retorno garantido (R$ 0,13–0,21 por R$, válida até ~R$ 15 mil) | Única restrição **ativa**; retorno marginal positivo e mensurável | Comitê de Capital / ALM |
+| **Apetite a risco (R3/R4)** | **Apertar** os *baselines* para capturar a folga (até −R$ 2.890 sem perda) e criar *buffer* anticíclico; **não afrouxar** | A folga atual é conservadorismo "de graça"; afrouxar não gera receita | Área de Risco (CRO) |
+| **Concentração de carteira** (régua nova) | Adicionar teto por nome/segmento como % de `B` | A solução de canto concentra em 2 nomes; cobre a lacuna de cauda/concentração | Comitê de Crédito + Risco |
+| **Dependência do *interchange*** (monitoramento novo) | Cenário de corte regulatório da tarifa e teto de dependência da receita | `Z` varia ±11,4% para ±10% no *interchange* | Comitê Executivo |
+| **`PD`/`LGD` *forward-looking*** | *Buffer* ou recalibragem *through-the-cycle* | Cobre a lacuna de pró-ciclicidade | Risco + Data Science |
+| **Teto R2 e alavancagem `α`** | Manter conservadores | Relaxar rende pouco e aumenta concentração/superendividamento | Comitê de Crédito |
+
+Em uma frase, a calibragem recomendada é **"crescer pelo orçamento, apertar o risco de
+graça e fechar as lacunas de concentração, receita e ciclo"** — coerente com o fato de a
+carteira ser limitada por capital, e não por apetite a risco.
+
+### 2.13 Síntese
 
 | Pergunta da tarefa | Resposta |
 |---|---|
@@ -464,3 +534,4 @@ modelo**.
 | Quem é o dono de cada régua? | **Comitê de Crédito** (R2, R5, operacional), **Área de Risco/CRO** (R3, R4), **Compliance/Regulatório** (R1), **Tesouraria/ALM + Comitê Executivo** (`B`). |
 | O que muda ao relaxar/apertar? | A alavanca econômica relevante é o **orçamento `B`** (R$ 0,13–0,21 por R$, válido em R$ 9–15 mil): é a única régua **ativa**. As réguas de **risco têm folga** — podem ser apertadas sem custo de receita (R3: −R$ 2.890 sem perda) e afrouxá-las não cresce a carteira. O teto R2 só morde no melhor cliente, com ganho pequeno e concentrador. |
 | Qual o trade-off de fundo? | **Não é risco × retorno** (o risco não está ativo), e sim **capital/crescimento × retorno**: a carteira é limitada por orçamento, não por apetite a risco — o que move a decisão para o Comitê de Capital, não para o Comitê de Risco. |
+| Que calibração se recomenda? | **Crescer pelo orçamento** `B` (alavanca ativa), **apertar R3/R4** para capturar a folga sem custo de receita e **criar réguas novas** de concentração de carteira, dependência de *interchange* e *buffer* anticíclico (§2.12). |
