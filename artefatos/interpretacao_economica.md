@@ -401,7 +401,50 @@ prioridades de gestão — afrouxar o risco não faz a carteira crescer; só mai
   variável binária, mantendo o problema como LP puro — §1.5). Apertar o piso encolhe a base
   atendida; afrouxá-lo admite ofertas que não se pagam.
 
-### 2.9 Trade-offs reais evidenciados pelo modelo
+### 2.9 Classificação dos riscos controlados e mecanismo de controle
+
+Cada restrição pode ser lida na taxonomia clássica de riscos bancários — **crédito,
+liquidez, concentração, regulatório e operacional**. A tabela abaixo indica o risco
+predominante de cada grupo, os riscos secundários que ele tangencia e o mecanismo pelo
+qual o controle é exercido.
+
+| Restrição | Risco predominante | Riscos secundários | Mecanismo de controle |
+|---|---|---|---|
+| **R1 — Pré-filtragem** | Regulatório | Crédito (*affordability* aguda), reputacional | Exclusão *ex-ante* (*hard gate*): zera `L_i` antes da otimização, sem exceção comercial |
+| **R2 — Teto por renda** | Concentração | Crédito | Teto absoluto por nome (*single-name cap*), escalonado por renda |
+| **R5 — Alavancagem** | Crédito | Regulatório (crédito responsável) | Amarra `L_i` a um múltiplo da capacidade líquida, decrescente no risco (3×/2×/1×) |
+| **R3 — Inadimplência financeira** | Crédito (perda esperada) | Concentração (volume exposto) | Teto da perda esperada ponderada por R$ exposto — proxy de PDD/RWA |
+| **R4 — Inadimplência física** | Crédito (taxa de *default*) | — | Teto da taxa de *default* por contagem de clientes; aperto iterativo em pós-processo |
+| **B — Orçamento / volume** | Liquidez / *funding* | Regulatório (capital/RWA) | Teto de desembolso total da safra |
+| **Discretização e piso** | Operacional | — | Arredondamento a R$ 50 e *ticket* mínimo de R$ 200 |
+
+A leitura por taxonomia revela a **assimetria de cobertura** do modelo: o risco de
+**crédito** é controlado em três frentes (R3, R4, R5), a **concentração** *single-name* em
+uma (R2), o **regulatório de elegibilidade** em uma (R1) e o **operacional** de sistema em
+uma (discretização). Já o risco de **liquidez** aparece apenas de forma indireta e agregada
+— como teto de desembolso (`B`), e não como casamento de ativos e passivos —, e os riscos
+de **mercado, modelo e cauda** não são endereçados por nenhuma régua. Essa assimetria é o
+objeto da subseção seguinte.
+
+### 2.10 Lacunas: riscos relevantes não cobertos por nenhuma restrição
+
+Nenhuma restrição do modelo cobre os riscos abaixo. Não se trata de defeito de
+implementação, e sim do escopo deliberado de um LP de perda *esperada* (§1.6); mas, para a
+leitura executiva, são exatamente as exposições que **precisam de um controle fora do
+modelo**.
+
+| Risco descoberto | Classe | Por que importa no Banco Pan | Onde a §1 já sinaliza |
+|---|---|---|---|
+| **Perda inesperada / risco de cauda** | Crédito | FO e R3/R4 controlam só a perda *esperada* (`PD·LGD`); não há variância, *VaR* nem estresse. A solução de canto concentra a carteira em **2 nomes**, elevando a cauda. | §1.5, §1.6c |
+| **Liquidez / descasamento ALM** | Liquidez | `B` é teto de desembolso, não casamento de prazos; o cartão é rotativo e o *funding* não está modelado. | §1.6a |
+| **Mercado / taxa de juros** | Mercado | Custo de captação e Selic fora do modelo; alta de juros amplia o *gap* entre margem calculada e margem econômica real. | §1.6a, §1.6 (macro) |
+| **Risco de modelo** | Operacional/modelo | `PD`, propensão, `ρ = 0,25` e os *baselines* entram como insumos fixos; nada protege contra descalibragem ou *drift*. O `ρ` agregado é o elo mais frágil. | modelagem §B |
+| **Pró-ciclicidade** | Crédito | `PD` e `LGD` fixos; nenhuma régua *forward-looking* ou *through-the-cycle*. Em recessão, baselines calibrados em período benigno não apertam sozinhos. | §1.6 (recessão) |
+| **Concentração de receita** | Concentração | Receita 100% *interchange*; nenhuma régua diversifica a fonte. Um corte regulatório da tarifa derruba `Z` (±11,4% para ±10%). | §1.6d, §1.6 (sensibilidade) |
+| **Concentração setorial/geográfica/safra** | Concentração | R2 é apenas *single-name*; não há limite por segmento ou região, e as safras são tratadas de forma independente. | R2 |
+| **Conduta / viés de seleção** | Regulatório/reputacional | Além do *hard gate* R1, nada restringe exclusão de perfis, viés ou seleção adversa. | §1.6d-e |
+
+### 2.11 Trade-offs reais evidenciados pelo modelo
 
 | Trade-off | Onde aparece | O que o modelo mostra |
 |---|---|---|
@@ -410,12 +453,14 @@ prioridades de gestão — afrouxar o risco não faz a carteira crescer; só mai
 | **Escala × precisão (concentração)** | R2, B e linearidade da FO | A solução de canto concentra a carteira (**2 aprovados** em 34–42 mil elegíveis). R2 é o freio de concentração; relaxá-lo rende pouco (R$ 46/k) e concentra mais. |
 | **Crescimento (capital) × retorno** | Orçamento `B` | A restrição **ativa**. Crescer a carteira é uma decisão de **capital/funding** (subir `B`), não de apetite a risco — inversão importante para a leitura executiva. |
 
-### 2.10 Síntese
+### 2.12 Síntese
 
 | Pergunta da tarefa | Resposta |
 |---|---|
 | Quais políticas as restrições representam? | **Crédito** (teto por renda R2, alavancagem R5, piso/discretização), **Apetite a Risco/RAS** (inadimplência financeira R3 e física R4), **Conformidade Regulatória** (pré-filtragem R1) e **Planejamento de Capital/Funding — Basileia III** (orçamento `B`). |
 | Quais riscos são controlados? | Concentração *single-name* (R2), superendividamento/*affordability* (R5, R1), perda esperada e taxa de *default* da carteira (R3, R4), consumo de capital e *funding* (`B`), inviabilidade operacional (discretização). |
+| Como se classificam por taxonomia? | **Crédito** (R3, R4, R5), **concentração** *single-name* (R2), **regulatório** (R1), **liquidez/*funding*** de forma agregada (`B`) e **operacional** (discretização). Cobertura assimétrica — crédito em três frentes; liquidez só indireta. |
+| Que riscos ficam descobertos? | Perda **inesperada**/cauda, **liquidez/ALM** real, **mercado**/juros, **modelo**, **pró-ciclicidade**, concentração de **receita** (*interchange*) e de **segmento/safra**, e **conduta/seleção** — todos fora do alcance de um LP de perda esperada (§2.10). |
 | Quem é o dono de cada régua? | **Comitê de Crédito** (R2, R5, operacional), **Área de Risco/CRO** (R3, R4), **Compliance/Regulatório** (R1), **Tesouraria/ALM + Comitê Executivo** (`B`). |
 | O que muda ao relaxar/apertar? | A alavanca econômica relevante é o **orçamento `B`** (R$ 0,13–0,21 por R$, válido em R$ 9–15 mil): é a única régua **ativa**. As réguas de **risco têm folga** — podem ser apertadas sem custo de receita (R3: −R$ 2.890 sem perda) e afrouxá-las não cresce a carteira. O teto R2 só morde no melhor cliente, com ganho pequeno e concentrador. |
 | Qual o trade-off de fundo? | **Não é risco × retorno** (o risco não está ativo), e sim **capital/crescimento × retorno**: a carteira é limitada por orçamento, não por apetite a risco — o que move a decisão para o Comitê de Capital, não para o Comitê de Risco. |
