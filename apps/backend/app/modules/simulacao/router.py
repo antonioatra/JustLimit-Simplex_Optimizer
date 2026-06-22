@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, File, Path as PathParam, Query, UploadFile
+import tempfile
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, Path as PathParam, Query, Request
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -29,8 +32,9 @@ VALIDATION_ERROR_RESPONSE = {422: {"description": "Parâmetros inválidos ou pay
     status_code=201,
     summary="Importar CSV ou Parquet e criar dataset",
     description=(
-        "Recebe um arquivo CSV ou Parquet, salva-o no storage como fonte da verdade, "
-        "valida colunas obrigatórias e regras básicas, e retorna o identificador do dataset."
+        "Recebe o conteúdo cru de um arquivo CSV ou Parquet no corpo da requisição "
+        "(nome via query `filename`), salva-o no storage como fonte da verdade, valida "
+        "colunas obrigatórias e regras básicas, e retorna o identificador do dataset."
     ),
     response_description="Dataset criado com contagem de linhas, status e totais de validação.",
     responses={
@@ -39,10 +43,23 @@ VALIDATION_ERROR_RESPONSE = {422: {"description": "Parâmetros inválidos ou pay
     },
 )
 async def upload_dataset(
-    file: UploadFile = File(..., description="Arquivo CSV ou Parquet com as colunas obrigatórias do modelo."),
+    request: Request,
+    filename: str = Query(..., description="Nome do arquivo enviado, com extensão .csv ou .parquet."),
     db: Session = Depends(get_db),
 ) -> DatasetUploadResponse:
-    return service.upload_dataset(db, file.file, file.filename or "upload.csv")
+    # Grava o corpo cru em streaming num arquivo temporário e delega ao service. O parser
+    # multipart do Starlette lê o corpo em blocos com folgas (scan + spool por bloco) que
+    # estrangulam o upload em navegadores Gecko/Firefox; ler o corpo direto evita isso.
+    ext = Path(filename).suffix.lower() or ".bin"
+    with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
+        caminho_tmp = Path(tmp.name)
+        async for bloco in request.stream():
+            tmp.write(bloco)
+    try:
+        with caminho_tmp.open("rb") as origem:
+            return service.upload_dataset(db, origem, filename)
+    finally:
+        caminho_tmp.unlink(missing_ok=True)
 
 
 @router.get(

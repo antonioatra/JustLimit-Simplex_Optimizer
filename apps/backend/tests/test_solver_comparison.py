@@ -119,7 +119,8 @@ def client(tmp_path, monkeypatch):
 def _create_scenario(client: TestClient) -> int:
     upload = client.post(
         "/simulacoes/datasets/upload",
-        files={"file": ("solver_comparison.csv", _csv_bytes(_dataset()), "text/csv")},
+        params={"filename": "solver_comparison.csv"},
+        content=_csv_bytes(_dataset()),
     )
     assert upload.status_code == 201, upload.text
     dataset_id = upload.json()["dataset_id"]
