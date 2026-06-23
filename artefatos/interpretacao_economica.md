@@ -210,7 +210,10 @@ Como `c_i = P_i × margem`, a propensão e a margem se misturam: um cliente muit
 mas de baixa propensão, tem o coeficiente reduzido a quase zero — junta a decisão de
 crédito com a de marketing. Além disso, a normalização *min-max* depende da amostra e é
 sensível a valores extremos; o cliente de menor score recebe propensão zero, anulando seu
-coeficiente.
+coeficiente. Uma alternativa mais robusta a *outliers* seria a padronização por *z-score*
+(subtrair a média e dividir pelo desvio padrão) — técnica-padrão em índices compostos como
+o GSCPI (Fed de Nova York), que sintetiza 27 variáveis heterogêneas justamente por *z-score*
+em vez do *min-max* dependente de mínimo e máximo amostrais.
 **Direção do viés:** contra clientes rentáveis de baixa propensão; o ranking de valor muda
 conforme a composição da base.
 
@@ -226,8 +229,10 @@ conforme a composição da base.
   risco aumenta, e as recuperações caem (LGD real acima de 0,80). Além disso, as
   restrições R3 e R4 se baseiam no histórico recente da carteira, e o corte de 36,1% é
   fixo — então o modelo continua aprovando clientes que, na recessão, já seriam
-  deficitários. *Viés: pró-cíclico — subestima a perda e superestima a margem no pior
-  momento do ciclo.*
+  deficitários. Falta ao modelo um **sinal macro antecipatório** — um índice composto e
+  *forward-looking* (no estilo do GSCPI, que capta pressão sistêmica antes de ela aparecer
+  nos dados realizados) que ajustasse PD e LGD ao momento do ciclo. *Viés: pró-cíclico —
+  subestima a perda e superestima a margem no pior momento do ciclo.*
 
 - **Dependência da premissa comercial.** A análise de sensibilidade
   ([analise_sensibilidade_numeros.md](../apps/algoritmo_simplex/analise_modelo/analise_sensibilidade_numeros.md))
@@ -516,7 +521,7 @@ inverte a ordem natural das alavancas. A recomendação de calibração segue es
 | **Apetite a risco (R3/R4)** | **Apertar** os *baselines* para capturar a folga (até −R$ 2.890 sem perda) e criar *buffer* anticíclico; **não afrouxar** | A folga atual é conservadorismo "de graça"; afrouxar não gera receita | Área de Risco (CRO) |
 | **Concentração de carteira** (régua nova) | Adicionar teto por nome/segmento como % de `B` | A solução de canto concentra em 2 nomes; cobre a lacuna de cauda/concentração | Comitê de Crédito + Risco |
 | **Dependência do *interchange*** (monitoramento novo) | Cenário de corte regulatório da tarifa e teto de dependência da receita | `Z` varia ±11,4% para ±10% no *interchange* | Comitê Executivo |
-| **`PD`/`LGD` *forward-looking*** | *Buffer* ou recalibragem *through-the-cycle* | Cobre a lacuna de pró-ciclicidade | Risco + Data Science |
+| **`PD`/`LGD` *forward-looking*** | *Buffer* ou recalibragem *through-the-cycle*, alimentado por um índice macro composto antecipatório (no estilo do GSCPI) | Cobre a lacuna de pró-ciclicidade | Risco + Data Science |
 | **Teto R2 e alavancagem `α`** | Manter conservadores | Relaxar rende pouco e aumenta concentração/superendividamento | Comitê de Crédito |
 
 Em uma frase, a calibragem recomendada é **"crescer pelo orçamento, apertar o risco de
