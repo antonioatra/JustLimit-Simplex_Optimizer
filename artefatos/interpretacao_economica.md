@@ -540,3 +540,377 @@ carteira ser limitada por capital, e não por apetite a risco.
 | O que muda ao relaxar/apertar? | A alavanca econômica relevante é o **orçamento `B`** (R$ 0,13–0,21 por R$, válido em R$ 9–15 mil): é a única régua **ativa**. As réguas de **risco têm folga** — podem ser apertadas sem custo de receita (R3: −R$ 2.890 sem perda) e afrouxá-las não cresce a carteira. O teto R2 só morde no melhor cliente, com ganho pequeno e concentrador. |
 | Qual o trade-off de fundo? | **Não é risco × retorno** (o risco não está ativo), e sim **capital/crescimento × retorno**: a carteira é limitada por orçamento, não por apetite a risco — o que move a decisão para o Comitê de Capital, não para o Comitê de Risco. |
 | Que calibração se recomenda? | **Crescer pelo orçamento** `B` (alavanca ativa), **apertar R3/R4** para capturar a folga sem custo de receita e **criar réguas novas** de concentração de carteira, dependência de *interchange* e *buffer* anticíclico (§2.12). |
+
+## 3. Leitura Econômica das Decisões do Modelo
+
+### 3.1 Perfil econômico dos clientes que recebem limite
+
+**O modelo concede limite ao cliente de maior valor marginal, não simplesmente ao cliente
+mais seguro ou ao cliente de maior renda.** Na prática, recebe limite quem combina quatro
+condições ao mesmo tempo: `c_i` alto, risco suficientemente baixo, propensão de contratação
+alta e teto individual capaz de absorver o orçamento disponível. A decisão é econômica:
+cada real de limite é alocado onde gera mais valor esperado líquido, até que o orçamento
+`B` se esgote.
+
+Essa leitura aparece diretamente na estrutura da função objetivo. O coeficiente `c_i`
+resume quanto vale conceder R$ 1 ao cliente: propensão multiplicada pela margem ajustada
+ao risco. Assim, um cliente com PD baixa, mas baixa propensão, pode perder prioridade; do
+mesmo modo, um cliente com boa propensão, mas PD alta, tem o valor reduzido pela perda
+esperada. O cliente aprovado é aquele que fica no topo dessa combinação e ainda tem
+capacidade/teto para receber um ticket relevante.
+
+Antes da otimização, o preparo foi direto: o pipeline leu as colunas de risco, propensão,
+capacidade, filtros, contratos e inadimplência observada; calculou os baselines históricos
+de inadimplência física e financeira; normalizou o `score_propensao_contrato` por *min-max*;
+removeu clientes com `flag_filtros = 1` ou `delta_capacidade_pagamento <= 0`; calculou o
+coeficiente `c_i` e o teto individual dos elegíveis; resolveu o PL; e, ao final, arredondou
+os limites para múltiplos de **R$ 50**, descartando ofertas abaixo de **R$ 200**.
+
+Os parâmetros usados no diagnóstico de perfil foram os da calibração base: **LGD = 0,80**,
+taxa de uso **0,75**, *interchange* **1,75%**, horizonte **22 meses**, teto individual
+**R$ 25.000**, `rho = 0,25` para converter PD em inadimplência física esperada e
+`volume_max = R$ 10.000`. Esses parâmetros implicam receita unitária de **0,28875** por
+real de limite e corte econômico aproximado em **PD = 36,1%**, antes do efeito do orçamento.
+
+A evidência empírica confirma esse mecanismo. Nos cenários registrados do artigo, a
+carteira ficou extremamente seletiva: M1 e M2 aprovaram **2 clientes** em bases de
+**34.382** e **41.816 elegíveis**, respectivamente, com volume final de **R$ 9.950** em
+cada safra. Esse número não deve ser lido como escala produtiva esperada; ele decorre do
+orçamento de validação, deliberadamente restritivo. O que ele mostra é o comportamento
+decisório do modelo: quando o capital é escasso, a alocação se concentra nos clientes de
+maior `c_i`.
+
+Como os resultados versionados dos recortes não guardam a saída linha a linha, foi gerado
+um diagnóstico temporário nas bases completas M1, M2 e M3, reutilizando as mesmas funções
+do otimizador. Esses números de perfil não estão versionados como artefato reproduzível
+e, portanto, devem ser lidos como evidência indicativa, não como benchmark oficial das
+safras completas. Nele, o perfil dos aprovados foi consistente:
+
+| Base | Elegíveis | Aprovados | Volume final | Valor final | Preço-sombra de `B` | Perfil aprovado |
+|---|---:|---:|---:|---:|---:|---|
+| M1 completa | 1.650.703 | 3 | R$ 9.900 | R$ 1.649,35 | 0,164936 | PD média 8,7%; propensão 0,771; `c_i` médio 0,1686 |
+| M2 completa | 1.615.703 | 1 | R$ 9.950 | R$ 1.687,79 | 0,169627 | PD média 8,8%; propensão 0,777; `c_i` médio 0,1696 |
+| M3 completa | 1.639.207 | 3 | R$ 9.900 | R$ 1.747,05 | 0,157545 | PD média 10,0%; propensão 0,823; `c_i` médio 0,1716 |
+
+Nesse diagnóstico, todos os aprovados ficaram na faixa **`PD <= 30%`**, com PD individual
+entre **7,6% e 12,4%**. Em contraste, a PD média dos elegíveis ficou próxima de **50%** nas
+três bases, e o `c_i` médio dos elegíveis foi negativo. Isso indica que a massa elegível
+ainda contém muitos clientes economicamente ruins para a função objetivo; elegibilidade
+não equivale a aprovação econômica.
+
+A comparação indicativa entre safras mostra que M3 entregou o maior valor final no mesmo
+orçamento, seguida por M2 e M1. A diferença não vem de aprovar mais clientes, e sim de
+encontrar, em cada safra, poucos nomes com combinação ligeiramente melhor de propensão,
+risco e teto. Em M2, por exemplo, um único cliente absorveu praticamente todo o orçamento
+porque seu teto individual era suficiente e seu `c_i` igualava o valor marginal da carteira.
+
+O HiGHS do SciPy entra aqui como **solver de referência**, não como outro critério
+econômico. Ele resolve o mesmo PL (`max c^T L`) com as mesmas restrições e serve para
+validar se o otimizador implementado chega ao mesmo ótimo em cenários controlados. O
+escopo versionado dessa validação é mais estreito que uma garantia geral sobre todas as
+safras: há equivalência no `csv_teste.csv` sintético de 10 clientes, na amostra M1 de
+1.000 linhas usada como cenário essencial e em testes sintéticos que comparam valor ótimo
+e viabilidade contra HiGHS. Isso sustenta a correção técnica do solver nesses casos, mas
+não transforma o HiGHS em evidência econômica independente nem valida, por si só, o perfil
+linha a linha das bases completas.
+
+O teto individual também importa. A função objetivo pode ranquear um cliente como valioso,
+mas ele só recebe muito limite se sua capacidade de pagamento e sua faixa de risco permitirem
+um teto alto o bastante. Por isso, o aprovado típico não é apenas "bom risco": é um bom
+risco com propensão alta e espaço operacional para receber limite. No diagnóstico
+temporário, os tetos médios dos aprovados variaram de **R$ 3.625** a **R$ 11.025**, valores
+suficientes para consumir quase todo o orçamento de R$ 10 mil com poucos nomes.
+
+Em termos de negócio, a decisão do modelo é uma política de **priorização de capital**.
+O Banco Pan não está escolhendo todos os clientes aceitáveis; está escolhendo, dentro dos
+aceitáveis, aqueles em que o próximo real de limite tem maior retorno esperado. A consequência
+é uma carteira eficiente em margem, mas naturalmente concentrada quando `B` é pequeno. Essa
+concentração não é erro do solver: é o resultado econômico esperado de uma função objetivo
+linear, combinada a tetos individuais e orçamento apertado.
+
+### 3.2 Margem, volume ou segurança?
+
+**O modelo prioriza margem ajustada ao risco sob restrição de capital.** Ele não maximiza
+volume puro, porque o orçamento `B` é usado nos poucos clientes de maior `c_i`, mesmo
+quando existem milhares de elegíveis. Também não maximiza segurança pura, porque a decisão
+não é minimizar `PD`: o risco reduz o valor de cada cliente e limita a exposição, mas a
+função objetivo continua escolhendo o maior retorno esperado por real concedido.
+
+A evidência mais forte é o preço-sombra do orçamento. Nos cenários registrados, o
+orçamento ficou ativo e com valor marginal positivo, o que mostra que o limite global de
+capital foi uma escassez econômica real. Já a leitura de **R3 com preço-sombra zero** deve
+ser tratada com mais cuidado: o relatório dual detalhado que mostra essa folga vem do
+`csv_teste.csv` da análise de sensibilidade, uma amostra **sintética de 10 clientes**,
+distinta tanto dos recortes M1/M2 quanto dos 10 clientes reais usados no
+`algoritmo_simplex`. Portanto, nesta seção, a conclusão defensável sobre as safras
+versionadas é que `B` foi ativo; a afirmação forte de que R3 não governa safras reais
+exige relatório dual versionado específico dessas safras.
+
+Essa leitura explica por que M1 e M2, mesmo com **34.382** e **41.816 elegíveis**, aprovaram
+apenas **2 clientes** nos cenários de validação. Se o objetivo fosse volume, o modelo
+espalharia limite por muito mais clientes até preencher a carteira. Se fosse segurança
+pura, selecionaria apenas por menor PD, independentemente de propensão e margem. O que
+ocorreu foi diferente: o modelo consumiu quase todo o orçamento de **R$ 10 mil** nos
+clientes em que o retorno marginal esperado era maior.
+
+A sensibilidade registrada também é compatível com uma carteira limitada por orçamento,
+mas não isola apenas o efeito de `B`. Nos cenários A2/B2, o `volume_max` subiu de
+**R$ 10 mil** para **R$ 15 mil** ao mesmo tempo em que a **LGD mudou de 0,80 para 0,90**.
+Assim, é correto dizer que, no cenário combinado, o volume final passou de **R$ 9.950**
+para **R$ 14.950** tanto em M1 quanto em M2, e o valor final subiu de **R$ 1.354,45** para
+**R$ 1.938,18** em M1 e de **R$ 1.633,97** para **R$ 2.350,87** em M2. Não é correto,
+porém, atribuir todo esse ganho exclusivamente ao aumento de orçamento, porque a premissa
+de perda também mudou. A leitura limpa do orçamento vem dos preços-sombra positivos de
+`volume_max` nos cenários base; a leitura de grandes mudanças de RHS requer re-otimização
+mantendo os demais parâmetros fixos.
+
+Portanto, a ordem de prioridade do modelo é:
+
+1. **Margem ajustada ao risco**: escolher clientes com maior `c_i`, isto é, maior valor
+   esperado por real de limite.
+2. **Capital/orçamento**: alocar até esgotar `B`, que foi a restrição ativa nos cenários
+   restritivos versionados.
+3. **Segurança como restrição e desconto**: evitar que risco deteriore a carteira, mas sem
+   transformar a menor PD no objetivo final.
+4. **Volume como consequência**: crescer apenas quando o volume adicional ainda preserva
+   valor econômico positivo.
+
+Para o Banco Pan, a consequência prática é direta: nos cenários restritivos versionados,
+a principal alavanca observada é aumentar ou realocar orçamento de capital. A conclusão
+de que afrouxar R3/R4 não cria retorno deve ficar limitada ao cenário sintético em que a
+folga dessas restrições foi demonstrada por relatório dual. Para as safras reais, essa
+mesma afirmação precisa de uma execução dual versionada antes de ser usada como recomendação
+de governança.
+
+### 3.3 Seleção adversa e exclusão de perfis
+
+**Há evidência forte de exclusão de perfis, mas a seleção adversa deve ser tratada como
+risco estrutural, não como fato empírico conclusivo.** A diferença é importante: exclusão
+é observável no funil do modelo; seleção adversa exigiria demonstrar que a propensão à
+contratação está associada a maior necessidade de crédito, maior risco futuro ou pior
+comportamento após a oferta.
+
+A exclusão começa antes da otimização. Clientes com `flag_filtros = 1` ou
+`delta_capacidade_pagamento <= 0` são removidos por política de elegibilidade e
+capacidade. As contagens de exclusão das bases completas não aparecem como tabela
+versionada de saída linha a linha, mas reconciliam exatamente com os totais conhecidos:
+em M1, **12.733.057** filtrados + **185.382** sem capacidade positiva + **1.650.703**
+elegíveis = **14.569.142** registros; em M2, **12.003.035** + **189.571** +
+**1.615.703** = **13.808.309**; em M3, **10.731.471** + **1.498.051** + **1.639.207** =
+**13.868.729**. Essa exclusão não é efeito colateral do solver; é uma decisão de política
+de crédito responsável e conformidade.
+
+Depois da elegibilidade, há exclusão econômica. Muitos clientes passam pelos filtros, mas
+continuam ruins para a função objetivo: PD alta, baixa propensão ou margem ajustada ao
+risco negativa reduzem `c_i` e os colocam fora da carteira ótima. No diagnóstico temporário
+das bases completas, a PD média dos elegíveis ficou perto de **50%**, enquanto todos os
+aprovados ficaram entre **7,6% e 12,4%**. O `c_i` médio dos elegíveis foi negativo, entre
+**-0,063678** e **-0,062746**, ao passo que o `c_i` médio dos aprovados ficou positivo,
+entre **0,168627** e **0,171563**. Essa leitura é economicamente coerente com a função
+objetivo, mas seus números de perfil devem ser versionados antes de serem tratados como
+resultado oficial das bases completas.
+
+Há ainda exclusão por competição orçamentária. Mesmo clientes com `c_i > 0` podem ficar
+sem limite quando `B` está apertado, porque o corte efetivo não é `c_i > 0`, mas
+`c_i` acima do preço-sombra do orçamento. Esse é o ponto mais relevante para a governança:
+o modelo não decide apenas "aprovar ou reprovar"; ele ranqueia usos alternativos de capital.
+Quando o orçamento é escasso, perfis economicamente aceitáveis podem ser excluídos por
+haver clientes ainda melhores.
+
+A seleção adversa aparece como risco potencial por causa da forma multiplicativa
+`P_i × margem`. Se a alta propensão à contratação estiver capturando maior necessidade de
+crédito, e essa necessidade estiver associada a risco não observado, o modelo pode dar peso
+excessivo a clientes mais dispostos a aceitar a oferta. Ao mesmo tempo, como a receita
+modelada é apenas *interchange*, o modelo pode subvalorizar clientes que gerariam juros de
+rotativo ou parcelado, desde que essa receita adicional não venha acompanhada de perda
+esperada maior. Esses dois efeitos caminham em direções distintas e precisam ser
+monitorados com dados de comportamento pós-oferta.
+
+O levantamento atual não prova seleção adversa como fato observado. Os resultados
+versionados dos recortes são agregados, e o diagnóstico linha a linha temporário caracteriza
+aprovados, elegíveis e excluídos, mas não estima causalmente a relação entre propensão,
+risco, necessidade de crédito e inadimplência futura. A conclusão defensável é: **há
+exclusão clara de perfis por elegibilidade, capacidade, risco, propensão e orçamento; há
+risco estrutural de seleção adversa, a ser testado com acompanhamento de safras.**
+
+Para o Banco Pan, isso sugere três controles de governança: medir aprovação e limite por
+faixa de renda, risco, idade, região e canal; acompanhar a inadimplência realizada por
+faixa de propensão; e criar testes de estabilidade para verificar se clientes de alta
+propensão continuam entregando margem líquida após a contratação. Sem esse monitoramento,
+o modelo pode parecer eficiente em `Z`, mas deslocar exclusões ou riscos para dimensões
+não capturadas pela função objetivo.
+
+### 3.4 Síntese
+
+| Pergunta da tarefa | Resposta |
+|---|---|
+| Que tipo de cliente recebe mais limite? | **Clientes com maior valor marginal por real de limite (`c_i`)**, combinando PD baixa, propensão alta e teto/capacidade suficientes para receber tickets relevantes. No diagnóstico temporário das bases completas, todos os aprovados ficaram em `PD <= 30%`, com PD entre 7,6% e 12,4%, propensão normalizada média entre 0,77 e 0,82 e `c_i` médio próximo de 0,17; esses números ainda precisam ser versionados para uso como resultado oficial. |
+| Por que esse perfil recebe mais limite? | Porque, com orçamento ativo, o modelo aloca capital onde o próximo real gera mais margem esperada líquida. O corte efetivo não é apenas `c_i > 0`, mas `c_i` acima do preço-sombra de `B`; por isso poucos clientes absorvem quase todo o orçamento quando ele é restritivo. |
+| O modelo prioriza volume, margem ou segurança? | **Prioriza margem ajustada ao risco sob restrição de capital.** Volume é consequência de haver orçamento e clientes rentáveis; segurança entra como desconto no coeficiente e como restrição, mas não como objetivo autônomo. |
+| Qual restrição governa a decisão nos cenários analisados? | O **orçamento `B`** é a restrição com evidência versionada mais forte: ficou ativo e com preço-sombra positivo nos cenários restritivos. A afirmação de R3 com preço-sombra zero deve ser limitada ao relatório dual do `csv_teste.csv` sintético até haver relatório equivalente versionado para as safras reais. |
+| Há evidência de seleção adversa? | Não como conclusão empírica causal. Há **risco estrutural**: a propensão multiplicativa pode favorecer clientes muito dispostos a contratar, caso essa disposição esteja associada a maior necessidade de crédito e risco não observado. Isso precisa ser testado com safras pós-oferta. |
+| Há evidência de exclusão de perfis? | **Sim.** A exclusão ocorre por `flag_filtros`, capacidade de pagamento não positiva, PD alta, `c_i` negativo ou baixo, baixa propensão e competição por orçamento. Parte da exclusão é política de crédito responsável; parte é consequência econômica do racionamento de capital. |
+| Implicação para o Banco Pan | A decisão ótima é eficiente em margem, mas concentradora sob orçamento pequeno. A governança deve calibrar `B`, manter risco sob controle, monitorar exclusões por perfil e testar seleção adversa nas safras reais. |
+
+Em resumo, a seção 3 fecha a leitura econômica do modelo: ele não é um motor de aprovação
+massiva nem um filtro puro de risco. É um alocador de capital escasso. Sua qualidade
+depende menos de "aprovar mais" e mais de medir se os reais concedidos continuam gerando
+margem líquida depois que a carteira sai do laboratório e entra em operação.
+
+## 4. Implicações Estratégicas para o Banco Pan
+
+A §1 leu a função objetivo, a §2 leu as restrições como políticas e a §3 leu as decisões
+concretas do modelo. Esta seção sobe ao nível executivo: que postura de crédito o modelo
+encarna, onde ele deve ser usado, quais riscos a adoção traz e se vale a pena implementá-lo.
+O pano de fundo é o achado empírico das seções anteriores — **hoje a carteira é limitada por
+capital, não por apetite a risco** (§2.11) —, que reordena toda a leitura estratégica.
+
+### 4.1 O modelo é conservador, agressivo ou balanceado?
+
+**Balanceado por desenho, conservador na operação atual — mas com vieses pró-risco
+latentes.** A resposta muda conforme a camada que se olha.
+
+- **O motor é agressivo.** A função objetivo persegue margem: ordena os clientes por `c_i`
+  e despeja o limite máximo nos melhores até esgotar o orçamento (solução de canto, §1.5).
+  Sozinha, ela tenderia a levar ao teto todo cliente elegível de `c_i` positivo, limitada
+  apenas pelos filtros de elegibilidade e pelo teto individual (R2).
+- **O cinturão é conservador.** O corte de rentabilidade `PD* ≈ 36,1%` nasce da própria FO
+  (§1.4), e em volta dela as restrições R1–R5 travam elegibilidade, exposição *single-name*,
+  alavancagem e perda esperada (§2). Mais decisivo: na calibragem testada o gargalo é o
+  orçamento `B`, enquanto a inadimplência financeira (R3) ficou **não-ativa** — preço-sombra
+  zero e folga de R$ 2.890 (§2.5). O modelo, neste cenário, deixou risco na mesa e esbarrou no capital, o que
+  é, na prática, operar de forma conservadora.
+- **O conservadorismo é parcialmente ilusório.** Os vieses da §1.6 mostram que a margem `c_i`
+  não desconta custo de capital nem de captação (§1.6a) e usa `PD` e `LGD` fixos (§1.6,
+  recessão). O modelo parece contido porque o orçamento o segura, não porque mede o risco por
+  completo — medidos por RAROC, alguns clientes de `c_i` positivo destroem valor, e em
+  recessão a perda realizada supera a esperada.
+
+A conclusão estratégica é que a postura efetiva não está cravada na formulação: ela é
+definida por dois parâmetros externos — o orçamento `B` (apetite de capital) e a calibragem
+de R3/R4 (apetite de risco). O modelo desliza de conservador para agressivo no instante em
+que o orçamento abre, sem que uma linha da função objetivo mude. Isso é flexibilidade e risco
+de governança na mesma moeda.
+
+### 4.2 Em que contexto ele deveria ser utilizado
+
+O papel certo é o que a §1.5 já delimita: uma **camada de otimização de valor sobre a
+política de score**, não um motor único de aprovação. Nesse papel, ele é forte em quatro
+frentes:
+
+- **Alocação de capital.** O preço-sombra do orçamento (entre R$ 0,13 e R$ 0,21 por R$ extra,
+  válido na faixa R$ 9–15 mil) responde, com número, quanto rende cada real adicional de
+  carteira. É o insumo que falta numa conversa de Tesouraria sobre quanto desembolsar no
+  ciclo (§2.7).
+- **Defesa quantitativa de política.** Como R3 tem folga, o modelo permite afirmar que, dentro
+  da folga observada de R$ 2.890 e mantida a base ótima, apertar o *baseline* de perda esperada
+  não reduz a receita projetada (§2.5) — conservadorismo de graça, e argumento direto para o
+  CRO negociar apetite com o Comitê.
+- **Priorização tática.** Pelo custo reduzido, o modelo separa quem entra na carteira com um
+  pequeno empurrão de propensão dos clientes cujo `c_i` é estruturalmente negativo, que
+  nenhuma campanha de ativação salva.
+- **Simulação de cenários.** Por ser linear, decompõe choques simultâneos de orçamento,
+  *interchange* e `LGD` de forma aditiva enquanto a base ótima não muda, respondendo *antes*
+  de agir qual o efeito líquido de um trimestre adverso.
+
+Os contextos em que ele **não** deve operar isolado:
+
+- **Como aprovador único e automático.** A linearidade gera solução de canto e concentra a
+  carteira (nos cenários restritivos, 2 aprovados de 34–42 mil elegíveis, §1.5). A decisão de
+  limite precisa de supervisão humana sobre a concentração.
+- **Como substituto do score.** O modelo consome `PD`, propensão e capacidade como insumos
+  fixos; não os recalibra, e a normalização *min-max* da propensão é sensível à amostra
+  (§1.6e).
+- **Em janela de instabilidade do *interchange*** sem re-otimização frequente, já que `Z` é
+  cerca de 8× mais sensível à tarifa do que ao risco (§1.6d): a consequência executiva é manter
+  um gatilho de reotimização que dispara sempre que a tarifa mudar de forma relevante.
+- **Como ferramenta de expansão para público novo.** Por construção ele otimiza *dentro* do
+  já elegível e exclui perfis; não cria mercado em segmentos entrantes (§2.11b).
+
+### 4.3 Principais riscos estratégicos da adoção
+
+1. **Dependência da premissa comercial (*interchange*).** É o risco-rei. `Z` varia ±11,4%
+   para ±10% na tarifa, contra ±1,4% para a `LGD` (§1.6d). A receita é 100% *interchange*,
+   parâmetro dependente das bandeiras e do ambiente regulatório, fora do controle direto do
+   banco; um corte
+   regulatório derruba o resultado de uma vez. Não há régua que diversifique a fonte de
+   receita (§2.10).
+
+2. **Pró-ciclicidade.** `PD` e `LGD` entram fixos e os *baselines* de R3/R4 vêm do histórico
+   recente; o corte de 36,1% também é fixo. Em recessão, a perda realizada supera a esperada e
+   as recuperações pioram exatamente quando o risco sobe, mas o modelo continua aprovando
+   clientes que já seriam deficitários (§1.6, recessão). Adotá-lo sem *buffer* anticíclico
+   amplifica o ciclo; a mitigação direta é recalibrar `PD`/`LGD` de forma *forward-looking*,
+   manter *buffer* anticíclico e submeter a parametrização a estresse macroeconômico periódico.
+
+3. **Concentração e risco de cauda.** A solução de canto concentra o orçamento em poucos
+   nomes e a FO ignora variância e perda extrema (§1.6c); não existe régua de concentração de
+   *carteira*, apenas o teto *single-name* R2 (§2.10). A carteira ótima pode depender de uns
+   poucos clientes e de eventos de cauda que nada no modelo enxerga.
+
+4. **Subprecificação de capital.** A margem não desconta capital regulatório nem *funding*
+   (§1.6a). Como o capital exigido cresce com o risco, ignorá-lo torna o cliente arriscado
+   artificialmente atraente: por RAROC, parte da carteira "rentável" pode destruir valor.
+
+5. **Risco de modelo.** `PD`, propensão, o fator de escala `ρ = 0,25` e os *baselines* são
+   insumos fixos; nada protege contra descalibragem ou *drift*. O `ρ` agregado, que liga as
+   duas escalas de inadimplência, é o elo mais frágil da formulação (modelagem §B, §2.10).
+
+6. **Seleção adversa e conduta.** Como a receita modelada exclui os juros de rotativo e
+   parcelado, o modelo pode subvalorizar perfis relevantes para a margem total do cartão — o
+   pagador de rotativo, *pool* de lucro do cartão no Brasil — e supervalorizar perfis rentáveis
+   apenas por *interchange*: seleção adversa contra a própria fonte de margem (§1.6d, §2.11b). Fora do *hard gate* R1, nada controla viés de
+   seleção ou exclusão de perfis.
+
+Soma-se a esses um risco operacional: o modelo só gera valor com re-otimização disciplinada
+e gatilhos de re-execução (variação de *interchange* acima de 5%, de `LGD` acima de 10%, do
+*baseline* acima de 0,5 p.p.). Sem essa rotina, ele vira um número defasado que pode gerar
+falsa precisão decisória e enfraquecer a governança de crédito.
+
+### 4.4 Recomendação
+
+**Recomenda-se a implementação, de forma condicionada**, no papel para o qual o modelo foi
+desenhado: camada de simulação, alocação de capital e governança de política, com a decisão
+de limite **assistida**, e não autônoma. Não deve ser adotado como aprovador único nem como
+ferramenta de expansão para público novo.
+
+A justificativa é econômica antes de ser técnica. Na execução de escala total (safra M3), o
+modelo identificou **1.639.207 clientes elegíveis**, com limite total recomendado de **R$ 2,81
+bilhões** e rentabilidade líquida projetada de **R$ 371,33 milhões**, respeitando os
+*baselines* históricos de inadimplência física e financeira. Mesmo descontando a incerteza
+das *proxies*, a ordem de grandeza do retorno e o controle simultâneo das duas dimensões de
+risco sustentam o uso. Mais relevante que o número final é o que o modelo torna explícito: o
+**custo marginal de cada política de crédito**, auditável e reproduzível a cada ciclo (§1.5).
+Abordagens de score puro entregam a previsão de risco, mas não dizem quanto custa apertar um
+*baseline* ou subir um teto — e é essa informação que dá ao banco poder de negociação interno
+e explicabilidade perante o regulador. Esse mesmo custo marginal sustenta decisões concretas do
+ciclo: o orçamento de crédito, o apetite de risco e a defesa da política no Comitê de Crédito.
+
+A recomendação é um **sim condicionado** a quatro pontos, todos coerentes com a calibração da
+§2.12:
+
+1. **Crescer pelo orçamento `B`**, a alavanca de retorno mais defensável no intervalo testado
+   de preço-sombra positivo (R$ 0,13–0,21 por R$ extra), e calibrá-lo ao apetite de capital e
+   RWA — não afrouxar o risco esperando crescimento.
+2. **Apertar R3/R4** para capturar a folga sem custo de receita e criar *buffer* anticíclico,
+   em vez de relaxá-las.
+3. **Fechar as lacunas** que o LP não cobre: régua de concentração de carteira, monitoramento
+   da dependência de *interchange* e recalibração *forward-looking* de `PD`/`LGD` (§2.10).
+4. **Recalibrar `ρ` por segmento e a propensão** como prioridade de *roadmap*, por serem o
+   ponto mais frágil, mantendo o modelo como **complemento** de validação cruzada aos modelos
+   não-lineares já em uso.
+
+Seria um **não** em dois cenários: se o objetivo for usá-lo como decisor único e automático
+da concessão — papel que ele não cumpre com segurança, dada a concentração e a
+subprecificação de capital; ou se a estratégia for crescer em segmentos novos e
+sub-bancarizados, já que o modelo otimiza dentro do público elegível e exclui exatamente os
+perfis que essa estratégia buscaria alcançar.
+
+### 4.5 Síntese
+
+| Pergunta da tarefa | Resposta |
+|---|---|
+| Conservador, agressivo ou balanceado? | **Balanceado por desenho, conservador na operação.** O motor (FO) é agressivo e busca margem, mas o gargalo hoje é o capital (`B` ativo) e o risco tem folga (R3 com preço-sombra zero). O conservadorismo é parcial: há vieses **pró-risco** (sem custo de capital) e **pró-cíclico** (`PD`/`LGD` fixos) que afloram se `B` abrir ou o ciclo virar. |
+| Em que contexto deve ser usado? | Como **camada de otimização de valor e governança de capital** sobre a política de score: alocação de orçamento, defesa quantitativa de apetite, priorização tática e simulação *what-if*. Nunca como aprovador único nem para expandir em público novo. |
+| Quais os principais riscos estratégicos? | Dependência do *interchange* (~8× mais sensível que o risco), **pró-ciclicidade**, **concentração/cauda** (solução de canto), **subprecificação de capital** (RAROC), **risco de modelo** (`ρ` agregado) e **seleção adversa** contra o pagador de rotativo. |
+| Recomendaria a implementação? | **Sim, condicionado às quatro alavancas de calibração da §2.12:** crescer pelo orçamento `B`, apertar R3/R4 de graça, fechar as lacunas de concentração/*interchange*/ciclo e manter o modelo como complemento ao score — com a decisão de limite assistida, não autônoma. **Não**, se for usado como decisor único ou para crescer em público sub-bancarizado. |
