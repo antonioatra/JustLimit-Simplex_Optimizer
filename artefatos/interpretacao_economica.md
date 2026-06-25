@@ -299,7 +299,7 @@ economicamente quando a régua é afrouxada ou apertada.
 | Restrição | Forma | Política interna equivalente | Risco controlado | Dono | Natureza | Ref. modelagem |
 |---|---|---|---|---|---|---|
 | **R1 — Pré-filtragem** | `L_i = 0` se `flag_filtro=1` ou `CP_i ≤ 0` | Política de Crédito + Conformidade Regulatória (elegibilidade) | Legal/regulatório e superendividamento agudo | Crédito + Compliance/Regulatório | Regulatória (*hard gate*) | R6 |
-| **R2 — Teto por renda** | `L_i ≤ L_máx,i` (padrão R$ 25.000) | Política de Crédito — exposição máxima individual | Concentração e exposição em um único nome (*single-name*) | Comitê de Crédito | Apetite/operacional | R3 |
+| **R2 — Teto absoluto individual** | `L_i ≤ L_máx,i` (padrão R$ 25.000) | Política de Crédito — exposição máxima individual | Concentração e exposição em um único nome (*single-name*) | Comitê de Crédito | Apetite/operacional | R3 |
 | **R5 — Alavancagem dinâmica** | `L_i ≤ α_i · CP_i`, α = 3×/2×/1× por faixa de PD | Política de Crédito Responsável — comprometimento de renda | Superendividamento e *affordability* | Comitê de Crédito + Risco | Apetite + Regulatória | R5 |
 | **R3 — Inadimplência financeira** | `Σ (ρ·PD_i − InadFin_base)·L_i ≤ 0` | Política de Apetite a Risco (RAS) — perda esperada da carteira | Deterioração da perda esperada em R$ (proxy de RWA) | Área de Risco (CRO) | Apetite | R2 |
 | **R4 — Inadimplência física** | `InadFis_result ≤ InadFis_base` (pós-processo) | Política de Apetite a Risco (RAS) — taxa de *default* | Piora da taxa de inadimplência da safra | Área de Risco (CRO) | Apetite | R1 |
@@ -335,11 +335,13 @@ gestão — afrouxar o risco não faz a carteira crescer; só mais orçamento fa
   mesa, mas com risco marginal. Trade-off **escala vs. conformidade**: cada filtro adicional
   encolhe o mercado endereçável em troca de carteira mais limpa.
 
-### 2.3 R2 — Teto de limite por perfil de renda
+### 2.3 R2 — Teto absoluto de limite individual
 
-- **Política representada.** Política de Crédito — limite máximo de exposição individual
-  (padrão R$ 25.000, escalonado por renda). É o teto de "quanto o banco aceita arriscar em
-  um único cliente".
+- **Política representada.** Política de Crédito — limite máximo de exposição individual: um
+  teto absoluto de R$ 25.000 por cliente, parametrizável por cenário. É o teto de "quanto o
+  banco aceita arriscar em um único cliente". O escalonamento por perfil de renda está
+  previsto na modelagem, mas não é exercido na calibração implementada, que aplica um teto
+  único; `renda_estimada` não entra no cálculo do limite individual.
 - **Dono.** Comitê de Crédito.
 - **Risco controlado.** Concentração e exposição *single-name*. Como a FO é linear e
   produz **solução de canto** (§1.5), sem esse teto o modelo despejaria todo o orçamento
@@ -451,7 +453,7 @@ qual o controle é exercido.
 | Restrição | Risco predominante | Riscos secundários | Mecanismo de controle |
 |---|---|---|---|
 | **R1 — Pré-filtragem** | Regulatório | Crédito (*affordability* aguda), reputacional | Exclusão *ex-ante* (*hard gate*): zera `L_i` antes da otimização, sem exceção comercial |
-| **R2 — Teto por renda** | Concentração | Crédito | Teto absoluto por nome (*single-name cap*), escalonado por renda |
+| **R2 — Teto absoluto individual** | Concentração | Crédito | Teto absoluto por nome (*single-name cap*), fixo em R$ 25.000 (parametrizável por cenário) |
 | **R5 — Alavancagem** | Crédito | Regulatório (crédito responsável) | Amarra `L_i` a um múltiplo da capacidade líquida, decrescente no risco (3×/2×/1×) |
 | **R3 — Inadimplência financeira** | Crédito (perda esperada) | Concentração (volume exposto) | Teto da perda esperada ponderada por R$ exposto — proxy de PDD/RWA |
 | **R4 — Inadimplência física** | Crédito (taxa de *default*) | — | Teto da taxa de *default* por contagem de clientes; aperto iterativo em pós-processo |
@@ -566,7 +568,7 @@ carteira ser limitada por capital, e não por apetite a risco.
 
 | Pergunta da tarefa | Resposta |
 |---|---|
-| Quais políticas as restrições representam? | **Crédito** (teto por renda R2, alavancagem R5, piso/discretização), **Apetite a Risco/RAS** (inadimplência financeira R3 e física R4), **Conformidade Regulatória** (pré-filtragem R1) e **Planejamento de Capital/Funding — Basileia III** (orçamento `B`). |
+| Quais políticas as restrições representam? | **Crédito** (teto absoluto individual R2, alavancagem R5, piso/discretização), **Apetite a Risco/RAS** (inadimplência financeira R3 e física R4), **Conformidade Regulatória** (pré-filtragem R1) e **Planejamento de Capital/Funding — Basileia III** (orçamento `B`). |
 | Quais riscos são controlados? | Concentração *single-name* (R2), superendividamento/*affordability* (R5, R1), perda esperada e taxa de *default* da carteira (R3, R4), consumo de capital e *funding* (`B`), inviabilidade operacional (discretização). |
 | Como se classificam por taxonomia? | **Crédito** (R3, R4, R5), **concentração** *single-name* (R2), **regulatório** (R1), **liquidez/*funding*** de forma agregada (`B`) e **operacional** (discretização). Cobertura assimétrica — crédito em três frentes; liquidez só indireta. |
 | Que riscos ficam descobertos? | Perda **inesperada**/cauda, **liquidez/ALM** real, **mercado**/juros, **modelo**, **pró-ciclicidade**, concentração de **receita** (*interchange*) e de **segmento/safra**, e **conduta/seleção** — todos fora do alcance de um LP de perda esperada (§2.10). |
