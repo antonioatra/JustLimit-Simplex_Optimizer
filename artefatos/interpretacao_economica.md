@@ -102,15 +102,24 @@ qualquer restrição.
 
 **Corte efetivo quando o orçamento aperta.** Quando o orçamento é a restrição ativa, o
 modelo só concede limite a quem tem `c_i` acima do **preço-sombra do orçamento** (`λ`),
-isto é, o valor de uma unidade adicional de orçamento. Nos cenários executados, `λ` ficou
-entre **0,13 e 0,21**
+isto é, o valor de uma unidade adicional de orçamento. Esse `λ` vem de **duas bases
+distintas**: nos recortes de produção (M1/M2, 34–42 mil elegíveis) ficou entre **0,128 e
+0,160**
 ([tabela_resultados_artigo.md](../apps/backend/scripts/resultados_otimizacao/tabela_resultados_artigo.md)),
-bem acima de zero — ou seja, o corte efetivo é mais rígido que o break-even teórico.
+enquanto na amostra sintética de 10 clientes usada para extrair os duais (`csv_teste.csv`,
+scipy/HiGHS) deu **0,2107**. O intervalo **0,13–0,21** citado adiante é o ***envelope* dessas
+duas fontes**, não um único cenário; em qualquer delas `λ` está bem acima de zero — ou seja,
+o corte efetivo é mais rígido que o break-even teórico.
 
-**Evidência empírica.** Nesses cenários, o preço-sombra da restrição de inadimplência
-financeira (R3) foi **zero** (a restrição tinha folga e não estava ativa), enquanto o
-gargalo era o orçamento. Sob a calibragem testada, o modelo operou perseguindo margem;
-o controle de risco só passa a pesar se R3 e R4 forem calibradas para isso.
+**Evidência empírica (com ressalva de fonte).** O preço-sombra da restrição de inadimplência
+financeira (R3) foi **zero** (a restrição tinha folga e não estava ativa), enquanto o gargalo
+era o orçamento. Esse resultado dual — assim como a folga de R$ 2.890 de R3 e o teto ativo do
+cliente 9001 — vem **apenas da amostra sintética de 10 clientes** (`csv_teste.csv`); os
+recortes de produção entregam só os primais (elegíveis, aprovados, valor, inadimplência
+física) e o preço-sombra do orçamento, **não** o relatório dual completo de R3 (ver
+[analise_sensibilidade_numeros.md](../apps/algoritmo_simplex/analise_modelo/analise_sensibilidade_numeros.md),
+obs. 2). Com essa ressalva, sob a calibragem testada o modelo operou perseguindo margem; o
+controle de risco só passa a pesar se R3 e R4 forem calibradas para isso.
 
 ### 1.5. Lógica de geração de valor: margem, volume ou risco-retorno?
 
@@ -133,8 +142,11 @@ equilíbrio risco-retorno.
   por `c_i` e concede o limite máximo aos melhores até esgotar o orçamento; no máximo um
   cliente fica com limite parcial. Por isso a carteira ótima tende a se concentrar em poucos
   clientes (nos cenários restritivos de validação, com orçamento de R$ 10 mil, **2 aprovados
-  de ~34–42 mil elegíveis** por safra; sob orçamento realista, em execução de escala total, a
-  carteira não fica concentrada). Essa concentração é consequência estrutural da linearidade
+  de ~34–42 mil elegíveis** por safra; e mesmo nas bases completas, ainda com R$ 10 mil, só
+  **1 a 3 aprovados**, §3.1). O número de aprovados sobe com o orçamento — sob um `B`
+  proporcional à escala da carteira **espera-se** dispersão por muito mais nomes —, mas isso é
+  **argumento teórico, não resultado demonstrado**: não há rodada versionada de `B` grande que
+  exiba essa dispersão. A concentração observada é consequência estrutural da linearidade
   combinada a um orçamento apertado, não um erro numérico; suas implicações estão em §1.6.
 
 **Conexão com métricas do banco**
@@ -230,8 +242,8 @@ conforme a composição da base.
   restrições R3 e R4 se baseiam no histórico recente da carteira, e o corte de 36,1% é
   fixo — então o modelo continua aprovando clientes que, na recessão, já seriam
   deficitários. Falta ao modelo um **sinal macro antecipatório** — um índice composto e
-  *forward-looking* (no estilo do GSCPI, que capta pressão sistêmica antes de ela aparecer
-  nos dados realizados) que ajustasse PD e LGD ao momento do ciclo. *Viés: pró-cíclico —
+  *forward-looking* que capte pressão sistêmica antes de ela aparecer nos dados realizados e
+  ajuste PD e LGD ao momento do ciclo. *Viés: pró-cíclico —
   subestima a perda e superestima a margem no pior momento do ciclo.*
 
 - **Dependência da premissa comercial.** A análise de sensibilidade
@@ -274,6 +286,13 @@ política interna, controla um risco específico e tem um dono na estrutura do b
 seção lê cada grupo como política, identifica o risco controlado e mostra o que acontece
 economicamente quando a régua é afrouxada ou apertada.
 
+> **Nota de numeração.** Os rótulos **R1–R5** desta seção seguem a ordem do **código**
+> ([constraints.py](../apps/backend/app/modules/otimizador/constraints.py)), que **difere** da
+> [modelagem_matematica.md](modelagem_matematica.md): lá, por exemplo, a Restrição 3 é o teto
+> por renda e a Restrição 2 é a inadimplência financeira. Quem leu a modelagem antes vai ver
+> aqui "R3 — Inadimplência financeira" e estranhar — a coluna **"Ref. modelagem"** da tabela
+> abaixo faz a correspondência entre as duas numerações.
+
 
 ### 2.1 Mapa executivo: restrição → política → dono
 
@@ -284,15 +303,20 @@ economicamente quando a régua é afrouxada ou apertada.
 | **R5 — Alavancagem dinâmica** | `L_i ≤ α_i · CP_i`, α = 3×/2×/1× por faixa de PD | Política de Crédito Responsável — comprometimento de renda | Superendividamento e *affordability* | Comitê de Crédito + Risco | Apetite + Regulatória | R5 |
 | **R3 — Inadimplência financeira** | `Σ (ρ·PD_i − InadFin_base)·L_i ≤ 0` | Política de Apetite a Risco (RAS) — perda esperada da carteira | Deterioração da perda esperada em R$ (proxy de RWA) | Área de Risco (CRO) | Apetite | R2 |
 | **R4 — Inadimplência física** | `InadFis_result ≤ InadFis_base` (pós-processo) | Política de Apetite a Risco (RAS) — taxa de *default* | Piora da taxa de inadimplência da safra | Área de Risco (CRO) | Apetite | R1 |
-| **B — Orçamento / volume** | `Σ L_i ≤ B` | Planejamento de Capital e *Funding* (Basileia III — orçamento de RWA) | Consumo de capital, *funding* e meta de crescimento | Tesouraria/ALM + Comitê Executivo | Capital/estratégica | (ausente na modelagem) |
+| **B — Orçamento / volume** | `Σ L_i ≤ B` | Planejamento de Capital e *Funding* (Basileia III — orçamento de RWA) | Consumo de capital, *funding* e meta de crescimento | Tesouraria/ALM + Comitê Executivo | Capital/estratégica | Presente no solver (`volume_max`, `dantzig_wolfe`); não numerada na modelagem formal |
 | **Discretização e piso** | `L̃_i = 50·⌊L_i/50⌋`; descarte se `< R$ 200` | Padrão operacional de sistemas e ticket mínimo | Inviabilidade operacional e custo de servir | Operações/TI de Crédito | Operacional | R4 |
 
 **Leitura-chave do diagnóstico empírico.** Em todos os cenários executados, a restrição
-**ativa** foi o **orçamento `B`** (preço-sombra entre **0,13 e 0,21** por R$), enquanto as
-restrições de risco ficaram com **folga** (a financeira R3 teve preço-sombra **zero** e
-folga de **R$ 2.890** no caso de referência). Em linguagem executiva: **hoje a carteira é
-limitada por capital/funding, não por apetite a risco.** Essa constatação reordena as
-prioridades de gestão — afrouxar o risco não faz a carteira crescer; só mais orçamento faz.
+**ativa** foi o **orçamento `B`** — preço-sombra **0,128–0,160** por R$ nos recortes de
+produção e **0,2107** na amostra sintética de 10 clientes (envelope **0,13–0,21**). As
+restrições de risco ficaram com **folga**; mas esse achado dual — R3 com preço-sombra **zero**
+e folga de **R$ 2.890** — provém **apenas da amostra sintética** (`csv_teste.csv`, scipy/HiGHS):
+os recortes de produção entregam os primais e o preço-sombra do orçamento, **não** o relatório
+dual de R3 (§1.4 e
+[analise_sensibilidade_numeros.md](../apps/algoritmo_simplex/analise_modelo/analise_sensibilidade_numeros.md),
+obs. 2). Com essa ressalva de fonte, a leitura executiva é: **hoje a carteira é limitada por
+capital/funding, não por apetite a risco.** Essa constatação reordena as prioridades de
+gestão — afrouxar o risco não faz a carteira crescer; só mais orçamento faz.
 
 ### 2.2 R1 — Pré-filtragem e elegibilidade
 
@@ -320,10 +344,11 @@ prioridades de gestão — afrouxar o risco não faz a carteira crescer; só mai
 - **Risco controlado.** Concentração e exposição *single-name*. Como a FO é linear e
   produz **solução de canto** (§1.5), sem esse teto o modelo despejaria todo o orçamento
   no cliente de maior `c_i`.
-- **Se relaxar.** Ganho marginal real, porém pequeno e concentrador: no caso de referência,
-  só o melhor cliente (9001) tinha o teto **ativo**, com preço-sombra de **R$ 0,046 por R$**
-  — subir o teto em R$ 1.000 rende ~**R$ 46** a mais, válido na faixa de RHS R$ 4.000–10.000.
-  O ganho vem **à custa de mais concentração** em um único nome.
+- **Se relaxar.** Ganho marginal real, porém pequeno e concentrador: **na amostra sintética de
+  10 clientes** (`csv_teste.csv`, única fonte do relatório dual — §1.4), só o melhor cliente
+  (9001) tinha o teto **ativo**, com preço-sombra de **R$ 0,046 por R$** — subir o teto em
+  R$ 1.000 rende ~**R$ 46** a mais, válido na faixa de RHS R$ 4.000–10.000. O ganho vem
+  **à custa de mais concentração** em um único nome.
 - **Se apertar.** Força a carteira a se espalhar por mais clientes (diversifica), ao custo
   de trocar exposição rentável por exposição de menor `c_i`. Trade-off **rentabilidade vs.
   concentração**.
@@ -357,11 +382,14 @@ prioridades de gestão — afrouxar o risco não faz a carteira crescer; só mai
   controle físico (R4) não pega, pois R4 conta clientes e R3 pondera por R$ exposto.
 - **Se relaxar.** Permite carteira de perda esperada maior. **Mas, na calibragem testada,
   isso não traria ganho**: R3 estava **não-ativa** (preço-sombra **zero**, folga de
-  R$ 2.890). O gargalo é o orçamento, não o risco.
-- **Se apertar.** Aqui está o achado mais acionável: como há folga de R$ 2.890, o banco pode
-  **endurecer o teto de perda esperada sem abrir mão de um real de receita** — conservadorismo
-  "de graça". Só passaria a custar retorno se o aperto consumisse toda a folga. Trade-off
-  **rentabilidade vs. inadimplência** que, neste ponto de operação, está **frouxo**.
+  R$ 2.890). O gargalo é o orçamento, não o risco. *Fonte:* esse par preço-sombra/folga vem da
+  **amostra sintética de 10 clientes** (`csv_teste.csv`, scipy/HiGHS), não dos recortes de
+  produção, que não publicam o relatório dual de R3 (§1.4).
+- **Se apertar.** Aqui está o achado mais acionável: como há folga de R$ 2.890 **na amostra
+  sintética**, o banco poderia **endurecer o teto de perda esperada sem abrir mão de um real de
+  receita** — conservadorismo "de graça". Só passaria a custar retorno se o aperto consumisse
+  toda a folga. Trade-off **rentabilidade vs. inadimplência** que, neste ponto de operação,
+  está **frouxo** — sujeito a confirmação por um relatório dual versionado das safras reais.
 
 ### 2.6 R4 — Controle de inadimplência física da carteira
 
@@ -389,10 +417,15 @@ prioridades de gestão — afrouxar o risco não faz a carteira crescer; só mai
 - **Risco controlado.** Sobre-extensão da carteira além do capital e do *funding*
   disponíveis.
 - **Se relaxar.** É a **única alavanca de crescimento com retorno garantido** na calibragem
-  atual: cada R$ 1.000 adicionais de orçamento geram entre **R$ 133 e R$ 210** de valor
-  (preço-sombra 0,13–0,21), e a regra vale enquanto `B` ficar na faixa **R$ 9.000–15.000**;
-  acima disso a base ótima muda e o ganho marginal cai. Na produção, subir `B` de R$ 10 mil
-  para R$ 15 mil elevou o valor de R$ 1.354 → R$ 1.938 (M1) e R$ 1.634 → R$ 2.351 (M2).
+  atual: cada R$ 1.000 adicionais de orçamento geram **R$ 128–160** de valor nos recortes de
+  produção (preço-sombra 0,128–0,160) e **R$ 210** na amostra sintética de 10 clientes
+  (0,2107) — envelope **R$ 133–210 por R$ 1.000**, válido enquanto `B` ficar na faixa
+  **R$ 9.000–15.000**; acima disso a base ótima muda e o ganho marginal cai. Na produção,
+  subir `B` de R$ 10 mil para R$ 15 mil elevou o valor de R$ 1.354 → R$ 1.938 (M1) e
+  R$ 1.634 → R$ 2.351 (M2) — **mas esses cenários de R$ 15 mil também alteram a `LGD` de 0,80
+  para 0,90** ([tabela_resultados_artigo.md](../apps/backend/scripts/resultados_otimizacao/tabela_resultados_artigo.md)),
+  então o salto **não isola** o efeito do orçamento; como uma `LGD` maior *reduz* o valor, o
+  efeito puro de `B` é ainda **maior** que o observado (§3.2).
 - **Se apertar.** Corte direto de receita à taxa do preço-sombra. É a restrição que **de
   fato governa o resultado** hoje — daí o trade-off central ser **crescimento (capital) vs.
   retorno**, e não risco vs. retorno.
@@ -455,9 +488,10 @@ modelo**.
 
 A §2.9 mostrou *quais* riscos cada restrição controla; esta lê os **trade-offs econômicos**
 que surgem ao mover cada régua. O pano de fundo é o diagnóstico empírico: a única restrição
-**ativa** é o orçamento `B` (preço-sombra R$ 0,13–0,21 por R$), enquanto as réguas de risco
-têm folga. Isso inverte o trade-off de fundo — **não é risco × retorno, e sim capital ×
-retorno** — e condiciona a leitura dos três trade-offs clássicos a seguir.
+**ativa** é o orçamento `B` (preço-sombra R$ 0,13–0,21 por R$, *envelope* produção + amostra
+sintética), enquanto as réguas de risco têm folga (achado dual da amostra sintética, §2.5).
+Isso inverte o trade-off de fundo — **não é risco × retorno, e sim capital × retorno** — e
+condiciona a leitura dos três trade-offs clássicos a seguir.
 
 #### (a) Rentabilidade × inadimplência — relaxar o risco aumenta a margem? a que custo de PDD?
 
@@ -521,7 +555,7 @@ inverte a ordem natural das alavancas. A recomendação de calibração segue es
 | **Apetite a risco (R3/R4)** | **Apertar** os *baselines* para capturar a folga (até −R$ 2.890 sem perda) e criar *buffer* anticíclico; **não afrouxar** | A folga atual é conservadorismo "de graça"; afrouxar não gera receita | Área de Risco (CRO) |
 | **Concentração de carteira** (régua nova) | Adicionar teto por nome/segmento como % de `B` | A solução de canto concentra em 2 nomes; cobre a lacuna de cauda/concentração | Comitê de Crédito + Risco |
 | **Dependência do *interchange*** (monitoramento novo) | Cenário de corte regulatório da tarifa e teto de dependência da receita | `Z` varia ±11,4% para ±10% no *interchange* | Comitê Executivo |
-| **`PD`/`LGD` *forward-looking*** | *Buffer* ou recalibragem *through-the-cycle*, alimentado por um índice macro composto antecipatório (no estilo do GSCPI) | Cobre a lacuna de pró-ciclicidade | Risco + Data Science |
+| **`PD`/`LGD` *forward-looking*** | *Buffer* ou recalibragem *through-the-cycle*, alimentado por um índice macro composto antecipatório | Cobre a lacuna de pró-ciclicidade | Risco + Data Science |
 | **Teto R2 e alavancagem `α`** | Manter conservadores | Relaxar rende pouco e aumenta concentração/superendividamento | Comitê de Crédito |
 
 Em uma frase, a calibragem recomendada é **"crescer pelo orçamento, apertar o risco de
