@@ -31,7 +31,8 @@ CSV_HEADER = (
 def upload_csv(client: TestClient, filename: str, rows: str) -> dict:
     response = client.post(
         "/simulacoes/datasets/upload",
-        files={"file": (filename, f"{CSV_HEADER}{rows}".encode("utf-8"), "text/csv")},
+        params={"filename": filename},
+        content=f"{CSV_HEADER}{rows}".encode("utf-8"),
     )
     assert response.status_code == 201, response.text
     return response.json()

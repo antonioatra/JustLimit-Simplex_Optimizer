@@ -48,9 +48,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   uploadCsv: async (file: File): Promise<DatasetUploadResponse> => {
-    const formData = new FormData()
-    formData.append('file', file)
-    return request<DatasetUploadResponse>('/simulacoes/datasets/upload', { method: 'POST', body: formData })
+    // Envia o conteúdo cru no corpo (nome via query). Evita multipart, cujo parser
+    // incremental estrangula o upload em navegadores Gecko/Firefox.
+    const path = `/simulacoes/datasets/upload?filename=${encodeURIComponent(file.name)}`
+    return request<DatasetUploadResponse>(path, { method: 'POST', body: file })
   },
 
   getDatasetValidation: (datasetId: number | string) =>

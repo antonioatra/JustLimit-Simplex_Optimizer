@@ -23,7 +23,8 @@ def _upload(client, csv_bytes=None, filename="test.csv"):
     """Helper: upload a CSV and return the parsed JSON response."""
     return client.post(
         "/simulacoes/datasets/upload",
-        files={"file": (filename, csv_bytes or _VALID_CSV, "text/csv")},
+        params={"filename": filename},
+        content=csv_bytes or _VALID_CSV,
     ).json()
 
 
@@ -41,7 +42,8 @@ class TestUploadDataset:
     def test_valid_csv_returns_201(self, client):
         response = client.post(
             "/simulacoes/datasets/upload",
-            files={"file": ("t.csv", _VALID_CSV, "text/csv")},
+            params={"filename": "t.csv"},
+            content=_VALID_CSV,
         )
         assert response.status_code == 201
 
@@ -64,7 +66,8 @@ class TestUploadDataset:
         csv_bytes = make_csv(default_row(pd_produto="99"))
         response = client.post(
             "/simulacoes/datasets/upload",
-            files={"file": ("bad.csv", csv_bytes, "text/csv")},
+            params={"filename": "bad.csv"},
+            content=csv_bytes,
         )
         assert response.status_code == 201
 

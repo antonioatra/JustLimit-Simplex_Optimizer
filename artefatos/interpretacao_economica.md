@@ -34,7 +34,7 @@ onde:
   limite concedido.
 
 Parâmetros definidos pelo parceiro
-([objective.py](../apps/backend/app/modules/otimizador/objective.py)): `T = 22` meses,
+([objective.py](../apps/otimizador/app/modules/otimizador/objective.py)): `T = 22` meses,
 `u = 0,75`, `r_ic = 1,75%`, `LGD = 0,80`, de onde `receita_unitária = T·u·r_ic = 0,28875`.
 
 O sinal de `c_i` resume o regime de cada cliente: positivo, o modelo tende a conceder
@@ -105,7 +105,7 @@ modelo só concede limite a quem tem `c_i` acima do **preço-sombra do orçament
 isto é, o valor de uma unidade adicional de orçamento. Esse `λ` vem de **duas bases
 distintas**: nos recortes de produção (M1/M2, 34–42 mil elegíveis) ficou entre **0,128 e
 0,160**
-([tabela_resultados_artigo.md](../apps/backend/scripts/resultados_otimizacao/tabela_resultados_artigo.md)),
+([tabela_resultados_artigo.md](../apps/otimizador/scripts/resultados_otimizacao/tabela_resultados_artigo.md)),
 enquanto na amostra sintética de 10 clientes usada para extrair os duais (`csv_teste.csv`,
 scipy/HiGHS) deu **0,2107**. O intervalo **0,13–0,21** citado adiante é o ***envelope* dessas
 duas fontes**, não um único cenário; em qualquer delas `λ` está bem acima de zero — ou seja,
@@ -117,7 +117,7 @@ era o orçamento. Esse resultado dual — assim como a folga de R$ 2.890 de R3 e
 cliente 9001 — vem **apenas da amostra sintética de 10 clientes** (`csv_teste.csv`); os
 recortes de produção entregam só os primais (elegíveis, aprovados, valor, inadimplência
 física) e o preço-sombra do orçamento, **não** o relatório dual completo de R3 (ver
-[analise_sensibilidade_numeros.md](../apps/algoritmo_simplex/analise_modelo/analise_sensibilidade_numeros.md),
+[analise_sensibilidade_numeros.md](../apps/algoritmo-simplex/analise_modelo/analise_sensibilidade_numeros.md),
 obs. 2). Com essa ressalva, sob a calibragem testada o modelo operou perseguindo margem; o
 controle de risco só passa a pesar se R3 e R4 forem calibradas para isso.
 
@@ -247,7 +247,7 @@ conforme a composição da base.
   subestima a perda e superestima a margem no pior momento do ciclo.*
 
 - **Dependência da premissa comercial.** A análise de sensibilidade
-  ([analise_sensibilidade_numeros.md](../apps/algoritmo_simplex/analise_modelo/analise_sensibilidade_numeros.md))
+  ([analise_sensibilidade_numeros.md](../apps/algoritmo-simplex/analise_modelo/analise_sensibilidade_numeros.md))
   mostra que o resultado varia **±11,4%** para uma variação de ±10% no *interchange*,
   contra apenas **±1,4%** para ±10% na LGD — cerca de 8 vezes mais sensível à receita do
   que ao risco. O resultado depende fortemente de um parâmetro comercial que o banco não
@@ -287,7 +287,7 @@ seção lê cada grupo como política, identifica o risco controlado e mostra o 
 economicamente quando a régua é afrouxada ou apertada.
 
 > **Nota de numeração.** Os rótulos **R1–R5** desta seção seguem a ordem do **código**
-> ([constraints.py](../apps/backend/app/modules/otimizador/constraints.py)), que **difere** da
+> ([constraints.py](../apps/otimizador/app/modules/otimizador/constraints.py)), que **difere** da
 > [modelagem_matematica.md](modelagem_matematica.md): lá, por exemplo, a Restrição 3 é o teto
 > por renda e a Restrição 2 é a inadimplência financeira. Quem leu a modelagem antes vai ver
 > aqui "R3 — Inadimplência financeira" e estranhar — a coluna **"Ref. modelagem"** da tabela
@@ -313,7 +313,7 @@ restrições de risco ficaram com **folga**; mas esse achado dual — R3 com pre
 e folga de **R$ 2.890** — provém **apenas da amostra sintética** (`csv_teste.csv`, scipy/HiGHS):
 os recortes de produção entregam os primais e o preço-sombra do orçamento, **não** o relatório
 dual de R3 (§1.4 e
-[analise_sensibilidade_numeros.md](../apps/algoritmo_simplex/analise_modelo/analise_sensibilidade_numeros.md),
+[analise_sensibilidade_numeros.md](../apps/algoritmo-simplex/analise_modelo/analise_sensibilidade_numeros.md),
 obs. 2). Com essa ressalva de fonte, a leitura executiva é: **hoje a carteira é limitada por
 capital/funding, não por apetite a risco.** Essa constatação reordena as prioridades de
 gestão — afrouxar o risco não faz a carteira crescer; só mais orçamento faz.
@@ -425,7 +425,7 @@ gestão — afrouxar o risco não faz a carteira crescer; só mais orçamento fa
   **R$ 9.000–15.000**; acima disso a base ótima muda e o ganho marginal cai. Na produção,
   subir `B` de R$ 10 mil para R$ 15 mil elevou o valor de R$ 1.354 → R$ 1.938 (M1) e
   R$ 1.634 → R$ 2.351 (M2) — **mas esses cenários de R$ 15 mil também alteram a `LGD` de 0,80
-  para 0,90** ([tabela_resultados_artigo.md](../apps/backend/scripts/resultados_otimizacao/tabela_resultados_artigo.md)),
+  para 0,90** ([tabela_resultados_artigo.md](../apps/otimizador/scripts/resultados_otimizacao/tabela_resultados_artigo.md)),
   então o salto **não isola** o efeito do orçamento; como uma `LGD` maior *reduz* o valor, o
   efeito puro de `B` é ainda **maior** que o observado (§3.2).
 - **Se apertar.** Corte direto de receita à taxa do preço-sombra. É a restrição que **de

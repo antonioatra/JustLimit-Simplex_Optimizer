@@ -2,7 +2,7 @@
 
 # Projeto de Algoritmos — Banco Pan
 
-**Grupo 02 · Turma 15 · 2026.1B**
+**Grupo 02 - JustLimit · Turma 15 · 2026.1B**
 
 ---
 
@@ -78,6 +78,8 @@ O Banco Pan, instituição financeira digital brasileira com forte atuação em 
 - [Complexidade e corretude](artefatos/complexidade_corretude.md)
 - [README do backend](apps/backend/README.md)
 - [README do frontend](apps/frontend/README.md)
+- [Documentação de Desenvolvimento - Devdoc](docs/devdoc.md)
+- [Documentação de Operações - Opsdoc](docs/opsdoc.md)
 
 ---
 

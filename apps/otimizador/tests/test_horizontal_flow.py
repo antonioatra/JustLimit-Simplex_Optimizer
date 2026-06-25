@@ -52,7 +52,8 @@ def _upload(client: TestClient) -> dict:
     with CSV_PATH.open("rb") as csv_file:
         response = client.post(
             "/simulacoes/datasets/upload",
-            files={"file": (CSV_PATH.name, csv_file, "text/csv")},
+            params={"filename": CSV_PATH.name},
+            content=csv_file.read(),
         )
     assert response.status_code == 201, response.text
     dataset = response.json()
