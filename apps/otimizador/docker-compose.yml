@@ -1,14 +1,14 @@
-name: banco-pan
+name: justlimit
 
 services:
   backend:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: banco-pan-backend
+    container_name: justlimit-backend
     environment:
-      APP_NAME: Banco Pan Optimization Backend
-      DATABASE_URL: postgresql+psycopg://banco_pan:banco_pan@postgres:5432/banco_pan
+      APP_NAME: JustLimit Optimization Backend
+      DATABASE_URL: postgresql+psycopg://justlimit:justlimit@postgres:5432/justlimit
       STORAGE_DIR: /app/storage
       EVENT_RETRY_LIMIT: "3"
       MAX_OPTIMIZATION_CLIENTS: "250"
@@ -31,7 +31,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: banco-pan-celery-worker
+    container_name: justlimit-celery-worker
     command:
       [
         "celery",
@@ -43,8 +43,8 @@ services:
         "optimization,results,exports,default",
       ]
     environment:
-      APP_NAME: Banco Pan Optimization Backend
-      DATABASE_URL: postgresql+psycopg://banco_pan:banco_pan@postgres:5432/banco_pan
+      APP_NAME: JustLimit Optimization Backend
+      DATABASE_URL: postgresql+psycopg://justlimit:justlimit@postgres:5432/justlimit
       STORAGE_DIR: /app/storage
       EVENT_RETRY_LIMIT: "3"
       MAX_OPTIMIZATION_CLIENTS: "250"
@@ -63,17 +63,17 @@ services:
 
   postgres:
     image: postgres:16-alpine
-    container_name: banco-pan-postgres
+    container_name: justlimit-postgres
     environment:
-      POSTGRES_DB: banco_pan
-      POSTGRES_USER: banco_pan
-      POSTGRES_PASSWORD: banco_pan
+      POSTGRES_DB: justlimit
+      POSTGRES_USER: justlimit
+      POSTGRES_PASSWORD: justlimit
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U banco_pan -d banco_pan"]
+      test: ["CMD-SHELL", "pg_isready -U justlimit -d justlimit"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -81,7 +81,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: banco-pan-redis
+    container_name: justlimit-redis
     ports:
       - "6379:6379"
     healthcheck:

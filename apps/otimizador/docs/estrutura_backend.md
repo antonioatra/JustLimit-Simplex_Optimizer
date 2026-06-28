@@ -85,7 +85,7 @@ Regras:
 ### `.env.example`
 
 ```dotenv
-APP_NAME="Banco Pan Optimization Backend"
+APP_NAME="JustLimit Optimization Backend"
 DATABASE_URL="sqlite:///./storage/backend.db"
 STORAGE_DIR="./storage"
 EVENT_RETRY_LIMIT=3
@@ -113,7 +113,7 @@ storage/**/*.db
 [project]
 name = "banco-pan-optimization-backend"
 version = "0.1.0"
-description = "FastAPI backend for the Banco Pan event-driven optimization MVP."
+description = "FastAPI backend for the JustLimit event-driven optimization MVP."
 requires-python = ">=3.9"
 dependencies = [
     "celery[redis]==5.4.0",
@@ -134,7 +134,7 @@ pythonpath = ["."]
 ## `app/__init__.py`
 
 ```python
-"""FastAPI backend for the Banco Pan optimization MVP."""
+"""FastAPI backend for the JustLimit optimization MVP."""
 ```
 
 ## `app/main.py`
@@ -217,7 +217,7 @@ class Settings:
     celery_timezone: str
 
     def __init__(self) -> None:
-        self.app_name = os.getenv("APP_NAME", "Banco Pan Optimization Backend")
+        self.app_name = os.getenv("APP_NAME", "JustLimit Optimization Backend")
         self.database_url = os.getenv(
             "DATABASE_URL",
             "sqlite:///./storage/backend.db",

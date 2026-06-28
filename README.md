@@ -1,14 +1,24 @@
-<img src="assets/logointeli.png" alt="Inteli" width="200px"> <img src="assets/logobancopan.png" alt="Banco Pan" width="200px">
+<img src="assets/logointeli.png" alt="Inteli" width="200px">
 
-# Projeto de Algoritmos — Banco Pan
+# JustLimit — Algorithmic Optimization Platform
 
-**Grupo 02 - JustLimit · Turma 15 · 2026.1B**
+**Group 02 · Turma 15 · 2026.1B**
 
 ---
 
-## Integrantes
+## Description
 
-| Integrante                                | Contato                                                                                       |
+JustLimit is an end-to-end optimization platform developed as an academic project at Inteli — Instituto de Tecnologia e Liderança. The project addresses the challenge of optimizing high-scale data processing workflows in a financial context, reducing operational cost and processing time while ensuring correctness and performance.
+
+The solution combines mathematical modeling (linear programming via the Simplex method), complexity analysis, and empirical validation, delivered as a full-stack application with a React frontend and a FastAPI/Celery backend.
+
+**Core technologies:** Python · FastAPI · Celery · PostgreSQL · Redis · React · TypeScript · Docker
+
+---
+
+## Team
+
+| Member                                    | Contact                                                                                       |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------- |
 | **Antônio Augusto Tavares Ribeiro André** | [LinkedIn](https://www.linkedin.com/in/antonio-augusto-tavares-ribeiro-andr%C3%A9-613937345/) |
 | **Caroline Moraes Paz**                   | [LinkedIn](https://www.linkedin.com/in/caroline-paz/)                                         |
@@ -20,35 +30,29 @@
 
 ---
 
-## Corpo Docente
+## Faculty
 
-| Função           | Nome                              | Link                                                             |
+| Role             | Name                              | Link                                                             |
 | ---------------- | --------------------------------- | ---------------------------------------------------------------- |
-| **Orientador**   | Tomaz Mikio Sasaki                | [LinkedIn](https://www.linkedin.com/in/tmsasaki/)                |
-| **Coordenadora** | Michele Bazana de Souza           | [LinkedIn](https://www.linkedin.com/in/michelebazana/)           |
-| **Instrutora**   | Bruna Mayer Costa                 | [LinkedIn](https://www.linkedin.com/in/bruna-mayer/)             |
-| **Instrutor**    | Fillipe Manoel Xavier Resina      | [LinkedIn](https://www.linkedin.com/in/fillipe-resina-b2211a22/) |
-| **Instrutora**   | Laiza Ribeiro Silva               | [LinkedIn](https://www.linkedin.com/in/laizaribeiro/)            |
-| **Instrutora**   | Maria Cristina Nogueira Gramani   | [LinkedIn](https://www.linkedin.com/in/cristinagramani/)         |
-| **Instrutora**   | Natalia Varela da Rocha Kloeckner | [LinkedIn](https://www.linkedin.com/in/nfrfranca/)               |
-| **Instrutor**    | Rodolfo Ryoei Goya                | [LinkedIn](https://www.linkedin.com/in/rodolfo-goya-6ab187/)     |
+| **Advisor**      | Tomaz Mikio Sasaki                | [LinkedIn](https://www.linkedin.com/in/tmsasaki/)                |
+| **Coordinator**  | Michele Bazana de Souza           | [LinkedIn](https://www.linkedin.com/in/michelebazana/)           |
+| **Instructor**   | Bruna Mayer Costa                 | [LinkedIn](https://www.linkedin.com/in/bruna-mayer/)             |
+| **Instructor**   | Fillipe Manoel Xavier Resina      | [LinkedIn](https://www.linkedin.com/in/fillipe-resina-b2211a22/) |
+| **Instructor**   | Laiza Ribeiro Silva               | [LinkedIn](https://www.linkedin.com/in/laizaribeiro/)            |
+| **Instructor**   | Maria Cristina Nogueira Gramani   | [LinkedIn](https://www.linkedin.com/in/cristinagramani/)         |
+| **Instructor**   | Natalia Varela da Rocha Kloeckner | [LinkedIn](https://www.linkedin.com/in/nfrfranca/)               |
+| **Instructor**   | Rodolfo Ryoei Goya                | [LinkedIn](https://www.linkedin.com/in/rodolfo-goya-6ab187/)     |
 
 ---
 
-## Descrição
-
-O Banco Pan, instituição financeira digital brasileira com forte atuação em crédito pessoal e consignado, apresentou ao grupo o desafio de otimizar processos internos que envolvem grandes volumes de dados e demandas computacionais complexas. O problema consiste em desenvolver e analisar algoritmos eficientes que reduzam o custo operacional e o tempo de processamento em cenários de alta escala, garantindo corretude e desempenho adequados à criticidade do negócio bancário. A solução desenvolvida pelo Grupo 02 propõe uma abordagem algorítmica fundamentada em modelagem matemática, análise de complexidade e validação empírica, entregando uma aplicação funcional que demonstra a viabilidade técnica da solução frente às restrições impostas pelo parceiro.
-
----
-
-## Estrutura do Repositório
+## Repository Structure
 
 ```
 /
-├── README.md                         # Documentação principal
-├── .gitignore                        # Regras de arquivos locais e gerados
-├── assets/                           # Logos e materiais visuais
-├── artefatos/                        # Documentação acadêmica e técnica
+├── README.md                         # Main documentation
+├── .gitignore
+├── assets/                           # Visual assets
+├── artefatos/                        # Academic and technical documentation (PT-BR)
 │   ├── entendimento_negocio.md
 │   ├── entendimento_ux.md
 │   ├── modelagem_matematica.md
@@ -57,32 +61,50 @@ O Banco Pan, instituição financeira digital brasileira com forte atuação em 
 │   ├── back-end.md
 │   ├── frontend.md
 │   └── aplicacao.md
-├── apps/                             # Código-fonte e aplicações
-│   ├── algoritmo_simplex/            # Implementação e testes do algoritmo base
-│   ├── backend/                      # API FastAPI, Celery, persistência e otimizadores
-│   ├── frontend/                     # Interface React/Vite
-│   ├── base_ref_M1_v2.parquet        # Base completa de referência M1
-│   ├── base_ref_M2_v2.parquet        # Base completa de referência M2
-│   └── base_ref_M3_v2.parquet        # Base completa de referência M3
-└── src/                              # Código auxiliar
+├── apps/                             # Source code
+│   ├── algoritmo_simplex/            # Simplex algorithm implementation and tests
+│   ├── backend/                      # FastAPI, Celery, persistence and optimizers
+│   ├── webapp/                       # React/TypeScript frontend
+│   └── otimizador/                   # Core optimization engine
+└── docs/                             # Developer and operations documentation
 ```
 
 ---
 
-## Documentação
+## Getting Started
 
-- [Aplicação integrada](artefatos/aplicacao.md)
-- [Backend](artefatos/back-end.md)
-- [Frontend](artefatos/frontend.md)
-- [Modelagem matemática](artefatos/modelagem_matematica.md)
-- [Complexidade e corretude](artefatos/complexidade_corretude.md)
-- [README do backend](apps/backend/README.md)
-- [README do frontend](apps/frontend/README.md)
-- [Documentação de Desenvolvimento - Devdoc](docs/devdoc.md)
-- [Documentação de Operações - Opsdoc](docs/opsdoc.md)
+### Backend
+
+```bash
+cd apps/otimizador
+cp .env.example .env   # fill in your values
+docker compose up -d
+pip install -e ".[dev]"
+uvicorn app.main:app --reload
+```
+
+### Frontend
+
+```bash
+cd apps/webapp
+npm install
+npm run dev
+```
 
 ---
 
-## Licença
+## Documentation
 
-Distribuído sob a licença [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+- [Application overview](artefatos/aplicacao.md)
+- [Backend](artefatos/back-end.md)
+- [Frontend](artefatos/frontend.md)
+- [Mathematical modeling](artefatos/modelagem_matematica.md)
+- [Complexity and correctness](artefatos/complexidade_corretude.md)
+- [Dev documentation](docs/devdoc.md)
+- [Ops documentation](docs/opsdoc.md)
+
+---
+
+## License
+
+Distributed under the [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) license.

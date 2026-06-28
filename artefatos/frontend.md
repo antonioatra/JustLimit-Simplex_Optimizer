@@ -2,9 +2,9 @@
 
 ## 1. Introdução
 
-Este documento descreve o desenvolvimento do front-end da aplicação de otimização de limites de crédito para o Banco PAN. O sistema permite que gestores de políticas de crédito configurem parâmetros de risco, importem bases de clientes via CSV e executem uma otimização linear que ajusta limites individuais de forma automática, respeitando as regras de negócio definidas.
+Este documento descreve o desenvolvimento do front-end da aplicação de otimização de limites de crédito para o the financial partner. O sistema permite que gestores de políticas de crédito configurem parâmetros de risco, importem bases de clientes via CSV e executem uma otimização linear que ajusta limites individuais de forma automática, respeitando as regras de negócio definidas.
 
-A aplicação foi construída em **React** com **Vite** como bundler e **TailwindCSS** para estilização. A camada de comunicação com o back-end RESTful está centralizada em `api.ts`. A identidade visual segue a paleta institucional do Banco PAN (Azul Ciano `#00AEEF` e Azul PAN `#005BAC`).
+A aplicação foi construída em **React** com **Vite** como bundler e **TailwindCSS** para estilização. A camada de comunicação com o back-end RESTful está centralizada em `api.ts`. A identidade visual segue a paleta institucional do the financial partner (Azul Ciano `#00AEEF` e Azul PAN `#005BAC`).
 
 O documento cobre, nesta ordem: o fluxo completo da aplicação implementada, as mudanças em relação ao protótipo, a qualidade da visualização de dados, a tabela de rotas e as instruções de execução.
 

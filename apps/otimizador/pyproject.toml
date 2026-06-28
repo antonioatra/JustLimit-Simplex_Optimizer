@@ -1,7 +1,7 @@
 [project]
-name = "banco-pan-optimization-backend"
+name = "justlimit-optimization-backend"
 version = "0.1.0"
-description = "FastAPI backend for the Banco Pan event-driven optimization MVP."
+description = "FastAPI backend for the JustLimit event-driven optimization platform."
 requires-python = ">=3.9"
 dependencies = [
     "celery[redis]==5.4.0",

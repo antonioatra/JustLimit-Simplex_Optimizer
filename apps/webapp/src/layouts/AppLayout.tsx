@@ -13,8 +13,7 @@ export function AppLayout() {
           </div>
         </main>
         <footer className="flex items-center justify-center gap-4 bg-footer px-7 py-3 text-sm text-white max-[860px]:px-[18px] max-[640px]:flex-col max-[640px]:text-center">
-          <img src="/logo-pan-footer.png" alt="Banco PAN" className="h-6 object-contain" />
-          <span className="font-medium opacity-90">Banco PAN S.A. (“PAN”), instituição financeira, inscrita sob o CNPJ nº 59.285.411/0001-13, com sede na Avenida Paulista, nº 1.374, 16º andar, Bela Vista, São Paulo – SP.</span>
+          <span className=”font-medium opacity-90”>JustLimit — Group 02 · Inteli · 2026.1B</span>
         </footer>
       </div>
     </div>

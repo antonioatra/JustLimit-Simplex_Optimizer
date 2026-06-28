@@ -1,4 +1,4 @@
-# Documentação da Aplicação Integrada - Banco PAN
+# Documentação da Aplicação Integrada - the financial partner
 
 ## 1. Escopo da entrega
 
@@ -126,7 +126,7 @@ apps/
 
 > A árvore acima destaca os **principais** arquivos. O módulo `otimizador` contém ainda `clustering.py`, `constraints.py`, `consumers.py`, `jobs.py`, `models.py`, `objective.py`, `solver.py` e `solver_runner.py`; o backend tem também as pastas `Context/` e `storage/` (volume de storage versionado com `.gitkeep`).
 
-Além de `apps`, a pasta `artefatos` contém a documentação formal entregue ao Banco PAN, incluindo este arquivo:
+Além de `apps`, a pasta `artefatos` contém a documentação formal entregue ao the financial partner, incluindo este arquivo:
 
 ```text
 artefatos/
@@ -613,7 +613,7 @@ Nenhum ajuste de modelagem necessario.
 
 ## 9. Evidências de execução
 
-As execuções abaixo foram realizadas pela equipe em 11/06/2026 para comprovar o funcionamento da aplicação entregue ao Banco PAN.
+As execuções abaixo foram realizadas pela equipe em 11/06/2026 para comprovar o funcionamento da aplicação entregue ao the financial partner.
 
 > **Banco nos testes.** Cada arquivo de teste de endpoint aponta `DATABASE_URL` para um SQLite em processo **antes** de importar o app, então as suítes rodam standalone com `uv run pytest` — sem Docker nem configuração extra. A stack Docker (§5.1) é necessária apenas para a API/worker em runtime (§9.7).
 

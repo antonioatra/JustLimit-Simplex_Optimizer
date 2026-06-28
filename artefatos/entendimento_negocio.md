@@ -1,10 +1,10 @@
 # Entendimento do Negócio
 
-&emsp; Este projeto propõe o desenvolvimento de uma solução orientada por dados para apoiar a definição de limites de crédito para clientes pessoa física do Banco Pan. A concessão de crédito é uma das decisões mais relevantes dentro da operação bancária, pois afeta diretamente a rentabilidade, o risco de inadimplência e a sustentabilidade da carteira. Nesse contexto, o uso de modelos quantitativos e técnicas de otimização torna-se essencial para tornar o processo mais consistente, escalável e alinhado à estratégia do parceiro.
+&emsp; Este projeto propõe o desenvolvimento de uma solução orientada por dados para apoiar a definição de limites de crédito para clientes pessoa física do the financial partner. A concessão de crédito é uma das decisões mais relevantes dentro da operação bancária, pois afeta diretamente a rentabilidade, o risco de inadimplência e a sustentabilidade da carteira. Nesse contexto, o uso de modelos quantitativos e técnicas de otimização torna-se essencial para tornar o processo mais consistente, escalável e alinhado à estratégia do parceiro.
 
-&emsp; O projeto está inserido na indústria financeira, mais especificamente no segmento de crédito para pessoa física, um dos principais pilares de receita dos bancos brasileiros. Em um ambiente competitivo e regulado, decisões de crédito deixaram de depender apenas de avaliações manuais e passaram a exigir modelos analíticos, regras automatizadas e infraestrutura digital. O Banco Pan, parceiro do projeto e instituição controlada pelo BTG Pactual, possui forte atuação em crédito massificado e vem ampliando sua presença digital, consolidando-se como um agente estratégico no varejo bancário.
+&emsp; O projeto está inserido na indústria financeira, mais especificamente no segmento de crédito para pessoa física, um dos principais pilares de receita dos bancos brasileiros. Em um ambiente competitivo e regulado, decisões de crédito deixaram de depender apenas de avaliações manuais e passaram a exigir modelos analíticos, regras automatizadas e infraestrutura digital. O the financial partner, parceiro do projeto e instituição controlada pelo BTG Pactual, possui forte atuação em crédito massificado e vem ampliando sua presença digital, consolidando-se como um agente estratégico no varejo bancário.
 
-&emsp; Nesse cenário, a definição de limites de crédito precisa equilibrar retorno financeiro, controle de risco e adequação à capacidade de pagamento do cliente, respeitando restrições operacionais, regulatórias e estratégicas. Além disso, o setor financeiro brasileiro vem avançando rapidamente na digitalização dos processos de concessão e monitoramento de crédito, impulsionado pelo uso intensivo de dados e pela evolução dos modelos preditivos. Assim, soluções robustas, explicáveis e aderentes ao negócio tornam-se diferenciais competitivos relevantes para instituições como o Banco Pan.
+&emsp; Nesse cenário, a definição de limites de crédito precisa equilibrar retorno financeiro, controle de risco e adequação à capacidade de pagamento do cliente, respeitando restrições operacionais, regulatórias e estratégicas. Além disso, o setor financeiro brasileiro vem avançando rapidamente na digitalização dos processos de concessão e monitoramento de crédito, impulsionado pelo uso intensivo de dados e pela evolução dos modelos preditivos. Assim, soluções robustas, explicáveis e aderentes ao negócio tornam-se diferenciais competitivos relevantes para instituições como o the financial partner.
 
 ## 1. Matriz de avaliação de valor - Oceano Azul
 
@@ -12,7 +12,7 @@
 
 ###### Comparação
 
-&emsp; Para a construção da matriz, foram consideradas três alternativas: *prática tradicional*, *regras fixas* e *solução proposta*. As duas primeiras representam baselines analíticos simplificados, utilizados para fins de comparação conceitual. No contexto real do Banco PAN, a definição de limites já é suportada por modelos avançados, incluindo abordagens não lineares, com alta capacidade preditiva. Nesse cenário, a solução proposta não busca substituir esses modelos, mas atuar como uma camada complementar de decisão, permitindo validação cruzada, simulação de cenários e análise explícita do trade-off entre risco e retorno.
+&emsp; Para a construção da matriz, foram consideradas três alternativas: *prática tradicional*, *regras fixas* e *solução proposta*. As duas primeiras representam baselines analíticos simplificados, utilizados para fins de comparação conceitual. No contexto real do the financial partner, a definição de limites já é suportada por modelos avançados, incluindo abordagens não lineares, com alta capacidade preditiva. Nesse cenário, a solução proposta não busca substituir esses modelos, mas atuar como uma camada complementar de decisão, permitindo validação cruzada, simulação de cenários e análise explícita do trade-off entre risco e retorno.
 
 &emsp; A prática tradicional corresponde a uma abordagem empírica, baseada em julgamento analítico e heurísticas, sem formalização de função objetivo. Já as regras fixas consistem no mapeamento de faixas de score para limites pré-definidos, oferecendo maior padronização, porém limitada capacidade de capturar múltiplas variáveis simultaneamente.
 
@@ -22,7 +22,7 @@
 
 &emsp; Os atributos escolhidos para a matriz foram: assertividade do limite, controle de risco, personalização, transparência, escalabilidade, retorno ajustado ao risco, capacidade de pagamento e consistência da decisão. A assertividade do limite foi selecionada porque o objetivo é oferecer o limite mais adequado para cada cliente. Um limite muito baixo pode frustrar o cliente e reduzir a conversão, enquanto um limite muito alto pode elevar a inadimplência e comprometer a carteira. O controle de risco foi incluído por sua importância na manutenção da inadimplência física e financeira dentro das metas estabelecidas. A personalização foi considerada relevante para permitir que cada cliente seja atendido de forma individualizada ou a partir de grupos bem definidos.
 
-&emsp; A transparência foi escolhida porque os times internos do Banco PAN precisam compreender, utilizar e, quando necessário, ajustar a lógica da solução. A escalabilidade foi incluída por estar relacionada à capacidade de integração e aplicação da solução no ambiente interno do banco. O retorno ajustado ao risco foi considerado porque a função objetivo permite maximizar o retorno esperado levando em conta a probabilidade de inadimplência como custo. A capacidade de pagamento foi escolhida porque não se deve oferecer um limite superior ao que o cliente consegue pagar. Assim, clientes com menor risco tendem a apresentar maior potencial de alavancagem, desde que respeitada sua capacidade financeira. Por fim, a consistência da decisão foi incluída por refletir o grau de padronização e estabilidade das decisões ao longo do tempo, evitando variações indevidas entre clientes com perfis semelhantes.
+&emsp; A transparência foi escolhida porque os times internos do the financial partner precisam compreender, utilizar e, quando necessário, ajustar a lógica da solução. A escalabilidade foi incluída por estar relacionada à capacidade de integração e aplicação da solução no ambiente interno do banco. O retorno ajustado ao risco foi considerado porque a função objetivo permite maximizar o retorno esperado levando em conta a probabilidade de inadimplência como custo. A capacidade de pagamento foi escolhida porque não se deve oferecer um limite superior ao que o cliente consegue pagar. Assim, clientes com menor risco tendem a apresentar maior potencial de alavancagem, desde que respeitada sua capacidade financeira. Por fim, a consistência da decisão foi incluída por refletir o grau de padronização e estabilidade das decisões ao longo do tempo, evitando variações indevidas entre clientes com perfis semelhantes.
 
 <div align="center">
 
@@ -194,7 +194,7 @@
 
 ## 3. Canvas da Proposta de Valor
 
-&emsp; O Value Proposition Canvas é uma ferramenta estratégica que permite estruturar o alinhamento entre as necessidades do cliente e a proposta de valor da solução (OSTERWALDER; PIGNEUR; SMITH, 2014). No contexto deste projeto, o cliente analisado não é o Banco Pan de forma genérica, mas os usuários internos diretamente responsáveis pela definição e validação da política de crédito — especificamente os times de Políticas de Crédito, Data Science e Estratégia. Embora o correntista seja o cliente final impactado, a análise foca no usuário direto da solução, que opera, valida e ajusta as decisões de concessão.
+&emsp; O Value Proposition Canvas é uma ferramenta estratégica que permite estruturar o alinhamento entre as necessidades do cliente e a proposta de valor da solução (OSTERWALDER; PIGNEUR; SMITH, 2014). No contexto deste projeto, o cliente analisado não é o the financial partner de forma genérica, mas os usuários internos diretamente responsáveis pela definição e validação da política de crédito — especificamente os times de Políticas de Crédito, Data Science e Estratégia. Embora o correntista seja o cliente final impactado, a análise foca no usuário direto da solução, que opera, valida e ajusta as decisões de concessão.
 
 &emsp; A análise busca compreender como a solução proposta complementa os processos já existentes, introduzindo uma camada adicional de decisão estruturada, interpretável e baseada em otimização, capaz de apoiar validação, comparação e análise de trade-offs entre risco e retorno. Nesse contexto, a proposta não substitui os modelos atuais, mas atua como mecanismo de apoio à decisão — permitindo simulação de cenários, validação cruzada e análise explícita entre risco e retorno.
 
@@ -417,7 +417,7 @@
 
 &emsp; A modelagem considera exclusivamente os **efeitos incrementais** da solução, isto é, o impacto adicional gerado pela otimização da concessão de limites de crédito sobre a carteira existente — e não a receita total do banco.
 
-&emsp; A função objetivo do projeto, informada pelo Banco Pan no kick-off<sup>4</sup>, consiste na maximização da receita associada ao uso do cartão, dada pelos seguintes parâmetros:
+&emsp; A função objetivo do projeto, informada pelo the financial partner no kick-off<sup>4</sup>, consiste na maximização da receita associada ao uso do cartão, dada pelos seguintes parâmetros:
 
 - **Taxa média de utilização do limite:** 75% (faixa entre 70% e 80%)<sup>1</sup>
 - **Taxa de interchange:** 1,75%<sup>2</sup>
@@ -426,7 +426,7 @@
 
 &emsp; Além disso, a solução incorpora explicitamente o risco de crédito, modelado a partir da probabilidade de inadimplência (PD) derivada do `score_interno`, bem como métricas observáveis como `over30mob3`<sup>4</sup>, que permitem estimar a inadimplência física (proporção de clientes inadimplentes) e a inadimplência financeira (perda ponderada pelo valor concedido).
 
-&emsp; Outras restrições operacionais relevantes, igualmente informadas pelo Banco Pan no kick-off<sup>4</sup>:
+&emsp; Outras restrições operacionais relevantes, igualmente informadas pelo the financial partner no kick-off<sup>4</sup>:
 
 - Limite máximo de crédito: R$ 25.000<sup>3</sup>
 - Limite dinâmico em função da variável `delta_capacidade_pagamento`
@@ -484,7 +484,7 @@
 
 ### 4.4 Benefícios Econômicos Estimados
 
-&emsp; A geração de valor da solução ocorre por duas dimensões: **(i) receita incremental de interchange**, pela melhora na alocação de limites para clientes com capacidade de pagamento subutilizada; e **(ii) redução de perdas por inadimplência**, pelo ajuste de limites de clientes sobre-limitados no segmento de maior risco. Ambos os benefícios são calculados a partir de premissas concretas sobre o número de clientes impactados e o valor médio de ajuste de limite<sup>9</sup>, aplicadas diretamente à fórmula de receita informada pelo Banco Pan no kick-off<sup>1,2,4</sup>.
+&emsp; A geração de valor da solução ocorre por duas dimensões: **(i) receita incremental de interchange**, pela melhora na alocação de limites para clientes com capacidade de pagamento subutilizada; e **(ii) redução de perdas por inadimplência**, pelo ajuste de limites de clientes sobre-limitados no segmento de maior risco. Ambos os benefícios são calculados a partir de premissas concretas sobre o número de clientes impactados e o valor médio de ajuste de limite<sup>9</sup>, aplicadas diretamente à fórmula de receita informada pelo the financial partner no kick-off<sup>1,2,4</sup>.
 
 **Benefício 1 — Receita incremental de interchange**
 
@@ -534,17 +534,17 @@
 
 ### 4.8 Notas
 
-**[1]** Taxa média de utilização do limite de crédito (faixa de 70% a 80%, valor central de 75% adotado na modelagem). Informado pelo Banco Pan no kick-off do projeto.
+**[1]** Taxa média de utilização do limite de crédito (faixa de 70% a 80%, valor central de 75% adotado na modelagem). Informado pelo the financial partner no kick-off do projeto.
 
-**[2]** Taxa de interchange de 1,75% sobre o volume transacionado no cartão de crédito. Informada pelo Banco Pan no kick-off do projeto. Compatível com as taxas de intercâmbio para cartões de crédito em operações de crédito massificado divulgadas pela ABECS (2023).
+**[2]** Taxa de interchange de 1,75% sobre o volume transacionado no cartão de crédito. Informada pelo the financial partner no kick-off do projeto. Compatível com as taxas de intercâmbio para cartões de crédito em operações de crédito massificado divulgadas pela ABECS (2023).
 
-**[3]** Limite máximo de crédito de R$ 25.000 por cliente. Definido e informado pelo Banco Pan no kick-off do projeto.
+**[3]** Limite máximo de crédito de R$ 25.000 por cliente. Definido e informado pelo the financial partner no kick-off do projeto.
 
-**[4]** Variáveis operacionais (`score_interno`, `over30mob3`, `delta_capacidade_pagamento`, `score_propensao_contrato` e `flag_filtro`) e função objetivo de maximização da receita de interchange. Informados pelo Banco Pan no kick-off do projeto.
+**[4]** Variáveis operacionais (`score_interno`, `over30mob3`, `delta_capacidade_pagamento`, `score_propensao_contrato` e `flag_filtro`) e função objetivo de maximização da receita de interchange. Informados pelo the financial partner no kick-off do projeto.
 
 **[5]** Custos de mão de obra (desenvolvimento, testes, monitoramento, ajustes e suporte analítico) derivados das faixas salariais para profissionais de dados publicadas por Robert Half (2025). Custos de integração de sistemas e implantação assistida referenciados na FEBRABAN Pesquisa de Tecnologia Bancária (2024). Governança e segurança de dados balizados pela FEBRABAN LGPD / Norma SARB 025/21. Infraestrutura computacional estimada com base na Calculadora de Preços Microsoft Azure (2025).
 
-**[6]** Carteira hipotética de 1.000.000 de clientes e decil de maior risco de 100.000 clientes. Estimativa dos autores, compatível com a escala de operações do Banco Pan no segmento de crédito massificado para pessoa física.
+**[6]** Carteira hipotética de 1.000.000 de clientes e decil de maior risco de 100.000 clientes. Estimativa dos autores, compatível com a escala de operações do the financial partner no segmento de crédito massificado para pessoa física.
 
 **[7]** Limite médio de R$ 1.800 por cliente. Estimativa dos autores, compatível com os dados de concessão de cartão de crédito para pessoa física no segmento de bancos de crédito massificado divulgados pelo Banco Central do Brasil (BCB, Nota de Crédito — Pessoas Físicas, 2023).
 

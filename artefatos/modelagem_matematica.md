@@ -2,7 +2,7 @@
 
 ### 1) Contexto do problema de otimização
 
-O Banco Pan é uma instituição financeira brasileira voltada ao crédito massificado para pessoas físicas, com forte presença em financiamento de veículos, crédito consignado e cartões de crédito. Parte central de sua operação consiste na concessão de cartões de crédito para clientes correntistas de diferentes perfis socioeconômicos, produto estratégico tanto para a geração de receita quanto para a inclusão financeira de públicos historicamente subatendidos pelo sistema bancário tradicional.
+O the financial partner é uma instituição financeira brasileira voltada ao crédito massificado para pessoas físicas, com forte presença em financiamento de veículos, crédito consignado e cartões de crédito. Parte central de sua operação consiste na concessão de cartões de crédito para clientes correntistas de diferentes perfis socioeconômicos, produto estratégico tanto para a geração de receita quanto para a inclusão financeira de públicos historicamente subatendidos pelo sistema bancário tradicional.
 
 No processo de concessão de cartões, o banco precisa determinar, para cada cliente elegível, qual será o limite de crédito pré-aprovado. Tal decisão deve equilibrar simultaneamente os interesses do banco, que busca maximizar retorno financeiro, com a capacidade real de pagamento do cliente e com o risco de inadimplência associado a cada perfil.
 
@@ -294,7 +294,7 @@ Por fim, o fator $\rho = 0{,}25$ é uma **aproximação operacional fornecida pe
 
 ### 1) Aplicação prática
 
-Antes de qualquer discussão técnica, é importante reafirmar o posicionamento do modelo proposto: o Banco Pan já dispõe de modelos não-lineares com alta capacidade preditiva para definir limites de crédito. A solução desenvolvida neste projeto **não substitui** esses modelos; ela atua como uma **camada complementar de decisão** voltada à validação cruzada, à simulação de cenários e à análise explícita do trade-off entre risco e retorno. Essa escolha de escopo é o ponto que torna a análise de sensibilidade especialmente relevante neste contexto.
+Antes de qualquer discussão técnica, é importante reafirmar o posicionamento do modelo proposto: o the financial partner já dispõe de modelos não-lineares com alta capacidade preditiva para definir limites de crédito. A solução desenvolvida neste projeto **não substitui** esses modelos; ela atua como uma **camada complementar de decisão** voltada à validação cruzada, à simulação de cenários e à análise explícita do trade-off entre risco e retorno. Essa escolha de escopo é o ponto que torna a análise de sensibilidade especialmente relevante neste contexto.
 
 Em uma camada complementar, a recomendação numérica final do limite por cliente não é o produto principal entregue ao time de políticas — quem cumpre esse papel já são os modelos atuais do banco. O que esta camada adiciona é uma leitura **estruturada e auditável de como a decisão muda quando as premissas mudam**. Ou seja, a análise de sensibilidade não é um anexo do modelo: ela é o próprio mecanismo pelo qual a camada complementar gera valor para o parceiro.
 
@@ -647,7 +647,7 @@ Esse mapeamento transforma a análise dual em um complemento da análise de sens
 
 ### 4. Tomada de decisão em ambiente real
 
-Com os preços-sombra, faixas de validade e custos reduzidos estabelecidos na seção anterior, esta seção aplica esses resultados a cenários operacionais concretos do Banco Pan. Os dois objetos centrais da análise são:
+Com os preços-sombra, faixas de validade e custos reduzidos estabelecidos na seção anterior, esta seção aplica esses resultados a cenários operacionais concretos do the financial partner. Os dois objetos centrais da análise são:
 
 1. **Coeficientes da função objetivo:** indicam a sensibilidade da contribuição de cada cliente e o intervalo em que permanecem válidos.
 2. **Lados-direitos das restrições (RHS):** mostram onde há folga ou aperto, por meio do preço-sombra e seu range de validade.
@@ -658,7 +658,7 @@ Cabe ressaltar que a análise de sensibilidade clássica é local, ou seja, cada
 
 > **Observação:** ao analisar esses objetos, podemos ganhar eficiência explorando a dualidade do modelo. Quando o número de variáveis (m) excede o número de restrições (n), a formulação dual apresenta menos restrições funcionais que a primal. Resolver o problema dual com o método simplex costuma demandar menos iterações, reduzindo significativamente o tempo de processamento e possibilitando simulações de política mais ágeis.
 
-No contexto operacional do Banco Pan/BTG, essa análise se traduz em três tipos de decisão recorrente:
+No contexto operacional do the financial partner/BTG, essa análise se traduz em três tipos de decisão recorrente:
 
 1. **Decisões de capital:** quanto do orçamento trimestral alocar para concessão de cartões;
 2. **Decisões de política:** onde apertar ou afrouxar tetos de limite e baselines de risco;

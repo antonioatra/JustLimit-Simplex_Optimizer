@@ -1,4 +1,4 @@
-# Relatório de Sensibilidade — Banco Pan / Otimização de Limite
+# Relatório de Sensibilidade — the financial partner / Otimização de Limite
 
 Documento de números brutos. Cada tabela está no estilo Solver/Excel: a coluna "O que está sendo alterado" identifica a célula/parâmetro modificado em cada linha.
 

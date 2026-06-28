@@ -279,7 +279,7 @@ conforme a composição da base.
 ## 2. Interpretação das Restrições como Políticas de Negócio
 
 As restrições do modelo não são artifícios matemáticos: são a tradução, em álgebra
-linear, do arcabouço de governança de crédito do Banco Pan. Se a função objetivo é o
+linear, do arcabouço de governança de crédito do the financial partner. Se a função objetivo é o
 **motor comercial** — ela "quer" emprestar o máximo a quem dá margem —, as restrições são
 o **compliance e o controle de risco embutidos no produto**: cada grupo representa uma
 política interna, controla um risco específico e tem um dono na estrutura do banco. Esta
@@ -475,7 +475,7 @@ implementação, e sim do escopo deliberado de um LP de perda *esperada* (§1.6)
 leitura executiva, são exatamente as exposições que **precisam de um controle fora do
 modelo**.
 
-| Risco descoberto | Classe | Por que importa no Banco Pan | Onde a §1 já sinaliza |
+| Risco descoberto | Classe | Por que importa no the financial partner | Onde a §1 já sinaliza |
 |---|---|---|---|
 | **Perda inesperada / risco de cauda** | Crédito | FO e R3/R4 controlam só a perda *esperada* (`PD·LGD`); não há variância, *VaR* nem estresse. A solução de canto concentra a carteira em **2 nomes**, elevando a cauda. | §1.5, §1.6c |
 | **Liquidez / descasamento ALM** | Liquidez | `B` é teto de desembolso, não casamento de prazos; o cartão é rotativo e o *funding* não está modelado. | §1.6a |
@@ -546,7 +546,7 @@ concentrador, e como **não existe** uma régua de concentração de *carteira* 
 o caminho não é afrouxar R2, e sim **adicionar** um teto de concentração por nome/segmento
 expresso como percentual de `B`.
 
-### 2.12 Recomendação de calibração para o Banco Pan
+### 2.12 Recomendação de calibração para o the financial partner
 
 O diagnóstico empírico — carteira **limitada por capital, não por apetite a risco** —
 inverte a ordem natural das alavancas. A recomendação de calibração segue essa inversão:
@@ -658,7 +658,7 @@ temporário, os tetos médios dos aprovados variaram de **R$ 3.625** a **R$ 11.0
 suficientes para consumir quase todo o orçamento de R$ 10 mil com poucos nomes.
 
 Em termos de negócio, a decisão do modelo é uma política de **priorização de capital**.
-O Banco Pan não está escolhendo todos os clientes aceitáveis; está escolhendo, dentro dos
+O the financial partner não está escolhendo todos os clientes aceitáveis; está escolhendo, dentro dos
 aceitáveis, aqueles em que o próximo real de limite tem maior retorno esperado. A consequência
 é uma carteira eficiente em margem, mas naturalmente concentrada quando `B` é pequeno. Essa
 concentração não é erro do solver: é o resultado econômico esperado de uma função objetivo
@@ -711,7 +711,7 @@ Portanto, a ordem de prioridade do modelo é:
 4. **Volume como consequência**: crescer apenas quando o volume adicional ainda preserva
    valor econômico positivo.
 
-Para o Banco Pan, a consequência prática é direta: nos cenários restritivos versionados,
+Para o the financial partner, a consequência prática é direta: nos cenários restritivos versionados,
 a principal alavanca observada é aumentar ou realocar orçamento de capital. A conclusão
 de que afrouxar R3/R4 não cria retorno deve ficar limitada ao cenário sintético em que a
 folga dessas restrições foi demonstrada por relatório dual. Para as safras reais, essa
@@ -769,7 +769,7 @@ risco, necessidade de crédito e inadimplência futura. A conclusão defensável
 exclusão clara de perfis por elegibilidade, capacidade, risco, propensão e orçamento; há
 risco estrutural de seleção adversa, a ser testado com acompanhamento de safras.**
 
-Para o Banco Pan, isso sugere três controles de governança: medir aprovação e limite por
+Para o the financial partner, isso sugere três controles de governança: medir aprovação e limite por
 faixa de renda, risco, idade, região e canal; acompanhar a inadimplência realizada por
 faixa de propensão; e criar testes de estabilidade para verificar se clientes de alta
 propensão continuam entregando margem líquida após a contratação. Sem esse monitoramento,
@@ -786,14 +786,14 @@ não capturadas pela função objetivo.
 | Qual restrição governa a decisão nos cenários analisados? | O **orçamento `B`** é a restrição com evidência versionada mais forte: ficou ativo e com preço-sombra positivo nos cenários restritivos. A afirmação de R3 com preço-sombra zero deve ser limitada ao relatório dual do `csv_teste.csv` sintético até haver relatório equivalente versionado para as safras reais. |
 | Há evidência de seleção adversa? | Não como conclusão empírica causal. Há **risco estrutural**: a propensão multiplicativa pode favorecer clientes muito dispostos a contratar, caso essa disposição esteja associada a maior necessidade de crédito e risco não observado. Isso precisa ser testado com safras pós-oferta. |
 | Há evidência de exclusão de perfis? | **Sim.** A exclusão ocorre por `flag_filtros`, capacidade de pagamento não positiva, PD alta, `c_i` negativo ou baixo, baixa propensão e competição por orçamento. Parte da exclusão é política de crédito responsável; parte é consequência econômica do racionamento de capital. |
-| Implicação para o Banco Pan | A decisão ótima é eficiente em margem, mas concentradora sob orçamento pequeno. A governança deve calibrar `B`, manter risco sob controle, monitorar exclusões por perfil e testar seleção adversa nas safras reais. |
+| Implicação para o the financial partner | A decisão ótima é eficiente em margem, mas concentradora sob orçamento pequeno. A governança deve calibrar `B`, manter risco sob controle, monitorar exclusões por perfil e testar seleção adversa nas safras reais. |
 
 Em resumo, a seção 3 fecha a leitura econômica do modelo: ele não é um motor de aprovação
 massiva nem um filtro puro de risco. É um alocador de capital escasso. Sua qualidade
 depende menos de "aprovar mais" e mais de medir se os reais concedidos continuam gerando
 margem líquida depois que a carteira sai do laboratório e entra em operação.
 
-## 4. Implicações Estratégicas para o Banco Pan
+## 4. Implicações Estratégicas para o the financial partner
 
 A §1 leu a função objetivo, a §2 leu as restrições como políticas e a §3 leu as decisões
 concretas do modelo. Esta seção sobe ao nível executivo: que postura de crédito o modelo

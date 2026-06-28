@@ -10,9 +10,9 @@ export function Sidebar() {
     >
       <div
         className="inline-flex h-14 w-14 flex-none items-center justify-center text-white max-[860px]:h-12 max-[860px]:w-12"
-        aria-label="Banco PAN"
+        aria-label="JustLimit"
       >
-        <img src="/logo-pan.png" alt="Banco PAN" className="h-full w-full object-contain" />
+        <img src="/logo.png" alt="JustLimit" className="h-full w-full object-contain" />
       </div>
       <nav className="grid gap-2 max-[860px]:flex max-[860px]:min-w-0 max-[860px]:flex-1 max-[860px]:gap-2 max-[860px]:overflow-x-auto max-[860px]:pb-1">
         {mainNavigation.map((item) => (

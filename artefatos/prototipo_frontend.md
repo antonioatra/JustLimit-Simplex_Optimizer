@@ -2,15 +2,15 @@
 
 ## 1. Introdução
 
-O protótipo interativo de alta fidelidade representa o front-end da solução de otimização de limites de crédito desenvolvida para o Banco PAN. O sistema permite que gestores de políticas de crédito configurem parâmetros de um modelo de otimização linear, executem simulações sobre uma base de clientes e analisem os resultados — individualmente e de forma consolidada — antes de qualquer implementação em produção.
+O protótipo interativo de alta fidelidade representa o front-end da solução de otimização de limites de crédito desenvolvida para o the financial partner. O sistema permite que gestores de políticas de crédito configurem parâmetros de um modelo de otimização linear, executem simulações sobre uma base de clientes e analisem os resultados — individualmente e de forma consolidada — antes de qualquer implementação em produção.
 
-### 1.1 Identidade Visual e Alinhamento com o Banco PAN
+### 1.1 Identidade Visual e Alinhamento com o the financial partner
 
-O design do protótipo foi deliberadamente construído para refletir a identidade visual do Banco PAN, promovendo **familiaridade e conforto imediato** aos usuários internos da instituição. Os principais elementos de alinhamento são:
+O design do protótipo foi deliberadamente construído para refletir a identidade visual do the financial partner, promovendo **familiaridade e conforto imediato** aos usuários internos da instituição. Os principais elementos de alinhamento são:
 
 | Elemento | Escolha de Design | Referência PAN |
 |---|---|---|
-| **Cor primária** | Azul ciano `#00AEEF` e azul profundo `#005BAC` | Paleta oficial do Banco PAN |
+| **Cor primária** | Azul ciano `#00AEEF` e azul profundo `#005BAC` | Paleta oficial do the financial partner |
 | **Sidebar** | Gradiente azul vertical com logotipo "p" em destaque | Padrão de apps internos PAN |
 | **Tipografia** | Sem serifa, pesos variados para hierarquia clara | Comunicação institucional PAN |
 | **Rodapé** | Fundo escuro com razão social completa | Padrão regulatório do banco |
@@ -52,7 +52,7 @@ Os wireframes representam a estrutura de navegação e layout definidos antes da
 
 ## 3. Protótipo Interativo — Fluxos de Usabilidade
 
-O protótipo de alta fidelidade implementa três fluxos completos, cada um cobrindo User Stories específicas do backlog. As telas foram construídas com os padrões visuais do Banco PAN e permitem navegação encadeada entre os estados. 
+O protótipo de alta fidelidade implementa três fluxos completos, cada um cobrindo User Stories específicas do backlog. As telas foram construídas com os padrões visuais do the financial partner e permitem navegação encadeada entre os estados. 
 
 <img src="../assets/prototipo_frontend/fluxo_navegacao.gif">
 

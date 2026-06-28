@@ -1,1 +1,1 @@
-"""FastAPI backend for the Banco Pan optimization MVP."""
+"""FastAPI backend for the JustLimit optimization platform."""

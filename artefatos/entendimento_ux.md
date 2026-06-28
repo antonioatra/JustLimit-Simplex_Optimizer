@@ -1,6 +1,6 @@
 # Entendimento da experiência do usuário
 
-&emsp; Este projeto tem como objetivo desenvolver uma solução de otimização para definição de limites pré-aprovados de crédito no Banco Pan, equilibrando retorno financeiro e risco de inadimplência.
+&emsp; Este projeto tem como objetivo desenvolver uma solução de otimização para definição de limites pré-aprovados de crédito no the financial partner, equilibrando retorno financeiro e risco de inadimplência.
 
 &emsp; Nesse contexto, as personas representam os principais atores envolvidos na utilização e impacto da solução, com destaque para o time de políticas de crédito, responsável por definir estratégias de concessão e aplicar as decisões no dia a dia do banco.
 
@@ -70,7 +70,7 @@
 
 &emsp; Um mapa da jornada do usuário é uma representação estruturada que descreve as etapas, experiências, emoções e interações que um indivíduo percorre ao utilizar um sistema ou tomar decisões dentro de um determinado contexto. Essa ferramenta permite compreender a perspectiva do usuário ao longo do processo, evidenciando suas necessidades, dificuldades e oportunidades de melhoria. Dessa forma, a jornada do usuário contribui para o desenvolvimento de soluções mais eficientes, centradas no usuário e alinhadas aos objetivos do negócio.
 
-&emsp; No contexto deste projeto, foi elaborada a jornada do usuário com base na persona Ricardo Almeida, gestor de políticas de crédito do Banco PAN, cuja principal responsabilidade é definir e ajustar estratégias de concessão de crédito, equilibrando risco e retorno. A jornada representa sua rotina de análise, decisão e acompanhamento da carteira de crédito, permitindo identificar pontos de ineficiência e oportunidades de melhoria que podem ser resolvidas por meio da solução proposta.
+&emsp; No contexto deste projeto, foi elaborada a jornada do usuário com base na persona Ricardo Almeida, gestor de políticas de crédito do the financial partner, cuja principal responsabilidade é definir e ajustar estratégias de concessão de crédito, equilibrando risco e retorno. A jornada representa sua rotina de análise, decisão e acompanhamento da carteira de crédito, permitindo identificar pontos de ineficiência e oportunidades de melhoria que podem ser resolvidas por meio da solução proposta.
 
 <div align="center"> 
 

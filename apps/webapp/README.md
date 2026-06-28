@@ -1,4 +1,4 @@
-# Frontend — Otimizador de Limites Banco PAN
+# Frontend — Otimizador de Limites JustLimit
 
 Interface React + Vite para o otimizador de limites pré-aprovados. Permite subir a base de clientes, configurar parâmetros (LGD, Taxa de Uso, etc.), rodar a otimização e comparar os resultados individuais contra o baseline.
 

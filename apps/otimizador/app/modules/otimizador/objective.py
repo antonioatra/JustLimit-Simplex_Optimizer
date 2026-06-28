@@ -44,7 +44,7 @@ from typing import Dict
 
 import numpy as np
 
-# Parâmetros econômicos fixados pelo parceiro (Banco Pan)
+# Parâmetros econômicos fixados pelo parceiro (financial institution)
 TEMPO_MEDIO_MESES: int = 22       # Horizonte médio de permanência do cliente no produto
 TAXA_UTILIZACAO: float = 0.75     # 75% do limite é utilizado em média
 TAXA_INTERCAMBIO: float = 0.0175  # 1.75% de interchange por R$ transacionado

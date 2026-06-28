@@ -1,4 +1,4 @@
-# Backend FastAPI - Banco Pan
+# Backend FastAPI - JustLimit
 
 Backend da aplicacao integrada de otimizacao de limites pre-aprovados. O servico expoe uma API REST em FastAPI, persiste dados em PostgreSQL, executa jobs assincronos com Celery/Redis e integra dois otimizadores:
 
@@ -140,7 +140,7 @@ O PostgreSQL armazena datasets, cenarios, runs, resultados, metricas, historico,
 No Docker Compose:
 
 ```text
-DATABASE_URL=postgresql+psycopg://banco_pan:banco_pan@postgres:5432/banco_pan
+DATABASE_URL=postgresql+psycopg://justlimit:justlimit@postgres:5432/justlimit
 STORAGE_DIR=/app/storage
 ```
 
